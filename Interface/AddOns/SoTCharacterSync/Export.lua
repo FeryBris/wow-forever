@@ -31,6 +31,16 @@ local function S(v)
 	return v
 end
 
+-- base + pos + neg, or nil when any part is secret: inside instances the
+-- client hides combat stats (measured 2026-11-09, UnitAttackPower in a
+-- dungeon), and arithmetic on a secret errors.
+local function SumOrNil(base, pos, neg)
+	if base == nil or ns.IsSecret(base) or ns.IsSecret(pos) or ns.IsSecret(neg) then
+		return nil
+	end
+	return base + (pos or 0) + (neg or 0)
+end
+
 local function NonEmpty(s)
 	s = S(s)
 	if type(s) == "string" and s ~= "" then
@@ -199,8 +209,8 @@ local function CollectStats()
 			health = S(UnitHealthMax("player")),
 			powerType = S(powerToken),
 			power = S(UnitPowerMax("player")),
-			attackPower = apBase and (apBase + (apPos or 0) + (apNeg or 0)) or nil,
-			rangedAttackPower = rapBase and (rapBase + (rapPos or 0) + (rapNeg or 0)) or nil,
+			attackPower = SumOrNil(apBase, apPos, apNeg),
+			rangedAttackPower = SumOrNil(rapBase, rapPos, rapNeg),
 			crit = S(GetCritChance()),
 			rangedCrit = S(GetRangedCritChance()),
 			spellCrit = S(GetSpellCritChance(2)),
@@ -418,6 +428,23 @@ function ns.CollectCharacter()
 	}
 end
 
+local reportedErrors = {}
+
+-- Stats hidden right now (secret, e.g. inside an instance) keep the last
+-- value read outside, instead of the export dropping them.
+local function KeepHiddenStats(character, previous)
+	local now = character.stats and character.stats.first_stats
+	local before = previous and previous.stats and previous.stats.first_stats
+	if not now or not before then
+		return
+	end
+	for key, value in pairs(before) do
+		if now[key] == nil then
+			now[key] = value
+		end
+	end
+end
+
 -- Adds or refreshes this character's entry. Never removes one: at logout
 -- the client already reports "not in guild" (measured for SoTGuildSync),
 -- so a missing guild is never treated as "left the guild" here. The
@@ -428,7 +455,13 @@ local function Save(trigger)
 	end
 	local ok, character = pcall(ns.CollectCharacter)
 	if not ok then
-		ns.Print("export failed: " .. tostring(character))
+		-- Saves run on frequent events (skill-ups, loot): report each
+		-- distinct error once per session, not on every attempt.
+		local message = tostring(character)
+		if not reportedErrors[message] then
+			reportedErrors[message] = true
+			ns.Print("export failed: " .. message)
+		end
 		return false
 	end
 	if not character or not character.level then
@@ -437,6 +470,7 @@ local function Save(trigger)
 	character.trigger = trigger
 	lastSaveAt = GetTime()
 	SoTCharacterSyncDB.characters = SoTCharacterSyncDB.characters or {}
+	KeepHiddenStats(character, SoTCharacterSyncDB.characters[character.name])
 	SoTCharacterSyncDB.characters[character.name] = character
 	SoTCharacterSyncDB.json = ns.EncodeJSON(SoTCharacterSyncDB.characters)
 	return true, character
