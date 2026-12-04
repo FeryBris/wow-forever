@@ -310,17 +310,39 @@ end
 -- The "Legacy Track" major faction (2802) level is exported next to it;
 -- whether it equals the points is not confirmed yet.
 ---------------------------------------------------------------------------
+-- Legacy is per WoW account (probe 2, 2026-12-04): the account-wide
+-- achievements (flag 0x20000, 65 of the 111) give the Legacy Points, and
+-- points = Legacy Track level. The other 46 (flags 0, e.g. exploration) count
+-- as completed on every character too, but `earnedBy` names who did it.
+local ACCOUNT_WIDE = 0x20000
+
+local function IsAccountWide(flags)
+	-- No bit library needed: is bit 17 set?
+	return type(flags) == "number" and math.floor(flags / ACCOUNT_WIDE) % 2 == 1
+end
+
 local function CollectLegacy()
-	local categories, achievements, completedCount = {}, {}, 0
+	local categories, achievements, completedCount, points = {}, {}, 0, 0
 	for _, catId in ipairs(GetCategoryList() or {}) do
 		local title, parentId = GetCategoryInfo(catId)
 		categories[#categories + 1] = { id = catId, title = S(title), parentId = S(parentId) }
 		for i = 1, (GetCategoryNumAchievements(catId, true)) or 0 do
-			local id, name, _, completed, month, day, year, _, _, _, reward = GetAchievementInfo(catId, i)
+			local id, name, _, completed, month, day, year, _, flags, _, reward, _, _, earnedBy = GetAchievementInfo(catId, i)
 			if type(id) == "number" then
-				local a = { id = id, categoryId = catId, name = S(name), completed = completed == true, reward = NonEmpty(reward) }
+				local a = {
+					id = id,
+					categoryId = catId,
+					name = S(name),
+					completed = completed == true,
+					reward = NonEmpty(reward),
+					accountWide = IsAccountWide(S(flags)),
+				}
 				if a.completed then
 					completedCount = completedCount + 1
+					if a.accountWide then
+						points = points + 1
+					end
+					a.earnedBy = NonEmpty(S(earnedBy))
 					if year and month and day then
 						a.completedOn = string.format("%04d-%02d-%02d", 2000 + year, month, day)
 					end
@@ -337,8 +359,9 @@ local function CollectLegacy()
 	end
 	local track = C_MajorFactions.GetMajorFactionData(MAJOR_FACTION_LEGACY)
 	return {
-		completed = completedCount,
+		completed = completedCount, -- every completed achievement, not the points
 		total = #achievements,
+		points = points, -- completed account-wide achievements = Legacy Points (0.7.0)
 		trackLevel = track and S(track.renownLevel) or nil,
 		trackMax = track and S(track.maxLevel) or nil,
 		categories = categories,
@@ -533,10 +556,10 @@ end
 ns.commands.export = function()
 	local ok, c = Save("manual")
 	if ok then
-		ns.Print(("saved %s: level %s, %d items, %d talents, %d/%d Legacy, rank %s. /reload to write it."):format(
+		ns.Print(("saved %s: level %s, %d items, %d talents, %d Legacy points (%d/%d achievements), rank %s. /reload to write it."):format(
 			c.name, tostring(c.level), #c.equipment.first_equipment,
 			#(c.talents.first_points and c.talents.first_points.selected or {}),
-			c.legacy.completed, c.legacy.total, tostring(c.pvp.rank)))
+			c.legacy.points, c.legacy.completed, c.legacy.total, tostring(c.pvp.rank)))
 	else
 		ns.Print("not saved (only characters in " .. TARGET_GUILD .. ")")
 	end
