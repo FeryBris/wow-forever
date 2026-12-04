@@ -468,6 +468,7 @@ local function Save(trigger)
 		return false
 	end
 	character.trigger = trigger
+	character.quests = ns.QuestsForExport and ns.QuestsForExport(character.name) or nil
 	lastSaveAt = GetTime()
 	SoTCharacterSyncDB.characters = SoTCharacterSyncDB.characters or {}
 	KeepHiddenStats(character, SoTCharacterSyncDB.characters[character.name])
@@ -490,6 +491,7 @@ local function ScheduleSave(trigger)
 		Save(trigger)
 	end)
 end
+ns.ScheduleSave = ScheduleSave -- Quests.lua: after the scan and each hand-in
 
 ---------------------------------------------------------------------------
 -- Events

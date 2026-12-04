@@ -3,7 +3,7 @@
 -- docs/TODO.md "Character page: all completed quests"; measured by probe 3
 -- (FOREVER_PLAN.md).
 --
--- SavedVariables (not in .json yet; the upload format is still to decide):
+-- SavedVariables:
 --   SoTCharacterSyncDB.questCatalog = {
 --     build = "1.60.1.71139",
 --     quests = { [640] = "The Broken Sigil|30|Elite|The Barrens", ... },
@@ -14,6 +14,15 @@
 --     completedAt = { [640] = 1796402311, ... }, -- only for quests handed in from now on
 --     scannedAt = time(),
 --   }
+--
+-- Upload (0.6.0, read by the SoT Companion):
+--   - each guild character's entry in SoTCharacterSyncDB.json gets
+--     quests = { completed = { ids }, completedAt = { ["640"] = time } }
+--     (Export.lua Save; characters outside the guild are never exported)
+--   - SoTCharacterSyncDB.questCatalogJson = the account's quest list as JSON,
+--     { "build": "...", "quests": { "640": "name|level|tag|category" } },
+--     written at logout / reload. A string of its own: the characters map
+--     in .json keeps its shape, or older Companions couldn't read it.
 --
 -- Cost:
 --   - A quest already in the list is never loaded again (per account).
@@ -290,6 +299,10 @@ local function Start()
 	for _, questID in ipairs(ids) do
 		Enqueue(questID)
 	end
+	-- The character's export now has its completed quests.
+	if ns.ScheduleSave then
+		ns.ScheduleSave("QUESTS_SCANNED")
+	end
 	Debug(("%d completed, %d from the quest log, %d to load in the background"):format(#ids, inLog, #queue))
 end
 
@@ -361,6 +374,46 @@ ns.On("QUEST_TURNED_IN", function(_, questID)
 	-- for quests accepted before this addon version.
 	local entry = Record(questID, ZoneFromLog(questID))
 	Debug(("handed in %d: %s"):format(questID, tostring(entry)))
+	if ns.ScheduleSave then
+		ns.ScheduleSave("QUEST_TURNED_IN")
+	end
+end)
+
+---------------------------------------------------------------------------
+-- Upload
+---------------------------------------------------------------------------
+
+-- The character's quests for its export entry, or nil before the first scan.
+-- Keys of completedAt become strings: the JSON encoder would write a table
+-- keyed 1..n as an array.
+function ns.QuestsForExport(name)
+	local all = SoTCharacterSyncDB and SoTCharacterSyncDB.questsByCharacter
+	local mine = all and name and all[name]
+	if not mine or type(mine.completed) ~= "table" or #mine.completed == 0 then
+		return nil
+	end
+	local completedAt = {}
+	for questID, at in pairs(mine.completedAt or {}) do
+		completedAt[tostring(questID)] = at
+	end
+	return { completed = mine.completed, completedAt = completedAt }
+end
+
+-- SavedVariables reach the disk only at logout / reload, so the catalog's
+-- JSON (tens of KB) is built once then, not on every character save.
+ns.On("PLAYER_LOGOUT", function()
+	local catalog = SoTCharacterSyncDB and SoTCharacterSyncDB.questCatalog
+	if not catalog or not next(catalog.quests or {}) then
+		return
+	end
+	local quests = {}
+	for questID, entry in pairs(catalog.quests) do
+		quests[tostring(questID)] = entry
+	end
+	local ok, json = pcall(ns.EncodeJSON, { build = catalog.build, quests = quests })
+	if ok then
+		SoTCharacterSyncDB.questCatalogJson = json
+	end
 end)
 
 ns.On("QUEST_REMOVED", function(_, questID)
