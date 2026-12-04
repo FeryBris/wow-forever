@@ -4,7 +4,7 @@
 --
 --   /sotchar probe2, wait for "done", then /reload or log out.
 --
--- Saved to SoTCharacterSyncDB.probe2["Name-Realm"], one entry per character,
+-- Saved to SoTCharacterSyncDB.probe2["First Last"], one entry per character,
 -- so running it on two characters of the same account shows whether Legacy
 -- is shared. Every call goes through ns.Capture (values, types, secrets).
 --
@@ -334,7 +334,9 @@ ns.commands.probe2 = function()
 	end
 	local version, build = GetBuildInfo()
 	local _, class = UnitClass("player")
-	local key = UnitName("player") .. "-" .. GetRealmName()
+	-- Full "First Last", like the export (GetRealmName returns "" now).
+	local first, last = UnitName("player")
+	local key = (last and last ~= "") and (first .. " " .. last) or first
 	probe = {
 		meta = {
 			addonVersion = ns.VERSION,
