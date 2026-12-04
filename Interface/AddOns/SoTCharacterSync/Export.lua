@@ -98,6 +98,30 @@ local function ItemResistances(link)
 	return armor, resistances
 end
 
+-- The item's tooltip as the game draws it, as plain lines - by ID, so it's
+-- the item itself (the same for everyone), not this character's copy with
+-- its enchant and durability. The website reads its stats, armor, binding
+-- and so on from these lines, and shows them as the item's tooltip (probe 4:
+-- Blizzard's API has no Forever items). The sell price line is left out
+-- (sellPrice has it as a number).
+local function TooltipLines(itemId)
+	local ok, data = pcall(C_TooltipInfo.GetItemByID, itemId)
+	if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then
+		return nil
+	end
+	local lines = {}
+	for _, line in ipairs(data.lines) do
+		if not line.price then
+			for _, text in ipairs({ S(line.leftText), S(line.rightText) }) do
+				if type(text) == "string" and text ~= "" then
+					lines[#lines + 1] = text
+				end
+			end
+		end
+	end
+	return #lines > 0 and lines or nil
+end
+
 -- One item from its link (worn, in bags, or GetItemInfo's plain link for a
 -- bank item - then without enchant and gems).
 local function ItemFromLink(link, slot)
@@ -105,7 +129,7 @@ local function ItemFromLink(link, slot)
 	if not itemId then
 		return nil
 	end
-	local name, _, quality, _, _, itemType, itemSubType, _, equipLoc, icon = C_Item.GetItemInfo(link)
+	local name, _, quality, _, requiredLevel, itemType, itemSubType, _, equipLoc, icon, sellPrice = C_Item.GetItemInfo(link)
 	local itemLevel = C_Item.GetDetailedItemLevelInfo(link)
 	local gemIds = {}
 	for i = 1, 4 do
@@ -130,6 +154,9 @@ local function ItemFromLink(link, slot)
 		link = link,
 		armor = armor,
 		resistances = resistances,
+		requiredLevel = S(requiredLevel), -- 0.9.0
+		sellPrice = S(sellPrice), -- copper
+		tooltip = TooltipLines(tonumber(itemId)),
 	}
 end
 
