@@ -71,45 +71,148 @@ local GENDERS = { [2] = "Male", [3] = "Female" }
 -- on Forever) + C_Item.GetDetailedItemLevelInfo (real item level).
 -- GetAverageItemLevel is broken (always /16), so averageItemLevel is ours.
 ---------------------------------------------------------------------------
+-- Armor and magic resistances from an item's own stats: RESISTANCE0_NAME is
+-- armor (measured, probe 2); 1-6 are expected to be holy, fire, nature,
+-- frost, shadow, arcane (untested - no resistance gear yet).
+local RESISTANCE_KEYS = {
+	[0] = "armor", [1] = "holy", [2] = "fire", [3] = "nature", [4] = "frost", [5] = "shadow", [6] = "arcane",
+}
+
+local function ItemResistances(link)
+	local ok, stats = pcall(C_Item.GetItemStats, link)
+	if not ok or type(stats) ~= "table" then
+		return nil, nil
+	end
+	local armor, resistances = nil, nil
+	for school, key in pairs(RESISTANCE_KEYS) do
+		local value = S(stats["RESISTANCE" .. school .. "_NAME"])
+		if type(value) == "number" and value ~= 0 then
+			if school == 0 then
+				armor = value
+			else
+				resistances = resistances or {}
+				resistances[key] = value
+			end
+		end
+	end
+	return armor, resistances
+end
+
+-- One item from its link (worn, in bags, or GetItemInfo's plain link for a
+-- bank item - then without enchant and gems).
+local function ItemFromLink(link, slot)
+	local itemId, enchantId = link:match("item:(%d+):(%d*)")
+	if not itemId then
+		return nil
+	end
+	local name, _, quality, _, _, itemType, itemSubType, _, equipLoc, icon = C_Item.GetItemInfo(link)
+	local itemLevel = C_Item.GetDetailedItemLevelInfo(link)
+	local gemIds = {}
+	for i = 1, 4 do
+		local _, gemLink = C_Item.GetItemGem(link, i)
+		local gemId = gemLink and gemLink:match("item:(%d+)")
+		gemIds[i] = tonumber(gemId) or 0
+	end
+	local armor, resistances = ItemResistances(link)
+	return {
+		slot = slot,
+		itemId = tonumber(itemId),
+		enchantId = tonumber(enchantId) or 0,
+		gemIds = gemIds,
+		name = S(name),
+		level = S(itemLevel),
+		quality = quality and ITEM_QUALITY_NAMES[quality] or nil,
+		itemType = S(itemType),
+		itemSubType = S(itemSubType),
+		equipLocType = equipLoc and (equipLoc:gsub("^INVTYPE_", "")) or nil,
+		equipLocName = equipLoc and _G[equipLoc] or nil,
+		iconId = S(icon), -- Forever returns a file ID, not a path
+		link = link,
+		armor = armor,
+		resistances = resistances,
+	}
+end
+
 local function CollectEquipment()
 	local items, sum, count = {}, 0, 0
 	for slot = 1, 19 do
 		local link = S(GetInventoryItemLink("player", slot))
-		local itemId, enchantId = link and link:match("item:(%d+):(%d*)")
-		if itemId then
-			local name, _, quality, _, _, itemType, itemSubType, _, equipLoc, icon = C_Item.GetItemInfo(link)
-			local itemLevel = C_Item.GetDetailedItemLevelInfo(link)
-			local gemIds = {}
-			for i = 1, 4 do
-				local _, gemLink = C_Item.GetItemGem(link, i)
-				local gemId = gemLink and gemLink:match("item:(%d+)")
-				gemIds[i] = tonumber(gemId) or 0
-			end
+		local item = link and ItemFromLink(link, slot)
+		if item then
 			local current, maximum = GetInventoryItemDurability(slot)
-			items[#items + 1] = {
-				slot = slot,
-				itemId = tonumber(itemId),
-				enchantId = tonumber(enchantId) or 0,
-				gemIds = gemIds,
-				name = S(name),
-				level = S(itemLevel),
-				quality = quality and ITEM_QUALITY_NAMES[quality] or nil,
-				itemType = S(itemType),
-				itemSubType = S(itemSubType),
-				equipLocType = equipLoc and (equipLoc:gsub("^INVTYPE_", "")) or nil,
-				equipLocName = equipLoc and _G[equipLoc] or nil,
-				iconId = S(icon), -- Forever returns a file ID, not a path
-				link = link,
-				durability = current and { current = current, max = maximum } or nil,
-			}
+			item.durability = current and { current = current, max = maximum } or nil
+			items[#items + 1] = item
 			-- Shirt (4) and tabard (19) don't count toward item level.
-			if slot ~= 4 and slot ~= 19 and type(itemLevel) == "number" then
-				sum, count = sum + itemLevel, count + 1
+			if slot ~= 4 and slot ~= 19 and type(item.level) == "number" then
+				sum, count = sum + item.level, count + 1
 			end
 		end
 	end
 	local average = count > 0 and math.floor(sum / count * 100 + 0.5) / 100 or nil
 	return items, average
+end
+
+---------------------------------------------------------------------------
+-- Gear sets (Equipment Manager, measured in probe 2): every saved set with
+-- its items per slot. A set only changes when the player saves it in game.
+-- Worn and bag items give a full link (enchant, gems); an item in the bank
+-- has no readable link away from the bank, so it gets GetItemInfo's plain
+-- one (name, level, armor - no enchant or gems), or just its ID.
+---------------------------------------------------------------------------
+local function SetItemLink(location, itemId)
+	if not location or not EquipmentManager_GetLocationData then
+		return nil, false
+	end
+	local ok, data = pcall(EquipmentManager_GetLocationData, location)
+	if not ok or type(data) ~= "table" then
+		return nil, false
+	end
+	local link
+	if data.isBags and data.bag and data.slot then
+		link = S(C_Container.GetContainerItemLink(data.bag, data.slot))
+	elseif data.isPlayer and data.slot then
+		link = S(GetInventoryItemLink("player", data.slot))
+	end
+	-- The location must still hold this very item.
+	if link and tonumber(link:match("item:(%d+)")) ~= itemId then
+		link = nil
+	end
+	return link, data.isBank == true
+end
+
+local function CollectGearSets()
+	if not (C_EquipmentSet and C_EquipmentSet.GetEquipmentSetIDs) then
+		return nil
+	end
+	local sets = {}
+	for _, setID in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do
+		local name, icon, _, isEquipped = C_EquipmentSet.GetEquipmentSetInfo(setID)
+		local ids = C_EquipmentSet.GetItemIDs(setID) or {}
+		local locations = C_EquipmentSet.GetItemLocations(setID) or {}
+		local items = {}
+		for slot = 1, 19 do
+			local itemId = S(ids[slot])
+			if type(itemId) == "number" and itemId > 0 then
+				local link, inBank = SetItemLink(S(locations[slot]), itemId)
+				local item = link and ItemFromLink(link, slot)
+				if not item then
+					local _, plainLink = C_Item.GetItemInfo(itemId)
+					item = S(plainLink) and ItemFromLink(plainLink, slot) or { slot = slot, itemId = itemId }
+					item.enchantId, item.gemIds = nil, nil
+				end
+				item.inBank = inBank or nil
+				items[#items + 1] = item
+			end
+		end
+		sets[#sets + 1] = {
+			id = S(setID),
+			name = S(name),
+			iconId = S(icon),
+			isEquipped = isEquipped == true,
+			items = items,
+		}
+	end
+	return sets
 end
 
 ---------------------------------------------------------------------------
@@ -448,6 +551,7 @@ function ns.CollectCharacter()
 		legacy = CollectLegacy(),
 		pvp = CollectPvp(),
 		collections = CollectCollections(),
+		gearSets = CollectGearSets(), -- 0.8.0
 	}
 end
 
@@ -547,7 +651,8 @@ end)
 
 for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "TRAIT_CONFIG_UPDATED", "SKILL_LINES_CHANGED",
 	"PLAYER_MONEY", "UPDATE_FACTION", "CURRENCY_DISPLAY_UPDATE", "ACHIEVEMENT_EARNED",
-	"NEW_MOUNT_ADDED", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "PLAYER_GUILD_UPDATE", "PLAYER_XP_UPDATE" }) do
+	"NEW_MOUNT_ADDED", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "PLAYER_GUILD_UPDATE", "PLAYER_XP_UPDATE",
+	"EQUIPMENT_SETS_CHANGED" }) do
 	ns.On(event, function()
 		ScheduleSave(event)
 	end)
