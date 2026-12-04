@@ -162,20 +162,39 @@ end
 -- invite: actor invited target. join: actor joined. promote/demote: actor
 -- changed target's rank to `rank`. Time is "how long ago", hour precision.
 -- Names can be nil until the client has them cached (run 1 vs run 2).
+--
+-- Measured 2026-12-04 (build 71139, the PLAYER_LOGOUT save): the rows came
+-- back as index, type, actor, target, y, m, d, h -- the row index first and
+-- no rank name. Uploaded as-is, `type` was a number and the website refused
+-- the whole roster (422). Both shapes are read here; `shifted` tells the
+-- caller the row lost its rank name.
 ---------------------------------------------------------------------------
-function ns.CollectEventLog()
-	local rows = {}
-	for i = 1, GetNumGuildEvents() do
-		local eventType, actor, target, rank, y, m, d, h = GetGuildEventInfo(i)
-		rows[#rows + 1] = {
-			type = S(eventType),
-			actor = NonEmpty(actor),
-			target = NonEmpty(target),
-			rank = NonEmpty(rank),
-			ago = Ago(y, m, d, h),
-		}
+local function ReadEvent(i)
+	local v = { GetGuildEventInfo(i) }
+	if type(S(v[1])) == "number" and type(S(v[2])) == "string" then
+		return true, v[2], v[3], v[4], nil, v[5], v[6], v[7], v[8]
 	end
-	return rows
+	return false, v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]
+end
+
+function ns.CollectEventLog()
+	local rows, shifted = {}, false
+	for i = 1, GetNumGuildEvents() do
+		local odd, eventType, actor, target, rank, y, m, d, h = ReadEvent(i)
+		eventType = NonEmpty(eventType)
+		-- The website needs a string type; a row without one is useless.
+		if eventType then
+			shifted = shifted or odd
+			rows[#rows + 1] = {
+				type = eventType,
+				actor = NonEmpty(actor),
+				target = NonEmpty(target),
+				rank = NonEmpty(rank),
+				ago = Ago(y, m, d, h),
+			}
+		end
+	end
+	return rows, shifted
 end
 
 ---------------------------------------------------------------------------
@@ -187,14 +206,17 @@ local wasGuildMaster = false
 -- GetGuildInfo's name is nil, rank names are "" and GetGuildRosterInfo rows
 -- are empty, while GetNumGuildMembers still says 96 and the event log is
 -- fully readable. So the final save only refreshes the event log on top of
--- the last full export from this session.
+-- the last full export from this session. Measured 2026-12-04: the log can
+-- also come back shifted at logout (see CollectEventLog), without rank
+-- names; then the session's log is kept, because the website de-duplicates
+-- rows on rank too and would store every promotion twice.
 local function FinalExport(trigger)
 	local prev = SoTGuildSyncDB and SoTGuildSyncDB.export
 	if not wasGuildMaster or not prev then
 		return false
 	end
-	local log = ns.CollectEventLog()
-	if #log > 0 then
+	local log, shifted = ns.CollectEventLog()
+	if #log > 0 and not shifted then
 		prev.eventLog = log
 		prev.eventLogAt = time()
 	end
