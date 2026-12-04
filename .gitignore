@@ -1,31 +1,23 @@
-BlizzardError.exe
-Cache/
-D3D12/
-Fonts/
-GFSDK_Aftermath_Lib.x64.dll
-icudt78l.dat
-libxell.dll
-Logs/
-Screenshots/
-Utils/
-vkd3d-proton.cache
-Wow.exe
-wow_loader.dll
-.flavor.info
-WTF/Config.wtf
+# Allow-list: this repo tracks only our own code and the reference addons.
+# Everything else in the game folder (the client, WTF, Cache, Logs, every
+# third-party addon, the generated .wow-api-cache) is ignored. A new folder
+# or file of ours must be added below with a "!" line.
+/*
+!/.gitignore
+!/.claudecode.md
+!/CLAUDE.md
+!/tools/
 
-# WoW API annotations (separate git repo, Ketho/vscode-wow-api)
-.wow-api-cache/
+# Interface: only our addons, plus the reference addons the game never loads.
+!/Interface/
+/Interface/*
+!/Interface/ForeverAddons/
+!/Interface/WotLKAddons/
+!/Interface/AddOns/
+/Interface/AddOns/*
+!/Interface/AddOns/SoTGuildSync/
+!/Interface/AddOns/SoTCharacterSync/
+!/Interface/AddOns/ForeverAPIDump/
 
-# WTF: ignore client config & cache files, keep SavedVariables + AddOns.txt
-WTF/*.wtf
-WTF/*.json
-WTF/gamecontrollerdb.txt
-WTF/**/*cache*
-WTF/**/*.old
-WTF/**/layout-local.txt
-WTF/**/character-list-order.txt
-!WTF/**/SavedVariables/**
-
-# Python cache
+# Python cache (tools/)
 __pycache__/
