@@ -6,7 +6,7 @@ local ADDON_NAME, ns = ...
 
 -- Hardcoded, not read from the TOC: the client caches TOC metadata until a
 -- full restart, so after /reload it would report a stale version.
-ns.VERSION = "0.4.1"
+ns.VERSION = "0.4.2"
 
 local PREFIX = "|cff69ccf0SoT Character Sync|r: "
 
@@ -217,7 +217,7 @@ SlashCmdList.SOTCHARSYNC = function(msg)
 	if fn then
 		fn(msg)
 	else
-		ns.Print("commands: /sotchar status, /sotchar export (save now), /sotchar probe (diagnostics)")
+		ns.Print("commands: /sotchar status, /sotchar export (save now), /sotchar probe, /sotchar probe2 (diagnostics)")
 	end
 end
 
