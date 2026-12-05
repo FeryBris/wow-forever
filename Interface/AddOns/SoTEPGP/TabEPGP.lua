@@ -16,6 +16,14 @@ Tab.BOTTOM = 80 -- officer controls
 local EP_COLOR = { r = 0.3, g = 0.9, b = 0.3, a = 1 }
 local GP_COLOR = { r = 1, g = 0.55, b = 0.2, a = 1 }
 local PR_COLOR = { r = 1, g = 0.82, b = 0, a = 1 }
+local NEGATIVE = { r = 1, g = 0.3, b = 0.3, a = 1 } -- below zero, in any column
+
+local function color(value, empty, normal)
+	if value < 0 then
+		return NEGATIVE
+	end
+	return empty and ns.GREY or normal
+end
 
 -- Rank sorts by its index (guild master first) and shows the rank's name.
 local function rankCell(_, cellFrame, data, _, _, realrow, _, fShow)
@@ -81,9 +89,9 @@ function Tab:Data()
 				cols = {
 					{ value = name, color = ns.ClassColor(member and member.classFile) or ns.GREY },
 					{ value = member and member.rankIndex or 99 },
-					{ value = s.ep, color = empty and ns.GREY or EP_COLOR },
-					{ value = s.gp, color = empty and ns.GREY or GP_COLOR },
-					{ value = tonumber(string.format("%.2f", s.pr)), color = empty and ns.GREY or PR_COLOR },
+					{ value = s.ep, color = color(s.ep, empty, EP_COLOR) },
+					{ value = s.gp, color = color(s.gp, empty, GP_COLOR) },
+					{ value = tonumber(string.format("%.2f", s.pr)), color = color(s.pr, empty, PR_COLOR) },
 				},
 			}
 		end
