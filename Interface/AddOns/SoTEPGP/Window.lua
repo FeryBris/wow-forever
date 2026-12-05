@@ -13,7 +13,7 @@ local AceGUI = LibStub("AceGUI-3.0")
 local Window = {}
 ns.Window = Window
 
-Window.WIDTH = 920
+Window.WIDTH = 1100
 Window.HEIGHT = 600
 
 local TAB_ORDER = { "raids", "loot", "epgp", "attendance", "logs" }
@@ -45,6 +45,11 @@ function Window:Select(key)
 	holder:SetParent(self.tabs.content)
 	holder:ClearAllPoints()
 	holder:SetAllPoints(self.tabs.content)
+	-- The table spans the tab, also when the window is resized.
+	holder:SetScript("OnSizeChanged", function(_, width)
+		ns.FitTable(tab.st, width)
+	end)
+	ns.FitTable(tab.st, self.tabs.content:GetWidth())
 	holder:Show()
 	self:Refresh()
 end
@@ -67,8 +72,15 @@ function Window:Show(key)
 	local frame = AceGUI:Create("Frame")
 	frame:SetTitle("Stalkers of Time")
 	frame:SetLayout("Fill")
-	frame:SetWidth(self.WIDTH)
-	frame:SetHeight(self.HEIGHT)
+	-- Size and position are kept (AceGUI saves them in the status table
+	-- when the window is moved or resized).
+	ns.db.window = ns.db.window or {}
+	ns.db.window.frame = ns.db.window.frame or {}
+	frame:SetStatusTable(ns.db.window.frame)
+	if not ns.db.window.frame.width then
+		frame:SetWidth(self.WIDTH)
+		frame:SetHeight(self.HEIGHT)
+	end
 	frame:SetCallback("OnClose", function(widget)
 		detach(Window.current)
 		Window.frame, Window.tabs, Window.current = nil, nil, nil
@@ -116,6 +128,30 @@ events:SetScript("OnEvent", function()
 end)
 
 -- Shared widgets for the tabs -----------------------------------------------
+
+-- Stretches a lib-st table to width: the columns keep their shares of it.
+-- lib-st makes its frame the columns' sum + 33 (scroll bar, borders).
+function ns.FitTable(st, width)
+	if not st or not width or width < 200 then
+		return
+	end
+	local base = 0
+	for _, col in ipairs(st.cols) do
+		col.baseWidth = col.baseWidth or col.width
+		base = base + col.baseWidth
+	end
+	local available = math.floor(width) - 33
+	if st.fitWidth == available then
+		return
+	end
+	st.fitWidth = available
+	local used = 0
+	for i, col in ipairs(st.cols) do
+		col.width = i == #st.cols and (available - used) or math.floor(col.baseWidth * available / base)
+		used = used + col.width
+	end
+	st:SetDisplayCols(st.cols)
+end
 
 function ns.EditBox(parent, width, label)
 	local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
