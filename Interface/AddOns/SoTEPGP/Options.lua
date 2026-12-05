@@ -132,11 +132,34 @@ function Options:Table()
 	}
 end
 
+-- RCLootCouncil adds its own options category in OnEnable (PLAYER_LOGIN),
+-- after our ADDON_LOADED: wait for it, and stand alone if it never comes.
+local function addToGameOptions(tries)
+	local dialog = LibStub("AceConfigDialog-3.0")
+	if pcall(dialog.AddToBlizOptions, dialog, "SoTEPGP", "SoT EPGP", "RCLootCouncil") then
+		return
+	end
+	if tries < 10 then
+		C_Timer.After(1, function()
+			addToGameOptions(tries + 1)
+		end)
+	else
+		dialog:AddToBlizOptions("SoTEPGP", "SoT EPGP")
+	end
+end
+
 function Options:Init()
 	LibStub("AceConfig-3.0"):RegisterOptionsTable("SoTEPGP", function()
 		return Options:Table()
 	end)
-	LibStub("AceConfigDialog-3.0"):AddToBlizOptions("SoTEPGP", "SoT EPGP", "RCLootCouncil")
+	local frame = CreateFrame("Frame")
+	frame:RegisterEvent("PLAYER_LOGIN")
+	frame:SetScript("OnEvent", function()
+		frame:UnregisterEvent("PLAYER_LOGIN")
+		C_Timer.After(0, function()
+			addToGameOptions(0)
+		end)
+	end)
 end
 
 function Options:Open()
