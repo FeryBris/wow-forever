@@ -40,7 +40,7 @@ local COLS = {
 	{ name = "Rank", width = 150, DoCellUpdate = rankCell, defaultsort = ST.SORT_ASC, sortnext = 1 },
 	{ name = "Attendance", width = 95, align = "RIGHT", DoCellUpdate = pctCell,
 		sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC, sortnext = 4 },
-	{ name = "Nights", width = 75, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 5 },
+	{ name = "Raids", width = 75, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 5 },
 	{ name = "Bosses", width = 75, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
 	{ name = "Bench", width = 70, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
 	{ name = "Last raid", width = 110, defaultsort = ST.SORT_DSC, sortnext = 1 },
@@ -157,7 +157,7 @@ end
 function Tab:Status()
 	local totals = self.totals or self:Count()
 	local days = self:Days()
-	return string.format("%d raid nights, %d boss kills %s. Counted from boss EP (bench included).",
+	return string.format("%d raids, %d boss kills %s. Counted from boss EP (bench included).",
 		totals.nights, totals.kills, days > 0 and ("in the last " .. days .. " days") or "in the ledger")
 end
 
