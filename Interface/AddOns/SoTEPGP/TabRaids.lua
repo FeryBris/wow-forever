@@ -12,8 +12,12 @@
 --   Bosses:  kills and who was there (hover).
 --   Loot:    what dropped (and awards by hand), hover for the item.
 --
--- At the top: Start raid (by hand) or, while recording, Add boss kill and
--- End raid.
+-- Under each table a row to add to the selected raid (being recorded or
+-- stored; stored ones are re-exported): a player for the whole raid, the
+-- bench, a boss kill at a time (an officer gives boss EP to who was there
+-- then, and the bench), an item that dropped. GP for an item: the Loot tab.
+--
+-- At the top: Start raid (by hand) or, while recording, End raid.
 
 local _, ns = ...
 
@@ -26,7 +30,7 @@ ns.Tabs.raids = Tab
 local LEFT_WIDTH = 380
 local RIGHT_TOP = 44 -- the right side's top, from the tab's top (under End raid)
 local SUB_TOP = 80 -- the right tables' frame top, from the right side's top
-local BENCH_BOTTOM = 54 -- the bench row under the Bench table
+local FORM_BOTTOM = 54 -- the add row under each table
 local SUBTABS = { "players", "bench", "bosses", "loot" }
 local SUBTAB_TITLES = { players = "Players", bench = "Bench", bosses = "Bosses", loot = "Loot" }
 
@@ -311,7 +315,9 @@ function Tab:RefreshRight()
 		end
 	end
 	self.subs[sub].st:SetData(data)
-	self.benchControls:SetShown(sub == "bench" and raid ~= nil and raid == SoTRaidDB.current)
+	for key, form in pairs(self.forms) do
+		form:SetShown(key == sub and raid ~= nil)
+	end
 end
 
 function Tab:Refresh()
@@ -372,8 +378,7 @@ StaticPopupDialogs.SOTEPGP_END_RAID = {
 
 -- Top row. Not recording: Start raid (by hand: when it didn't start by
 -- itself, or outside a raid instance; it then ends only by hand).
--- Recording: End raid, and a boss kill that wasn't caught (boss EP too,
--- for an officer).
+-- Recording: End raid.
 function Tab:CreateRaidControls(holder)
 	local start = CreateFrame("Frame", nil, holder)
 	start:SetPoint("TOPLEFT", 0, 0)
@@ -394,26 +399,6 @@ function Tab:CreateRaidControls(holder)
 	running:SetPoint("TOPLEFT", 0, 0)
 	running:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
 	running:SetHeight(30)
-	local boss = ns.EditBox(running, 200, "Boss kill that wasn't caught")
-	boss:SetPoint("TOPLEFT", 8, -18)
-	local bossButton = ns.Button(running, "Add boss kill", 110)
-	bossButton:SetPoint("LEFT", boss, "RIGHT", 10, 0)
-	bossButton:SetScript("OnClick", function()
-		-- ":" would break the ledger's boss ids (boss:<boss>:<date>)
-		local name = boss:GetText():gsub(":", ""):match("^%s*(.-)%s*$")
-		local difficulty = name ~= "" and SoTRaid_AddBoss(name)
-		if not difficulty then
-			ns.Print("type the boss's name first.")
-			return
-		end
-		boss:SetText("")
-		if ns.IsOfficer() then
-			ns.LootCouncil:AwardBoss(nil, name, difficulty)
-		else
-			ns.Print("%s recorded; boss EP comes from an officer.", name)
-		end
-		ns.Window:Refresh()
-	end)
 	local endButton = ns.Button(running, "End raid", 100)
 	endButton:SetPoint("TOPRIGHT", running, "TOPRIGHT", -8, -16)
 	endButton:SetScript("OnClick", function()
@@ -423,39 +408,180 @@ function Tab:CreateRaidControls(holder)
 	self.startControls, self.raidControls = start, running
 end
 
--- Bench by hand, for the raid being recorded: someone outside the group.
--- (The bench groups need nothing; moving a player out of them takes them off.)
-function Tab:CreateBenchControls(parent)
-	local c = CreateFrame("Frame", nil, parent)
-	c:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 4)
-	c:SetSize(500, 46)
-	local name = ns.EditBox(c, 160, "Bench by hand: First Last")
-	name:SetPoint("BOTTOMLEFT", 8, 4)
+-- Add rows -------------------------------------------------------------------
 
-	local function change(add)
-		local raid = SoTRaidDB and SoTRaidDB.current
-		local who = ns.CanonicalName(name:GetText())
-		if not raid or who == "" then
-			ns.Print("type the player's name first (or click them in the list).")
-			return
-		end
-		raid.bench[who] = add or nil
-		ns.Print("%s is %s the bench.", who, add and "on" or "off")
-		name:SetText("")
-		ns.Window:Refresh()
+local function trim(text)
+	return (text or ""):match("^%s*(.-)%s*$")
+end
+
+-- "HH:MM" on the raid's day (after midnight: the next day); empty: nil.
+local function parseTime(raid, text)
+	local h, m = trim(text):match("^(%d%d?):(%d%d)$")
+	if not h then
+		return nil
 	end
-	local add = ns.Button(c, "Add to bench", 120)
+	local day = date("*t", raid.start)
+	day.hour, day.min, day.sec = tonumber(h), tonumber(m), 0
+	local t = time(day)
+	if t < raid.start - 3600 then
+		t = t + 86400
+	end
+	return t
+end
+
+local function form(parent)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 4)
+	f:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
+	f:SetHeight(46)
+	return f
+end
+
+local function done(ok, err, message)
+	if ok then
+		ns.Print(message)
+		ns.Window:Refresh()
+	else
+		ns.Print("not added: %s.", tostring(err))
+	end
+end
+
+function Tab:CreatePlayersForm(parent)
+	local f = form(parent)
+	local name = ns.EditBox(f, 160, "Player (First Last)")
+	name:SetPoint("BOTTOMLEFT", 8, 4)
+	local add = ns.Button(f, "Add player", 110)
+	add:SetPoint("LEFT", name, "RIGHT", 10, 0)
+	add:SetScript("OnClick", function()
+		local who = ns.CanonicalName(trim(name:GetText()))
+		local member = ns.GuildRoster()[who]
+		local ok, err = SoTRaid_AddPlayer(Tab.selected.id, who, { class = member and member.classFile })
+		done(ok, err, who .. " added for the whole raid.")
+		if ok then
+			name:SetText("")
+		end
+	end)
+	return f
+end
+
+function Tab:CreateBenchForm(parent)
+	local f = form(parent)
+	local name = ns.EditBox(f, 160, "Bench: First Last")
+	name:SetPoint("BOTTOMLEFT", 8, 4)
+	local function change(onBench)
+		local who = ns.CanonicalName(trim(name:GetText()))
+		local ok, err = SoTRaid_SetBench(Tab.selected.id, who, onBench)
+		done(ok, err, who .. (onBench and " is on the bench." or " is off the bench."))
+		if ok then
+			name:SetText("")
+		end
+	end
+	local add = ns.Button(f, "Add to bench", 120)
 	add:SetPoint("LEFT", name, "RIGHT", 10, 0)
 	add:SetScript("OnClick", function()
 		change(true)
 	end)
-	local remove = ns.Button(c, "Remove from bench", 140)
+	local remove = ns.Button(f, "Remove from bench", 140)
 	remove:SetPoint("LEFT", add, "RIGHT", 6, 0)
 	remove:SetScript("OnClick", function()
 		change(false)
 	end)
 	self.benchName = name
-	return c
+	return f
+end
+
+function Tab:CreateBossesForm(parent)
+	local f = form(parent)
+	local boss = ns.EditBox(f, 200, "Boss")
+	boss:SetPoint("BOTTOMLEFT", 8, 4)
+	local at = ns.EditBox(f, 60, "Time HH:MM")
+	at:SetPoint("LEFT", boss, "RIGHT", 12, 0)
+	ns.TabOrder(boss, at)
+	local add = ns.Button(f, "Add boss kill", 120)
+	add:SetPoint("LEFT", at, "RIGHT", 10, 0)
+	add:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Without a time: now (the group as it is) while recording, else the raid's end. "
+			.. "An officer also gives boss EP to who was in the raid then, and the bench.", 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	add:SetScript("OnLeave", GameTooltip_Hide)
+	add:SetScript("OnClick", function()
+		local raid = Tab.selected
+		-- ":" would break the ledger's boss ids (boss:<boss>:<date>)
+		local name = trim(boss:GetText():gsub(":", ""))
+		local t = parseTime(raid, at:GetText())
+		if trim(at:GetText()) ~= "" and not t then
+			ns.Print("time as HH:MM, e.g. 21:35.")
+			return
+		end
+		local kill, err = SoTRaid_AddBossAt(raid.id, name, t)
+		if not kill then
+			done(nil, err)
+			return
+		end
+		boss:SetText("")
+		at:SetText("")
+		if ns.IsOfficer() then
+			if raid == SoTRaidDB.current and not t then
+				ns.LootCouncil:AwardBoss(nil, name, kill.difficulty)
+			else
+				local present, bench = {}, {}
+				for _, member in ipairs(kill.players or {}) do
+					present[member] = true
+				end
+				for member in pairs(raid.bench or {}) do
+					if not present[member] then
+						bench[#bench + 1] = member
+					end
+				end
+				ns.LootCouncil:AwardBoss(nil, name, kill.difficulty, kill.players or {}, bench, kill.t)
+			end
+		end
+		done(true, nil, string.format("%s added (%s, %d players).", name, date("%H:%M", kill.t), #(kill.players or {})))
+	end)
+	return f
+end
+
+function Tab:CreateLootForm(parent)
+	local f = form(parent)
+	local item = ns.EditBox(f, 200, "Item (shift-click it, or its id)")
+	item:SetPoint("BOTTOMLEFT", 8, 4)
+	local looter = ns.EditBox(f, 130, "Looter")
+	looter:SetPoint("LEFT", item, "RIGHT", 12, 0)
+	local source = ns.EditBox(f, 130, "From (empty: trash)")
+	source:SetPoint("LEFT", looter, "RIGHT", 12, 0)
+	local at = ns.EditBox(f, 60, "Time HH:MM")
+	at:SetPoint("LEFT", source, "RIGHT", 12, 0)
+	ns.TabOrder(item, looter, source, at)
+	hooksecurefunc("ChatEdit_InsertLink", function(link)
+		if item:HasFocus() and type(link) == "string" and link:find("|Hitem:") then
+			item:SetText(link)
+		end
+	end)
+	local add = ns.Button(f, "Add loot", 90)
+	add:SetPoint("LEFT", at, "RIGHT", 10, 0)
+	add:SetScript("OnClick", function()
+		local raid = Tab.selected
+		local text = trim(item:GetText())
+		local link = text:find("|Hitem:") and text
+			or (text ~= "" and select(2, C_Item.GetItemInfo(tonumber(text) or text))) or nil
+		local t = parseTime(raid, at:GetText())
+		if trim(at:GetText()) ~= "" and not t then
+			ns.Print("time as HH:MM, e.g. 21:35.")
+			return
+		end
+		local loot, err = SoTRaid_AddLoot(raid.id, {
+			link = link, looter = trim(looter:GetText()), source = trim(source:GetText()), t = t,
+		})
+		if loot then
+			item:SetText("")
+			looter:SetText("")
+			at:SetText("")
+		end
+		done(loot, err, string.format("%s added (%s).", tostring(link), loot and loot.looter or ""))
+	end)
+	return f
 end
 
 local function showPlayers(owner, title, names)
@@ -586,7 +712,12 @@ function Tab:Holder()
 		previous = button
 		self.subs[key] = self:CreateSub(right, key)
 	end
-	self.benchControls = self:CreateBenchControls(self.subs.bench)
+	self.forms = {
+		players = self:CreatePlayersForm(self.subs.players),
+		bench = self:CreateBenchForm(self.subs.bench),
+		bosses = self:CreateBossesForm(self.subs.bosses),
+		loot = self:CreateLootForm(self.subs.loot),
+	}
 
 	local missing = holder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	missing:SetPoint("TOPLEFT", 4, -4)
@@ -605,6 +736,6 @@ function Tab:Fit(width, height)
 	local rightWidth = width - LEFT_WIDTH - 12
 	local rightHeight = height - RIGHT_TOP
 	for key, sub in pairs(self.subs) do
-		ns.FitST(sub.st, rightWidth, rightHeight - SUB_TOP - 4 - (key == "bench" and BENCH_BOTTOM or 0))
+		ns.FitST(sub.st, rightWidth, rightHeight - SUB_TOP - 4 - FORM_BOTTOM)
 	end
 end

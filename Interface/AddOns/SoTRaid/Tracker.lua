@@ -576,3 +576,125 @@ frame:SetScript("OnEvent", function(_, event, ...)
 		ns.Export:RefreshRecent()
 	end
 end)
+
+-- Editing a raid by hand (SoTEPGP's Raids tab), the one being recorded or a
+-- stored one. Stored raids get their exports rebuilt. Each returns the
+-- thing it added, or nil and why.
+
+local function findRaid(id)
+	if SoTRaidDB.current and SoTRaidDB.current.id == id then
+		return SoTRaidDB.current, true
+	end
+	return SoTRaidDB.records[id], false
+end
+
+local function raidEnd(raid, recording)
+	return recording and now() or (raid.finish or raid.lastSeen or raid.start)
+end
+
+-- A player for the whole raid (so far): one "raid" segment. While
+-- recording, the next tick closes it if they aren't in the group.
+function SoTRaid_AddPlayer(id, name, info)
+	local raid, recording = findRaid(id)
+	name = ns.CanonicalName(name or "")
+	if not raid or name == "" then
+		return nil, "no raid or no name"
+	end
+	if raid.players[name] and #raid.players[name].segments > 0 then
+		return nil, name .. " is already in the raid"
+	end
+	local player = ensurePlayer(raid, name, info)
+	player.segments[#player.segments + 1] = {
+		kind = "raid", s = raid.start, e = raidEnd(raid, recording), closed = not recording or nil,
+	}
+	if not recording then
+		SoTRaid_Reexport()
+	end
+	return player
+end
+
+-- On the bench (a stored raid: for the whole raid, if they have no time yet).
+function SoTRaid_SetBench(id, name, onBench)
+	local raid, recording = findRaid(id)
+	name = ns.CanonicalName(name or "")
+	if not raid or name == "" then
+		return nil, "no raid or no name"
+	end
+	raid.bench[name] = onBench or nil
+	if not recording then
+		local player = ensurePlayer(raid, name)
+		if onBench and #player.segments == 0 then
+			player.segments[1] = { kind = "bench", s = raid.start, e = raidEnd(raid, false), closed = true }
+		end
+		SoTRaid_Reexport()
+	end
+	return true
+end
+
+-- Who was in the raid (a "raid" or "offline" segment) at time t.
+local function presentAt(raid, t)
+	local present = {}
+	for name, player in pairs(raid.players) do
+		for _, segment in ipairs(player.segments) do
+			if segment.kind ~= "bench" and segment.s <= t and t <= segment.e then
+				present[#present + 1] = name
+				break
+			end
+		end
+	end
+	table.sort(present)
+	return present
+end
+
+-- A kill at t (nil: now while recording - the group as it is - else the
+-- raid's end).
+function SoTRaid_AddBossAt(id, name, t)
+	local raid, recording = findRaid(id)
+	if not raid or not name or name == "" then
+		return nil, "no raid or no boss name"
+	end
+	local boss
+	if recording and not t then
+		Tracker:AddBoss(nil, name)
+		boss = raid.bosses[#raid.bosses]
+	else
+		t = t or raidEnd(raid, false)
+		boss = { name = name, difficulty = raid.difficulty, t = t, players = presentAt(raid, t) }
+		raid.bosses[#raid.bosses + 1] = boss
+		table.sort(raid.bosses, function(a, b)
+			return a.t < b.t
+		end)
+	end
+	if not recording then
+		SoTRaid_Reexport()
+	end
+	return boss
+end
+
+-- An item that dropped: { link, looter, source, t } (t nil: now / the end).
+function SoTRaid_AddLoot(id, item)
+	local raid, recording = findRaid(id)
+	local itemId = item and ns.ItemIdFromLink(item.link)
+	if not raid or not itemId or not item.looter or item.looter == "" then
+		return nil, "no raid, item or looter"
+	end
+	local t = item.t or raidEnd(raid, recording)
+	local loot = {
+		id = itemId,
+		name = ns.ItemNameFromLink(item.link),
+		link = item.link,
+		quality = ns.ItemQualityFromLink(item.link),
+		looter = ns.CanonicalName(item.looter),
+		source = (item.source and item.source ~= "") and item.source or TRASH,
+		zone = raid.zone,
+		t = t,
+	}
+	raid.loot[#raid.loot + 1] = loot
+	table.sort(raid.loot, function(a, b)
+		return (a.t or 0) < (b.t or 0)
+	end)
+	if not recording then
+		SoTRaid_Reexport()
+	end
+	return loot
+end

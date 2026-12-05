@@ -86,13 +86,18 @@ function LootCouncil:MayAutoAward()
 end
 
 -- EP for a kill to the raid, and benchPct % of it to the bench.
-function LootCouncil:AwardBoss(encounterID, bossName, difficulty)
+-- members / bench / t: a kill in a raid by hand or a past one (the Raids
+-- tab); without them the group as it is now.
+function LootCouncil:AwardBoss(encounterID, bossName, difficulty, members, bench, t)
 	local amount = ns.Pricing:BossEP(bossName)
 	if not amount or amount <= 0 then
 		return
 	end
-	local members, bench = self:Split()
-	local prefix = string.format("boss:%s:%s", tostring(encounterID or bossName), date("%Y%m%d"))
+	if not members then
+		members, bench = self:Split()
+	end
+	bench = bench or {}
+	local prefix = string.format("boss:%s:%s", tostring(encounterID or bossName), date("%Y%m%d", t or GetServerTime()))
 	local fields = { boss = bossName, encounterID = encounterID, difficulty = difficulty, reason = bossName }
 	local added = ns.Ledger:AwardEP(members, amount, "boss", prefix, fields)
 	local benchAmount = math.floor(amount * (ns.Settings().benchPct or 0) / 100)
