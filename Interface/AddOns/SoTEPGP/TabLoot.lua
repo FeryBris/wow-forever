@@ -92,6 +92,7 @@ function Tab:Data()
 					tostring(entry.response or ""), tostring(entry.boss or "")) then
 					local charged = gp[entry.id]
 					rows[#rows + 1] = {
+						hid = entry.id,
 						link = entry.lootWon,
 						cols = {
 							{ value = date("%m-%d %H:%M", t) },
@@ -107,16 +108,35 @@ function Tab:Data()
 		end
 	end
 	-- Awards by hand: the ledger's rows (synced and kept, unlike SoTRaid's).
-	local roster = ns.GuildRoster()
+	-- Edits undo the old row and write a new one: the newest live row is
+	-- the award; none left = removed.
+	local undone = {}
+	for _, row in pairs(ns.db.entries) do
+		if row.kind == "undo" and row.ref then
+			undone[row.ref] = true
+		end
+	end
+	local manual, first = {}, {}
 	for id, row in pairs(ns.db.entries) do
 		local historyId = row.kind == "loot" and id:match("^loot:(m%d+%-%d+):")
-		if historyId and (row.t or 0) >= since and row.link
+		if historyId then
+			first[historyId] = math.min(first[historyId] or row.t, row.t)
+			local newest = manual[historyId]
+			if not undone[id] and (not newest or row.t > newest.t or (row.t == newest.t and row.id > newest.id)) then
+				manual[historyId] = row
+			end
+		end
+	end
+	local roster = ns.GuildRoster()
+	for historyId, row in pairs(manual) do
+		if first[historyId] >= since and row.link
 			and matches(search, ns.ItemNameFromLink(row.link), row.name, row.response, row.boss) then
 			local member = roster[row.name]
 			rows[#rows + 1] = {
+				hid = historyId,
 				link = row.link,
 				cols = {
-					{ value = date("%m-%d %H:%M", row.t) },
+					{ value = date("%m-%d %H:%M", first[historyId]) },
 					{ value = ns.ItemNameFromLink(row.link) or "" },
 					{ value = row.name, color = ns.ClassColor(member and member.classFile) },
 					{ value = tostring(row.response or "") .. " (by hand)", color = ns.GREY },
@@ -136,23 +156,8 @@ function Tab:Refresh()
 	end
 end
 
--- RCLootCouncil's responses (its buttons: "Mainspec", ...) by index.
 local function responses()
-	local list = {}
-	local addon = LibStub("AceAddon-3.0"):GetAddon("RCLootCouncil", true)
-	if addon then
-		local ok, n = pcall(addon.GetNumButtons, addon, "default")
-		for i = 1, (ok and tonumber(n)) or 0 do
-			local okResponse, response = pcall(addon.GetResponse, addon, "default", i)
-			if okResponse and type(response) == "table" and response.text then
-				list[#list + 1] = { id = i, text = response.text, color = response.color }
-			end
-		end
-	end
-	if #list == 0 then
-		list[1] = { id = 1, text = "Awarded" }
-	end
-	return list
+	return ns.LootEdit:Responses(false)
 end
 
 -- An item link from the box: a shift-clicked link, an item id or a cached
@@ -269,6 +274,7 @@ function Tab:CreateAwardForm(holder)
 			link = link,
 			boss = bossName,
 			response = response.text,
+			responseID = response.id,
 		})
 		local recorded = SoTRaid_AddAward and SoTRaid_AddAward({
 			id = id,
@@ -290,8 +296,112 @@ function Tab:CreateAwardForm(holder)
 	return f
 end
 
+-- A text prompt for the right-click menu: apply(text) on Accept / Enter.
+StaticPopupDialogs.SOTEPGP_LOOT_PROMPT = {
+	text = "%s",
+	button1 = ACCEPT,
+	button2 = CANCEL,
+	hasEditBox = true,
+	OnShow = function(self, data)
+		local box = self.editBox or self.EditBox
+		box:SetText(data and data.default or "")
+		box:HighlightText()
+	end,
+	OnAccept = function(self, data)
+		local box = self.editBox or self.EditBox
+		data.apply(box:GetText())
+	end,
+	EditBoxOnEnterPressed = function(self, data)
+		data.apply(self:GetText())
+		self:GetParent():Hide()
+	end,
+	EditBoxOnEscapePressed = function(self)
+		self:GetParent():Hide()
+	end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+}
+
+StaticPopupDialogs.SOTEPGP_LOOT_REMOVE = {
+	text = "Remove %s from %s?\nIts GP is given back.",
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function(_, hid)
+		ns.LootEdit:Remove(hid)
+	end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+}
+
+local function prompt(text, default, apply)
+	StaticPopup_Show("SOTEPGP_LOOT_PROMPT", text, nil, { default = default, apply = apply })
+end
+
+local function colored(text, c)
+	if type(c) == "table" and c[1] then
+		return string.format("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, text)
+	end
+	return text
+end
+
+-- Right-click on an award (officers): remove it, or change the winner,
+-- response, boss or GP (LootEdit.lua).
+function Tab:ContextMenu(owner, hid)
+	local LootEdit = ns.LootEdit
+	local award = LootEdit:Get(hid)
+	if not award then
+		return
+	end
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:CreateTitle(award.link or "?")
+
+		local winner = root:CreateButton("Winner: " .. award.winner)
+		if IsInRaid() then
+			local members = ns.LootCouncil:RaidMembers()
+			table.sort(members)
+			for _, name in ipairs(members) do
+				winner:CreateButton(name, function()
+					LootEdit:SetWinner(hid, name)
+				end)
+			end
+			winner:CreateDivider()
+		end
+		winner:CreateButton("Type a name...", function()
+			prompt("Winner of " .. tostring(award.link), award.winner, function(text)
+				LootEdit:SetWinner(hid, text)
+			end)
+		end)
+
+		local response = root:CreateButton("Response: " .. tostring(award.response or "?"))
+		for _, r in ipairs(LootEdit:Responses(true)) do
+			local label = colored(r.text, r.color) .. (r.isAwardReason and " (no GP)" or "")
+			response:CreateButton(label, function()
+				LootEdit:SetResponse(hid, r)
+			end)
+		end
+
+		root:CreateButton("Boss: " .. tostring(award.boss or "trash"), function()
+			prompt("Boss (empty: trash)", award.boss or "", function(text)
+				LootEdit:SetBoss(hid, text)
+			end)
+		end)
+		root:CreateButton("GP: " .. award.gp, function()
+			prompt("GP for " .. tostring(award.link), tostring(award.gp), function(text)
+				LootEdit:SetGP(hid, text)
+			end)
+		end)
+		root:CreateDivider()
+		root:CreateButton("|cffff5050Remove|r", function()
+			StaticPopup_Show("SOTEPGP_LOOT_REMOVE", tostring(award.link), award.winner, hid)
+		end)
+	end)
+end
+
 function Tab:Status()
 	return "Awards of the last " .. DAYS .. " days (RCLootCouncil and by hand). GP: what SoTEPGP charged."
+		.. (ns.IsOfficer() and " Right-click: change or remove." or "")
 end
 
 function Tab:Holder()
@@ -310,6 +420,13 @@ function Tab:Holder()
 	st.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -50)
 	self.award = self:CreateAwardForm(holder)
 	st:RegisterEvents({
+		OnClick = function(rowFrame, _, data, _, _, realrow, _, _, button)
+			if button == "RightButton" and realrow and data[realrow] and ns.IsOfficer() then
+				Tab:ContextMenu(rowFrame, data[realrow].hid)
+				return true
+			end
+			return false
+		end,
 		OnEnter = function(_, cellFrame, data, _, _, realrow, column)
 			if realrow and column == 2 and data[realrow] then
 				ns.LinkTooltip(cellFrame, data[realrow].link)

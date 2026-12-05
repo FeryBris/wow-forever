@@ -333,6 +333,7 @@ function Tracker:AddAward(award)
 	raid.awards = raid.awards or {}
 	raid.awards[#raid.awards + 1] = award
 	raid.loot[#raid.loot + 1] = {
+		awardId = award.id,
 		id = ns.ItemIdFromLink(award.link),
 		name = ns.ItemNameFromLink(award.link),
 		link = award.link,
@@ -369,6 +370,65 @@ end
 
 function SoTRaid_AddAward(award)
 	return Tracker:AddAward(award)
+end
+
+-- Changes an award by hand (SoTEPGP's Loot tab right-click), in the raid
+-- being recorded or a stored one. changes = { removed, winner, response,
+-- responseId, boss }. Stored raids get their exports rebuilt.
+function SoTRaid_UpdateAward(id, changes)
+	local list = { SoTRaidDB.current }
+	for _, raid in pairs(SoTRaidDB.records) do
+		list[#list + 1] = raid
+	end
+	for _, raid in ipairs(list) do
+		for i, award in ipairs(raid.awards or {}) do
+			if award.id == id then
+				local loot
+				for j, item in ipairs(raid.loot) do
+					if item.awardId == id then
+						loot = j
+					end
+				end
+				if changes.removed then
+					table.remove(raid.awards, i)
+					if loot then
+						table.remove(raid.loot, loot)
+					end
+				else
+					if changes.winner then
+						award.winner = ns.CanonicalName(changes.winner)
+						if loot then
+							raid.loot[loot].looter = award.winner
+						end
+					end
+					if changes.response then
+						award.response, award.responseId = changes.response, changes.responseId
+					end
+					if changes.boss ~= nil then
+						award.boss = changes.boss ~= "" and changes.boss or nil
+						if loot then
+							raid.loot[loot].source = award.boss or TRASH
+						end
+					end
+				end
+				SoTRaid_Reexport()
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Rebuilds the stored raids' JSON (after RCLootCouncil's history or an
+-- award by hand changed). SoT Companion skips raids it already uploaded.
+function SoTRaid_Reexport()
+	for id, raid in pairs(SoTRaidDB.records) do
+		local saved = SoTRaidDB.raids[id]
+		if saved then
+			saved.raidJson = ns.Export:RaidJson(raid)
+			saved.lootJson = ns.Export:LootJson(raid)
+		end
+	end
 end
 
 -- Loot messages ("Blue Black receives loot: [Item]."), parsed with the
