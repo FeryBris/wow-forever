@@ -47,7 +47,6 @@ function VotingPrice:Editor(parent)
 	if self.editor then
 		return self.editor
 	end
-	local addon = rc()
 	local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
 	f:SetSize(260, 92)
 	f:SetFrameStrata("DIALOG")
@@ -81,14 +80,18 @@ function VotingPrice:Editor(parent)
 	f.formula = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	f.formula:SetPoint("LEFT", edit, "RIGHT", 10, 0)
 
-	local save = addon:CreateButton(SAVE or "Save", f)
-	save:SetSize(70, 22)
+	-- Plain game buttons: RCLootCouncil's CreateButton needs a named parent.
+	local function button(text, width)
+		local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+		b:SetSize(width, 22)
+		b:SetText(text)
+		return b
+	end
+	local save = button(SAVE or "Save", 70)
 	save:SetPoint("BOTTOMLEFT", 10, 10)
-	local clear = addon:CreateButton("Formula", f)
-	clear:SetSize(80, 22)
+	local clear = button("Formula", 80)
 	clear:SetPoint("LEFT", save, "RIGHT", 6, 0)
-	local cancel = addon:CreateButton(CANCEL or "Cancel", f)
-	cancel:SetSize(70, 22)
+	local cancel = button(CANCEL or "Cancel", 70)
 	cancel:SetPoint("LEFT", clear, "RIGHT", 6, 0)
 
 	local function apply()
