@@ -17,11 +17,19 @@ local EP_COLOR = { r = 0.3, g = 0.9, b = 0.3, a = 1 }
 local GP_COLOR = { r = 1, g = 0.55, b = 0.2, a = 1 }
 local PR_COLOR = { r = 1, g = 0.82, b = 0, a = 1 }
 
+-- Rank sorts by its index (guild master first) and shows the rank's name.
+local function rankCell(_, cellFrame, data, _, _, realrow, _, fShow)
+	local row = fShow and realrow and data[realrow]
+	cellFrame.text:SetText(row and row.rankName or "")
+	cellFrame.text:SetTextColor(0.8, 0.8, 0.8, 1)
+end
+
 local COLS = {
-	{ name = "Name", width = 150, defaultsort = "asc" },
+	{ name = "Name", width = 150, defaultsort = ST.SORT_ASC },
+	{ name = "Rank", width = 100, DoCellUpdate = rankCell },
 	{ name = "EP", width = 60, align = "RIGHT" },
 	{ name = "GP", width = 60, align = "RIGHT" },
-	{ name = "PR", width = 60, align = "RIGHT", sort = "dsc" },
+	{ name = "PR", width = 60, align = "RIGHT", sort = ST.SORT_DSC },
 }
 
 function Window:Data()
@@ -34,11 +42,16 @@ function Window:Data()
 	-- the guild who has rows (a pug, someone who left).
 	local standings = ns.Ledger:Standings()
 	local names = {}
+	local ranks = {}
 	-- GetGuildRosterInfo's 11th return is the class file (measured by SoTGuildSync).
 	for i = 1, GetNumGuildMembers() or 0 do
-		local member, _, _, _, _, _, _, _, _, _, classFile = GetGuildRosterInfo(i)
+		local member, rankName, rankIndex, _, _, _, _, _, _, _, classFile = GetGuildRosterInfo(i)
 		if member and not ns.IsSecret(member) then
-			names[ns.ShortName(member)] = (not ns.IsSecret(classFile) and classFile) or false
+			local short = ns.ShortName(member)
+			names[short] = (not ns.IsSecret(classFile) and classFile) or false
+			if not ns.IsSecret(rankName, rankIndex) then
+				ranks[short] = { name = rankName, index = rankIndex }
+			end
 		end
 	end
 	for name in pairs(standings) do
@@ -53,10 +66,13 @@ function Window:Data()
 			local s = standings[name] or zero
 			local empty = s.ep == 0 and s.gp == 0
 			local classColor = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
+			local rank = ranks[name]
 			rows[#rows + 1] = {
 				name = name,
+				rankName = rank and rank.name or "",
 				cols = {
 					{ value = name, color = classColor and { r = classColor.r, g = classColor.g, b = classColor.b, a = 1 } or GREY },
+					{ value = rank and rank.index or 99 },
 					{ value = s.ep, color = empty and GREY or EP_COLOR },
 					{ value = s.gp, color = empty and GREY or GP_COLOR },
 					{ value = tonumber(string.format("%.2f", s.pr)), color = empty and GREY or PR_COLOR },
@@ -204,7 +220,7 @@ function Window:Show()
 	local frame = AceGUI:Create("Frame")
 	frame:SetTitle("SoT EPGP")
 	frame:SetLayout("Flow")
-	frame:SetWidth(400)
+	frame:SetWidth(500)
 	frame:SetHeight(ROWS * 16 + 130 + (isOfficer and CONTROLS_HEIGHT or 0))
 	frame:SetCallback("OnClose", function(widget)
 		Window.holder:Hide()
