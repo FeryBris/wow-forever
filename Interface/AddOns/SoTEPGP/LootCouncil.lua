@@ -111,6 +111,24 @@ function LootCouncil:AwardBoss(encounterID, bossName, difficulty, members, bench
 	end
 end
 
+-- A kill's boss EP rows (the raid's and the bench's) that aren't undone:
+-- ids "boss:<encounterID or boss>:<YYYYMMDD>:...".
+function LootCouncil:BossRows(boss)
+	local prefix = string.format("boss:%s:%s:", tostring(boss.encounterID or boss.name), date("%Y%m%d", boss.t))
+	local undone, rows = {}, {}
+	for _, row in pairs(ns.db.entries) do
+		if row.kind == "undo" and row.ref then
+			undone[row.ref] = true
+		end
+	end
+	for id, row in pairs(ns.db.entries) do
+		if id:sub(1, #prefix) == prefix and not undone[id] then
+			rows[#rows + 1] = row
+		end
+	end
+	return rows
+end
+
 -- ENCOUNTER_END: encounterID, encounterName, difficultyID, groupSize, success.
 function LootCouncil:OnEncounterEnd(encounterID, encounterName, _, groupSize, success)
 	if (success ~= 1 and success ~= true) or ns.IsSecret(encounterID, encounterName) then

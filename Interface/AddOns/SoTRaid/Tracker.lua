@@ -195,6 +195,7 @@ end
 
 function Tracker:Start(info, manual)
 	local t = now()
+	ns.Known:Raid(info.name)
 	SoTRaidDB.current = {
 		id = tostring(t),
 		manual = manual or nil,
@@ -253,6 +254,7 @@ function Tracker:Check()
 	if raid and raid.manual then
 		if inside and not raid.instanceID then
 			raid.instanceID, raid.zone, raid.difficulty = info.instanceID, info.name, difficultyLabel(info)
+			ns.Known:Raid(raid.zone)
 		end
 		self:Snapshot()
 		return
@@ -294,6 +296,7 @@ end
 -- A kill, with everyone in the group at that moment.
 function Tracker:AddBoss(encounterID, name)
 	local raid = self:Current()
+	ns.Known:Boss(raid.zone, name)
 	local present = {}
 	for member in pairs(self:GroupMembers()) do
 		present[#present + 1] = member
@@ -571,7 +574,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
 		SoTRaidDB.settings.minQuality = SoTRaidDB.settings.minQuality or 4
 		SoTRaidDB.settings.benchGroups = SoTRaidDB.settings.benchGroups or { 7, 8 }
 		SoTRaidDB.debugLog = SoTRaidDB.debugLog or {}
+		SoTRaidDB.known = SoTRaidDB.known or {}
 		ns.Export:Prune()
+		ns.Known:Seed()
 		C_Timer.NewTicker(TICK, function()
 			Tracker:Check()
 		end)
@@ -688,6 +693,7 @@ function SoTRaid_AddBossAt(id, name, t)
 		t = t or raidEnd(raid, false)
 		boss = { name = name, difficulty = raid.difficulty, t = t, players = presentAt(raid, t) }
 		raid.bosses[#raid.bosses + 1] = boss
+		ns.Known:Boss(raid.zone, name)
 		table.sort(raid.bosses, function(a, b)
 			return a.t < b.t
 		end)
@@ -724,4 +730,132 @@ function SoTRaid_AddLoot(id, item)
 		SoTRaid_Reexport()
 	end
 	return loot
+end
+
+-- Changing or removing what a raid has (the Raids tab's right-click menus).
+-- entry is the table from raid.bosses / raid.loot itself.
+
+local function changed(raid, recording)
+	if not recording then
+		SoTRaid_Reexport()
+	end
+	return true
+end
+
+-- Out of the raid (and off its bench). While recording, someone still in
+-- the group comes back with the next tick.
+function SoTRaid_RemovePlayer(id, name)
+	local raid, recording = findRaid(id)
+	if not raid or not name or not raid.players[name] then
+		return nil, "not in the raid"
+	end
+	raid.players[name] = nil
+	raid.bench[name] = nil
+	return changed(raid, recording)
+end
+
+-- Their time as one "raid" segment from s to e (e nil while recording: still
+-- open, the ticks carry it on).
+function SoTRaid_SetPlayerTimes(id, name, s, e)
+	local raid, recording = findRaid(id)
+	local player = raid and name and raid.players[name]
+	if not player or not s then
+		return nil, "not in the raid, or no time"
+	end
+	e = e or raidEnd(raid, recording)
+	if e < s then
+		return nil, "it ends before it starts"
+	end
+	local open = recording and e >= now() - 120
+	player.segments = { { kind = "raid", s = s, e = e, closed = not open or nil } }
+	return changed(raid, recording)
+end
+
+-- changes = { removed, name, t } (a new time: the players are who was in the
+-- raid then).
+function SoTRaid_EditBoss(id, boss, changes)
+	local raid, recording = findRaid(id)
+	if not raid then
+		return nil, "no raid"
+	end
+	for i, entry in ipairs(raid.bosses) do
+		if entry == boss then
+			if changes.removed then
+				table.remove(raid.bosses, i)
+			else
+				if changes.name and changes.name ~= "" then
+					boss.name = changes.name
+					ns.Known:Boss(raid.zone, changes.name)
+				end
+				if changes.t then
+					boss.t = changes.t
+					boss.players = presentAt(raid, changes.t)
+					table.sort(raid.bosses, function(a, b)
+						return a.t < b.t
+					end)
+				end
+			end
+			return changed(raid, recording)
+		end
+	end
+	return nil, "no such kill"
+end
+
+-- changes = { removed, looter, source, t }
+function SoTRaid_EditLoot(id, item, changes)
+	local raid, recording = findRaid(id)
+	if not raid then
+		return nil, "no raid"
+	end
+	for i, entry in ipairs(raid.loot) do
+		if entry == item then
+			if changes.removed then
+				table.remove(raid.loot, i)
+			else
+				if changes.looter then
+					local looter = ns.CanonicalName(changes.looter)
+					if not looter then
+						return nil, "no looter"
+					end
+					item.looter = looter
+				end
+				if changes.source then
+					item.source = changes.source ~= "" and changes.source or TRASH
+				end
+				if changes.t then
+					item.t = changes.t
+					table.sort(raid.loot, function(a, b)
+						return (a.t or 0) < (b.t or 0)
+					end)
+				end
+			end
+			return changed(raid, recording)
+		end
+	end
+	return nil, "no such item"
+end
+
+-- changes = { zone, removed } - a stored raid only can be removed (End raid
+-- first); removing drops its export too, so SoT Companion won't offer it.
+function SoTRaid_EditRaid(id, changes)
+	local raid, recording = findRaid(id)
+	if not raid then
+		return nil, "no raid"
+	end
+	if changes.removed then
+		if recording then
+			return nil, "end it first"
+		end
+		SoTRaidDB.records[id] = nil
+		SoTRaidDB.raids[id] = nil
+		return true
+	end
+	if changes.zone and changes.zone ~= "" then
+		raid.zone = changes.zone
+		for _, item in ipairs(raid.loot) do
+			item.zone = changes.zone
+		end
+		ns.Known:Raid(changes.zone)
+	end
+	return changed(raid, recording)
 end

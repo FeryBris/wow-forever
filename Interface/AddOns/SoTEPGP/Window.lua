@@ -230,6 +230,65 @@ function ns.TabOrder(...)
 	end
 end
 
+-- Dialogs for the right-click menus ----------------------------------------
+
+StaticPopupDialogs.SOTEPGP_PROMPT = {
+	text = "%s",
+	button1 = ACCEPT,
+	button2 = CANCEL,
+	hasEditBox = true,
+	OnShow = function(self, data)
+		local box = self.editBox or self.EditBox
+		box:SetText(data and data.default or "")
+		box:HighlightText()
+	end,
+	OnAccept = function(self, data)
+		local box = self.editBox or self.EditBox
+		data.apply(box:GetText())
+	end,
+	EditBoxOnEnterPressed = function(self, data)
+		data.apply(self:GetText())
+		self:GetParent():Hide()
+	end,
+	EditBoxOnEscapePressed = function(self)
+		self:GetParent():Hide()
+	end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+}
+
+StaticPopupDialogs.SOTEPGP_CONFIRM = {
+	text = "%s",
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function(_, data)
+		data.apply()
+	end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+}
+
+-- apply(text) on Accept / Enter.
+function ns.Prompt(text, default, apply)
+	StaticPopup_Show("SOTEPGP_PROMPT", text, nil, { default = default, apply = apply })
+end
+
+function ns.Confirm(text, apply)
+	StaticPopup_Show("SOTEPGP_CONFIRM", text, nil, { apply = apply })
+end
+
+-- A right-click menu above the SoT window. build(root) fills it.
+function ns.Menu(owner, build)
+	local menu = MenuUtil.CreateContextMenu(owner, function(_, root)
+		build(root)
+	end)
+	if menu and menu.SetFrameStrata then
+		menu:SetFrameStrata("TOOLTIP")
+	end
+end
+
 -- Item boxes: shift-clicking an item (bags, loot, chat links) while one has
 -- focus puts the item's link in. The client inserts links with
 -- ChatFrameUtil.InsertLink (as AceGUI's EditBox hooks it on Forever);
@@ -260,9 +319,11 @@ function ns.ItemBox(parent, width, label)
 	return box
 end
 
--- A name box: still typed in, plus an arrow inside it with the guild's
--- max level members (class colours; what's typed filters the list).
-function ns.NameBox(parent, width, label)
+-- A box with a list: still typed in, plus an arrow inside it with a list
+-- to pick from. groups() returns { { title = "...", items = { { value,
+-- text } } } }; what's typed filters the list, unless it is a whole value
+-- (picked before) - then everything shows.
+function ns.ListBox(parent, width, label, groups, empty)
 	local box = ns.EditBox(parent, width, label)
 	box:SetTextInsets(0, 18, 0, 0)
 	local arrow = CreateFrame("Button", nil, box)
@@ -272,39 +333,55 @@ function ns.NameBox(parent, width, label)
 	arrow:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down")
 	arrow:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
 	arrow:SetScript("OnClick", function(self)
-		local roster = ns.GuildRoster()
-		local typed = box:GetText()
-		-- A whole name (picked before) isn't a filter: show everyone.
-		local filter = roster[ns.CanonicalName(typed)] and "" or typed:lower()
-		local maxLevel = ns.MaxLevel()
-		local names = {}
-		for name, member in pairs(ns.GuildRoster()) do
-			if member.level == maxLevel and (filter == "" or name:lower():find(filter, 1, true)) then
-				names[#names + 1] = name
-			end
-		end
-		if #names == 0 and filter ~= "" then
-			filter = "" -- nothing matches what's typed: everyone
-			for name, member in pairs(ns.GuildRoster()) do
-				if member.level == maxLevel then
-					names[#names + 1] = name
+		local all = groups()
+		local typed = box:GetText():match("^%s*(.-)%s*$")
+		local filter = typed:lower()
+		for _, group in ipairs(all) do
+			for _, item in ipairs(group.items) do
+				if item.value:lower() == filter then
+					filter = ""
 				end
 			end
 		end
-		table.sort(names)
+		local function pick(match)
+			local out, count = {}, 0
+			for _, group in ipairs(all) do
+				local items = {}
+				for _, item in ipairs(group.items) do
+					if match == "" or item.value:lower():find(match, 1, true) then
+						items[#items + 1] = item
+					end
+				end
+				if #items > 0 then
+					out[#out + 1] = { title = group.title, items = items }
+					count = count + #items
+				end
+			end
+			return out, count
+		end
+		local shown, count = pick(filter)
+		if count == 0 then
+			shown, count = pick("") -- nothing matches what's typed: everything
+		end
 		local menu = MenuUtil.CreateContextMenu(self, function(_, root)
 			root:SetScrollMode(400)
-			if #names == 0 then
-				root:CreateTitle("No max level guild members")
+			if count == 0 then
+				root:CreateTitle(empty or "Nothing to pick yet")
 			end
-			for _, name in ipairs(names) do
-				local c = ns.ClassColor(roster[name].classFile)
-				local text = c and string.format("|cff%02x%02x%02x%s|r", c.r * 255, c.g * 255, c.b * 255, name) or name
-				root:CreateButton(text, function()
-					box:SetText(name)
-					box:SetFocus()
-					box:SetCursorPosition(#name)
-				end)
+			for i, group in ipairs(shown) do
+				if group.title then
+					if i > 1 then
+						root:CreateDivider()
+					end
+					root:CreateTitle(group.title)
+				end
+				for _, item in ipairs(group.items) do
+					root:CreateButton(item.text or item.value, function()
+						box:SetText(item.value)
+						box:SetFocus()
+						box:SetCursorPosition(#item.value)
+					end)
+				end
 			end
 		end)
 		if menu and menu.SetFrameStrata then
@@ -313,6 +390,64 @@ function ns.NameBox(parent, width, label)
 	end)
 	box.arrow = arrow
 	return box
+end
+
+-- A name box: the guild's max level members, in class colours.
+function ns.NameBox(parent, width, label)
+	return ns.ListBox(parent, width, label, function()
+		local roster = ns.GuildRoster()
+		local maxLevel = ns.MaxLevel()
+		local names = {}
+		for name, member in pairs(roster) do
+			if member.level == maxLevel then
+				names[#names + 1] = name
+			end
+		end
+		table.sort(names)
+		local items = {}
+		for _, name in ipairs(names) do
+			local c = ns.ClassColor(roster[name].classFile)
+			items[#items + 1] = {
+				value = name,
+				text = c and string.format("|cff%02x%02x%02x%s|r", c.r * 255, c.g * 255, c.b * 255, name) or name,
+			}
+		end
+		return { { items = items } }
+	end, "No max level guild members")
+end
+
+local function plain(list)
+	local items = {}
+	for _, value in ipairs(list or {}) do
+		items[#items + 1] = { value = value }
+	end
+	return items
+end
+
+-- Raid names SoTRaid knows (raids it recorded, the Encounter Journal).
+function ns.RaidBox(parent, width, label)
+	return ns.ListBox(parent, width, label, function()
+		return { { items = plain(SoTRaid_KnownRaids and SoTRaid_KnownRaids()) } }
+	end, "No raids known yet (they're learned as raids are recorded; /sotraid journal)")
+end
+
+-- Bosses SoTRaid knows: raid() names the raid whose bosses come first.
+function ns.BossBox(parent, width, label, raid)
+	return ns.ListBox(parent, width, label, function()
+		if not SoTRaid_KnownBosses then
+			return {}
+		end
+		local zone = raid and raid()
+		local mine, others = SoTRaid_KnownBosses(zone)
+		local groups = {}
+		if #mine > 0 then
+			groups[#groups + 1] = { title = zone, items = plain(mine) }
+		end
+		if #others > 0 then
+			groups[#groups + 1] = { title = #mine > 0 and "Other raids" or nil, items = plain(others) }
+		end
+		return groups
+	end, "No bosses known yet (they're learned from kills; /sotraid journal)")
 end
 
 function ns.Button(parent, text, width)

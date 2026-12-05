@@ -249,6 +249,7 @@ function Tab:LootData(raid)
 	local rows = {}
 	for _, item in ipairs(raid.loot or {}) do
 		rows[#rows + 1] = {
+			item = item,
 			link = item.link or item.name or tostring(item.id),
 			cols = {
 				{ value = item.t or 0, color = WHITE },
@@ -386,7 +387,7 @@ function Tab:CreateRaidControls(holder)
 	local start = CreateFrame("Frame", nil, holder)
 	start:SetPoint("TOPLEFT", 0, 0)
 	start:SetSize(600, 30)
-	local raidName = ns.EditBox(start, 200, "Raid name (empty: the zone you're in)")
+	local raidName = ns.RaidBox(start, 200, "Raid name (empty: the zone you're in)")
 	raidName:SetPoint("TOPLEFT", 8, -18)
 	local startButton = ns.Button(start, "Start raid", 110)
 	startButton:SetPoint("LEFT", raidName, "RIGHT", 10, 0)
@@ -503,7 +504,9 @@ end
 
 function Tab:CreateBossesForm(parent)
 	local f = form(parent)
-	local boss = ns.EditBox(f, 200, "Boss")
+	local boss = ns.BossBox(f, 200, "Boss", function()
+		return Tab.selected and Tab.selected.zone
+	end)
 	boss:SetPoint("BOTTOMLEFT", 8, 4)
 	local at = ns.EditBox(f, 60, "Time HH:MM")
 	at:SetPoint("LEFT", boss, "RIGHT", 12, 0)
@@ -564,7 +567,9 @@ function Tab:CreateLootForm(parent)
 	item:SetPoint("BOTTOMLEFT", 8, 4)
 	local looter = ns.NameBox(f, 130, "Looter")
 	looter:SetPoint("LEFT", item, "RIGHT", 12, 0)
-	local source = ns.EditBox(f, 130, "From (empty: trash)")
+	local source = ns.BossBox(f, 130, "From (empty: trash)", function()
+		return Tab.selected and Tab.selected.zone
+	end)
 	source:SetPoint("LEFT", looter, "RIGHT", 12, 0)
 	local at = ns.EditBox(f, 60, "Time HH:MM")
 	at:SetPoint("LEFT", source, "RIGHT", 12, 0)
@@ -615,6 +620,170 @@ local function showPlayers(owner, title, names)
 		GameTooltip:AddLine(table.concat(sorted, ", ", i, math.min(i + 3, #sorted)), 1, 1, 1)
 	end
 	GameTooltip:Show()
+end
+
+-- Right-click menus ----------------------------------------------------------
+
+-- ok, err from SoTRaid; message when it worked.
+local function result(ok, err, message)
+	if ok then
+		if message then
+			ns.Print(message)
+		end
+		ns.Window:Refresh()
+	else
+		ns.Print("not changed: %s.", tostring(err))
+	end
+end
+
+local function clock(t)
+	return t and t > 0 and date("%H:%M", t) or ""
+end
+
+-- "HH:MM" -> time on the raid's day; asks again for a wrong one.
+local function askTime(raid, title, default, apply)
+	ns.Prompt(title .. " (HH:MM)", default, function(text)
+		local t = parseTime(raid, text)
+		if t then
+			apply(t)
+		else
+			ns.Print("time as HH:MM, e.g. 21:35.")
+		end
+	end)
+end
+
+function Tab:RaidMenu(owner, raid)
+	local recording = raid == SoTRaidDB.current
+	ns.Menu(owner, function(root)
+		root:CreateTitle(tostring(raid.zone) .. "  " .. date("%Y-%m-%d", raid.start))
+		root:CreateButton("Rename...", function()
+			ns.Prompt("Raid name", raid.zone, function(text)
+				text = text:match("^%s*(.-)%s*$")
+				if text ~= "" then
+					result(SoTRaid_EditRaid(raid.id, { zone = text }))
+				end
+			end)
+		end)
+		if not recording then
+			root:CreateDivider()
+			root:CreateButton("|cffff5050Delete raid|r", function()
+				ns.Confirm(string.format("Delete %s (%s) from SoTRaid?\nSoT Companion won't offer it any more; EP / GP stay.",
+					tostring(raid.zone), date("%Y-%m-%d %H:%M", raid.start)), function()
+					if Tab.selected == raid then
+						Tab.selected = nil
+					end
+					result(SoTRaid_EditRaid(raid.id, { removed = true }), nil, tostring(raid.zone) .. " deleted.")
+				end)
+			end)
+		end
+	end)
+end
+
+function Tab:RowMenu(key, owner, row)
+	local raid = self.selected
+	if not raid or not SoTRaid_EditRaid then
+		return
+	end
+	ns.Menu(owner, function(root)
+		if key == "players" then
+			local player = raid.players[row.name]
+			local came, left = math.huge, 0
+			for _, segment in ipairs(player and player.segments or {}) do
+				came, left = math.min(came, segment.s), math.max(left, segment.e)
+			end
+			root:CreateTitle(row.name)
+			root:CreateButton("Times...", function()
+				ns.Prompt("Time in the raid for " .. row.name .. " (HH:MM-HH:MM)",
+					clock(came < math.huge and came or nil) .. "-" .. clock(left), function(text)
+						local a, b = text:match("^%s*(%d%d?:%d%d)%s*%-%s*(%d%d?:%d%d)%s*$")
+						local s, e = a and parseTime(raid, a), b and parseTime(raid, b)
+						if s and e and e < s then
+							e = e + 86400
+						end
+						if not s or not e then
+							ns.Print("times as HH:MM-HH:MM, e.g. 19:30-23:10.")
+							return
+						end
+						result(SoTRaid_SetPlayerTimes(raid.id, row.name, s, e), nil, row.name .. ": " .. a .. "-" .. b .. ".")
+					end)
+			end)
+			if not raid.bench[row.name] then
+				root:CreateButton("Put on the bench", function()
+					result(SoTRaid_SetBench(raid.id, row.name, true), nil, row.name .. " is on the bench.")
+				end)
+			end
+			root:CreateDivider()
+			root:CreateButton("|cffff5050Remove from the raid|r", function()
+				ns.Confirm("Remove " .. row.name .. " from " .. tostring(raid.zone) .. "?", function()
+					result(SoTRaid_RemovePlayer(raid.id, row.name), nil, row.name .. " removed."
+						.. (raid == SoTRaidDB.current and " Still in the group: back with the next update." or ""))
+				end)
+			end)
+		elseif key == "bench" then
+			root:CreateTitle(row.name)
+			root:CreateButton("|cffff5050Remove from the bench|r", function()
+				result(SoTRaid_SetBench(raid.id, row.name, false), nil, row.name .. " is off the bench.")
+			end)
+		elseif key == "bosses" then
+			local boss = row.boss
+			root:CreateTitle(tostring(boss.name) .. "  " .. clock(boss.t))
+			root:CreateButton("Rename...", function()
+				ns.Prompt("Boss", boss.name, function(text)
+					text = text:gsub(":", ""):match("^%s*(.-)%s*$")
+					if text ~= "" then
+						result(SoTRaid_EditBoss(raid.id, boss, { name = text }), nil,
+							"renamed; its boss EP keeps the old name.")
+					end
+				end)
+			end)
+			root:CreateButton("Time...", function()
+				askTime(raid, "Time of the kill", clock(boss.t), function(t)
+					result(SoTRaid_EditBoss(raid.id, boss, { t = t }), nil,
+						"moved to " .. clock(t) .. "; the players are who was in the raid then (boss EP doesn't change).")
+				end)
+			end)
+			root:CreateDivider()
+			root:CreateButton("|cffff5050Remove kill|r", function()
+				local rows = ns.IsOfficer() and ns.LootCouncil:BossRows(boss) or {}
+				ns.Confirm(string.format("Remove the %s kill at %s?%s", tostring(boss.name), clock(boss.t),
+					#rows > 0 and ("\nIts boss EP is undone too (" .. #rows .. " players).") or ""), function()
+					local ok, err = SoTRaid_EditBoss(raid.id, boss, { removed = true })
+					if ok and #rows > 0 then
+						for _, ledgerRow in ipairs(rows) do
+							ns.Ledger:Undo(ledgerRow.id)
+						end
+						ns.Announce("undo", "removed the %s kill: boss EP undone for %d players.", tostring(boss.name), #rows)
+					end
+					result(ok, err, #rows == 0 and (tostring(boss.name) .. " kill removed.") or nil)
+				end)
+			end)
+		else
+			local item = row.item
+			root:CreateTitle(row.link or "?")
+			root:CreateButton("Looter: " .. tostring(item.looter) .. "...", function()
+				ns.Prompt("Looter of " .. tostring(item.link or item.name), item.looter, function(text)
+					result(SoTRaid_EditLoot(raid.id, item, { looter = text:match("^%s*(.-)%s*$") }))
+				end)
+			end)
+			root:CreateButton("From: " .. tostring(item.source) .. "...", function()
+				ns.Prompt("Dropped by (empty: trash)", item.source ~= "Trash mob" and item.source or "", function(text)
+					result(SoTRaid_EditLoot(raid.id, item, { source = text:match("^%s*(.-)%s*$") }))
+				end)
+			end)
+			root:CreateButton("Time...", function()
+				askTime(raid, "When it dropped", clock(item.t), function(t)
+					result(SoTRaid_EditLoot(raid.id, item, { t = t }))
+				end)
+			end)
+			root:CreateDivider()
+			root:CreateButton("|cffff5050Remove|r", function()
+				ns.Confirm("Remove " .. tostring(item.link or item.name) .. " from the raid's loot?"
+					.. (item.awardId and "\nIts GP stays: remove the award in the Loot tab." or ""), function()
+					result(SoTRaid_EditLoot(raid.id, item, { removed = true }), nil, "removed.")
+				end)
+			end)
+		end
+	end)
 end
 
 function Tab:CreateSub(parent, key)
@@ -673,6 +842,20 @@ function Tab:CreateSub(parent, key)
 			return false
 		end
 	end
+	-- Right-click: change or remove the row.
+	local leftClick = events.OnClick
+	events.OnClick = function(rowFrame, cellFrame, data, cols, row, realrow, column, st2, button, ...)
+		if button == "RightButton" then
+			if realrow and data[realrow] then
+				Tab:RowMenu(key, rowFrame, data[realrow])
+			end
+			return true
+		end
+		if leftClick then
+			return leftClick(rowFrame, cellFrame, data, cols, row, realrow, column, st2, button, ...)
+		end
+		return false
+	end
 	st:RegisterEvents(events)
 	frame.st = st
 	return frame
@@ -689,10 +872,13 @@ function Tab:Holder()
 	left.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -50)
 	left:EnableSelection(true)
 	left:RegisterEvents({
-		OnClick = function(_, _, data, _, _, realrow)
+		OnClick = function(rowFrame, _, data, _, _, realrow, _, _, button)
 			if realrow and data[realrow] then
 				Tab.selected = data[realrow].raid
 				Tab:Refresh()
+				if button == "RightButton" and SoTRaid_EditRaid then
+					Tab:RaidMenu(rowFrame, data[realrow].raid)
+				end
 				return true
 			end
 			return false
