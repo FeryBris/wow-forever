@@ -128,9 +128,12 @@ local function raids()
 	return list
 end
 
+-- The class SoTRaid saw, else the guild roster's (players benched or added
+-- by hand, looters who left).
 local function classColor(raid, name)
 	local player = raid.players and raid.players[name]
-	return ns.ClassColor(player and player.class) or WHITE
+	local member = name and ns.GuildRoster()[name]
+	return ns.ClassColor(player and player.class) or ns.ClassColor(member and member.classFile) or WHITE
 end
 
 function Tab:LeftData()
