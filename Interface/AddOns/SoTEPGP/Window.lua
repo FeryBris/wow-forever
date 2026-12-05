@@ -227,6 +227,56 @@ function ns.TabOrder(...)
 	end
 end
 
+-- A name box: still typed in, plus an arrow inside it with the guild's
+-- max level members (class colours; what's typed filters the list).
+function ns.NameBox(parent, width, label)
+	local box = ns.EditBox(parent, width, label)
+	box:SetTextInsets(0, 18, 0, 0)
+	local arrow = CreateFrame("Button", nil, box)
+	arrow:SetSize(18, 18)
+	arrow:SetPoint("RIGHT", box, "RIGHT", 2, 0)
+	arrow:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+	arrow:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down")
+	arrow:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	arrow:SetScript("OnClick", function(self)
+		local filter = box:GetText():lower()
+		local maxLevel = ns.MaxLevel()
+		local names = {}
+		for name, member in pairs(ns.GuildRoster()) do
+			if member.level == maxLevel and (filter == "" or name:lower():find(filter, 1, true)) then
+				names[#names + 1] = name
+			end
+		end
+		if #names == 0 and filter ~= "" then
+			filter = "" -- nothing matches what's typed: everyone
+			for name, member in pairs(ns.GuildRoster()) do
+				if member.level == maxLevel then
+					names[#names + 1] = name
+				end
+			end
+		end
+		table.sort(names)
+		local roster = ns.GuildRoster()
+		MenuUtil.CreateContextMenu(self, function(_, root)
+			root:SetScrollMode(400)
+			if #names == 0 then
+				root:CreateTitle("No max level guild members")
+			end
+			for _, name in ipairs(names) do
+				local c = ns.ClassColor(roster[name].classFile)
+				local text = c and string.format("|cff%02x%02x%02x%s|r", c.r * 255, c.g * 255, c.b * 255, name) or name
+				root:CreateButton(text, function()
+					box:SetText(name)
+					box:SetFocus()
+					box:SetCursorPosition(#name)
+				end)
+			end
+		end)
+	end)
+	box.arrow = arrow
+	return box
+end
+
 function ns.Button(parent, text, width)
 	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	b:SetSize(width, 22)

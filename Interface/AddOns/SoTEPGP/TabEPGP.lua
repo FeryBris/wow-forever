@@ -119,7 +119,7 @@ function Tab:CreateControls(holder, st)
 	c:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 4)
 	c:SetSize(500, 70)
 
-	local player = ns.EditBox(c, 160, "Player")
+	local player = ns.NameBox(c, 160, "Player")
 	player:SetPoint("TOPLEFT", 6, -14)
 	local amount = ns.EditBox(c, 60, "Amount")
 	amount:SetPoint("LEFT", player, "RIGHT", 12, 0)

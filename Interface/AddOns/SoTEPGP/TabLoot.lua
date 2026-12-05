@@ -184,7 +184,7 @@ function Tab:CreateAwardForm(holder)
 
 	local item = ns.EditBox(f, 220, "Item (shift-click it, or its id)")
 	item:SetPoint("BOTTOMLEFT", 8, 6)
-	local winner = ns.EditBox(f, 140, "Winner")
+	local winner = ns.NameBox(f, 140, "Winner")
 	winner:SetPoint("LEFT", item, "RIGHT", 12, 0)
 	local responseButton = ns.Button(f, "", 140)
 	responseButton:SetPoint("LEFT", winner, "RIGHT", 8, 0)
