@@ -1,6 +1,6 @@
 -- Logs tab: the ledger row by row, newest first - who got how much EP / GP,
--- when, why and from whom. A search box filters by player, reason, type or
--- officer; officers can undo the selected row (Ledger:Undo writes a new row).
+-- when, why and from whom. A search box filters by player, reason, item or
+-- type; officers can undo the selected row (Ledger:Undo writes a new row).
 
 local _, ns = ...
 
@@ -74,7 +74,7 @@ local function matches(row, search)
 	if search == "" then
 		return true
 	end
-	for _, field in ipairs({ row.name, row.reason, row.kind, row.by, row.boss, row.link and ns.ItemNameFromLink(row.link) }) do
+	for _, field in ipairs({ row.name, row.reason, row.kind, row.boss, row.link and ns.ItemNameFromLink(row.link) }) do
 		if type(field) == "string" and field:lower():find(search, 1, true) then
 			return true
 		end
@@ -181,7 +181,7 @@ function Tab:Holder()
 	end
 	local holder = CreateFrame("Frame")
 
-	local search = ns.EditBox(holder, 200, "Search: player, reason, item, type, officer")
+	local search = ns.EditBox(holder, 200, "Search: player, reason, item, type")
 	search:SetPoint("TOPLEFT", 8, -18)
 	search:SetScript("OnTextChanged", function()
 		Tab:Refresh()
