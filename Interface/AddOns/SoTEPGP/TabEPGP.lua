@@ -9,7 +9,8 @@ local Tab = {}
 ns.Tabs = ns.Tabs or {}
 ns.Tabs.epgp = Tab
 
-local ROWS = 18
+local ROWS = 18 -- until the window fits it (Window.lua ns.FitTable)
+Tab.BOTTOM = 80 -- officer controls
 
 -- Names in class colours; EP green, GP orange, PR gold; nothing yet: grey.
 local EP_COLOR = { r = 0.3, g = 0.9, b = 0.3, a = 1 }
@@ -107,7 +108,7 @@ end
 -- Officer controls: a row click fills in the player.
 function Tab:CreateControls(holder, st)
 	local c = CreateFrame("Frame", nil, holder)
-	c:SetPoint("TOPLEFT", st.frame, "BOTTOMLEFT", 0, -12)
+	c:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 4)
 	c:SetSize(500, 70)
 
 	local player = ns.EditBox(c, 160, "Player")

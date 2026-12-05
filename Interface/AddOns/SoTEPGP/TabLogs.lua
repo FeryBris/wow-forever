@@ -10,7 +10,7 @@ local Tab = {}
 ns.Tabs = ns.Tabs or {}
 ns.Tabs.logs = Tab
 
-local ROWS = 22
+local ROWS = 22 -- until the window fits it (Window.lua ns.FitTable)
 local LIMIT = 1000 -- newest matching rows shown
 local PLUS = { r = 0.3, g = 0.9, b = 0.3, a = 1 }
 local MINUS = { r = 1, g = 0.35, b = 0.3, a = 1 }

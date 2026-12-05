@@ -19,7 +19,8 @@ local Tab = {}
 ns.Tabs = ns.Tabs or {}
 ns.Tabs.loot = Tab
 
-local ROWS = 18
+local ROWS = 18 -- until the window fits it (Window.lua ns.FitTable)
+Tab.BOTTOM = 56 -- Award item
 local DAYS = 30
 local GP_COLOR = { r = 1, g = 0.55, b = 0.2, a = 1 }
 

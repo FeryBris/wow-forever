@@ -13,7 +13,8 @@ local Tab = {}
 ns.Tabs = ns.Tabs or {}
 ns.Tabs.raids = Tab
 
-local ROWS = 12
+local ROWS = 12 -- until the window fits it (Window.lua ns.FitTable)
+Tab.BOTTOM = 160 -- the details text and the bench row
 local RECORDING = { r = 0.3, g = 0.9, b = 0.3, a = 1 }
 
 local COLS = {

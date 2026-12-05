@@ -46,10 +46,10 @@ function Window:Select(key)
 	holder:ClearAllPoints()
 	holder:SetAllPoints(self.tabs.content)
 	-- The table spans the tab, also when the window is resized.
-	holder:SetScript("OnSizeChanged", function(_, width)
-		ns.FitTable(tab.st, width)
+	holder:SetScript("OnSizeChanged", function(_, width, height)
+		ns.FitTable(tab, width, height)
 	end)
-	ns.FitTable(tab.st, self.tabs.content:GetWidth())
+	ns.FitTable(tab, self.tabs.content:GetWidth(), self.tabs.content:GetHeight())
 	holder:Show()
 	self:Refresh()
 end
@@ -129,11 +129,22 @@ end)
 
 -- Shared widgets for the tabs -----------------------------------------------
 
--- Stretches a lib-st table to width: the columns keep their shares of it.
--- lib-st makes its frame the columns' sum + 33 (scroll bar, borders).
-function ns.FitTable(st, width)
+-- Stretches a tab's lib-st table over the tab: the columns keep their
+-- shares of the width (lib-st's frame is the columns' sum + 33: scroll bar,
+-- borders), and as many rows as fit between the table's top (tab.TOP,
+-- from the tab's top) and the controls at the bottom (tab.BOTTOM).
+-- lib-st's frame is rows x rowHeight + 10 high.
+function ns.FitTable(tab, width, height)
+	local st = tab and tab.st
 	if not st or not width or width < 200 then
 		return
+	end
+	if height and height > 100 then
+		local rows = math.floor((height - (tab.TOP or 50) - (tab.BOTTOM or 0) - 10) / st.rowHeight)
+		rows = math.max(rows, 5)
+		if rows ~= st.displayRows then
+			st:SetDisplayRows(rows, st.rowHeight)
+		end
 	end
 	local base = 0
 	for _, col in ipairs(st.cols) do

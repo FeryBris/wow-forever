@@ -12,7 +12,7 @@ local Tab = {}
 ns.Tabs = ns.Tabs or {}
 ns.Tabs.attendance = Tab
 
-local ROWS = 20
+local ROWS = 20 -- until the window fits it (Window.lua ns.FitTable)
 local PERIODS = { 30, 90, 0 } -- days; 0 = everything in the ledger
 local GOOD = { r = 0.3, g = 0.9, b = 0.3, a = 1 }
 local FAIR = { r = 1, g = 0.82, b = 0, a = 1 }
