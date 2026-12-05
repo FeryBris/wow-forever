@@ -43,7 +43,7 @@ local COLS = {
 	{ name = "Raids", width = 75, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 5 },
 	{ name = "Bosses", width = 75, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
 	{ name = "Bench", width = 70, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
-	{ name = "Last raid", width = 110, defaultsort = ST.SORT_DSC, sortnext = 1 },
+	{ name = "Last raid", width = 110, align = "CENTER", defaultsort = ST.SORT_DSC, sortnext = 1 },
 }
 
 function Tab:Days()

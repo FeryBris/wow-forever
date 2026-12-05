@@ -19,7 +19,7 @@ local COLS = {
 	{ name = "Players", width = 75, align = "RIGHT" },
 	{ name = "Bosses", width = 75, align = "RIGHT" },
 	{ name = "Items", width = 75, align = "RIGHT" },
-	{ name = "", width = 90 },
+	{ name = "", width = 90, align = "CENTER" },
 }
 
 local function count(t)

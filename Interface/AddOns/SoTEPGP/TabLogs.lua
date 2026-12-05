@@ -64,8 +64,8 @@ local COLS = {
 	{ name = "Time", width = 115, DoCellUpdate = timeCell, sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC },
 	{ name = "Player", width = 150 },
 	{ name = "Type", width = 60 },
-	{ name = "EP", width = 55, align = "RIGHT" },
-	{ name = "GP", width = 55, align = "RIGHT" },
+	{ name = "EP", width = 55, align = "CENTER" },
+	{ name = "GP", width = 55, align = "CENTER" },
 	{ name = "Reason", width = 290, DoCellUpdate = reasonCell },
 	{ name = "By", width = 130 },
 }
