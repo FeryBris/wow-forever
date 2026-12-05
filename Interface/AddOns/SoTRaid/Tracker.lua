@@ -180,10 +180,11 @@ function Tracker:Snapshot()
 	raid.lastSeen = t
 end
 
-function Tracker:Start(info)
+function Tracker:Start(info, manual)
 	local t = now()
 	SoTRaidDB.current = {
 		id = tostring(t),
+		manual = manual or nil,
 		zone = info.name,
 		instanceID = info.instanceID,
 		difficulty = difficultyLabel(info),
@@ -193,6 +194,7 @@ function Tracker:Start(info)
 		bench = {},
 		bosses = {},
 		loot = {},
+		awards = {},
 	}
 	ns.Print("recording %s.", tostring(info.name))
 	self:Snapshot()
@@ -233,6 +235,15 @@ function Tracker:Check()
 	local inside, info = insideRaid()
 	local t = now()
 
+	-- A raid started by hand (/sotraid start, the SoT window) ends only by
+	-- hand; it takes the first raid instance it is carried into.
+	if raid and raid.manual then
+		if inside and not raid.instanceID then
+			raid.instanceID, raid.zone, raid.difficulty = info.instanceID, info.name, difficultyLabel(info)
+		end
+		self:Snapshot()
+		return
+	end
 	if raid and raid.instanceID ~= info.instanceID and inside then
 		self:Finish("another raid")
 		raid = nil
@@ -263,20 +274,101 @@ function Tracker:OnEncounterEnd(encounterID, encounterName, difficultyID, groupS
 	if not raid or ns.IsSecret(encounterID, encounterName) then
 		return
 	end
-	local t = now()
+	self:AddBoss(encounterID, encounterName)
+	ns.Print("%s killed.", tostring(encounterName))
+end
+
+-- A kill, with everyone in the group at that moment.
+function Tracker:AddBoss(encounterID, name)
+	local raid = self:Current()
 	local present = {}
-	for name in pairs(self:GroupMembers()) do
-		present[#present + 1] = name
+	for member in pairs(self:GroupMembers()) do
+		present[#present + 1] = member
 	end
 	table.sort(present)
 	raid.bosses[#raid.bosses + 1] = {
 		encounterID = encounterID,
-		name = encounterName,
+		name = name,
 		difficulty = raid.difficulty,
-		t = t,
+		t = now(),
 		players = present,
 	}
-	ns.Print("%s killed.", tostring(encounterName))
+end
+
+-- Starts a raid by hand: the instance we're in, or a name (the zone without
+-- one). Ends only by hand.
+function Tracker:StartManual(name)
+	if self:Current() then
+		return false
+	end
+	local inside, info = insideRaid()
+	if not inside then
+		-- Outside an instance the size is the group's, rounded up to a raid size.
+		local size = 40
+		for _, n in ipairs({ 10, 20, 25, 40 }) do
+			if (GetNumGroupMembers() or 0) <= n then
+				size = n
+				break
+			end
+		end
+		info = { name = (name and name ~= "") and name or GetRealZoneText(), maxPlayers = size }
+	elseif name and name ~= "" then
+		info.name = name
+	end
+	self:Start(info, true)
+	return true
+end
+
+-- An item handed out by hand (SoTEPGP's Loot tab): the raid's loot for the
+-- website, and an award like RCLootCouncil's.
+-- award = { id, link, winner, response, responseId, boss }
+function Tracker:AddAward(award)
+	local raid = self:Current()
+	if not raid then
+		return false
+	end
+	local t = now()
+	award.t = t
+	award.winner = ns.CanonicalName(award.winner)
+	raid.awards = raid.awards or {}
+	raid.awards[#raid.awards + 1] = award
+	raid.loot[#raid.loot + 1] = {
+		id = ns.ItemIdFromLink(award.link),
+		name = ns.ItemNameFromLink(award.link),
+		link = award.link,
+		quality = ns.ItemQualityFromLink(award.link),
+		looter = award.winner,
+		source = award.boss or TRASH,
+		zone = raid.zone,
+		t = t,
+	}
+	return true
+end
+
+-- For SoTEPGP's SoT window.
+function SoTRaid_Start(name)
+	return Tracker:StartManual(name)
+end
+
+function SoTRaid_End()
+	if not Tracker:Current() then
+		return false
+	end
+	Tracker:Snapshot()
+	Tracker:Finish("ended by hand")
+	return true
+end
+
+function SoTRaid_AddBoss(name)
+	if not Tracker:Current() or not name or name == "" then
+		return nil
+	end
+	Tracker:AddBoss(nil, name)
+	return Tracker:Current().difficulty
+end
+
+function SoTRaid_AddAward(award)
+	return Tracker:AddAward(award)
 end
 
 -- Loot messages ("Blue Black receives loot: [Item]."), parsed with the

@@ -11,6 +11,8 @@ local function help()
 	print("  /sotraid bench add <First Last> | remove <First Last> | list - groups "
 		.. table.concat(SoTRaidDB.settings.benchGroups, " and ") .. " are the bench by themselves")
 	print("  /sotraid benchgroups 7 8 | none - raid groups that are the bench")
+	print("  /sotraid start [name] - record a raid now (ends only with /sotraid end)")
+	print("  /sotraid boss <name> - a kill that wasn't caught")
 	print("  /sotraid end - finish the raid now")
 	print("  /sotraid list - recorded raids waiting for SoT Companion")
 	print("  /sotraid quality 2-5 - lowest item quality recorded (now " .. tostring(SoTRaidDB.settings.minQuality) .. ")")
@@ -91,6 +93,18 @@ SlashCmdList.SOTRAID = function(input)
 	elseif command == "bench" then
 		local action, name = rest:match("^(%S*)%s*(.-)$")
 		bench(action ~= "" and action:lower() or nil, name)
+	elseif command == "start" then
+		if ns.Tracker:StartManual(rest) then
+			ns.Print("started by hand; /sotraid end finishes it.")
+		else
+			ns.Print("a raid is already being recorded.")
+		end
+	elseif command == "boss" then
+		if SoTRaid_AddBoss(rest) then
+			ns.Print("%s killed.", rest)
+		else
+			ns.Print("no raid is being recorded, or no boss name.")
+		end
 	elseif command == "end" then
 		if ns.Tracker:Current() then
 			ns.Tracker:Snapshot()

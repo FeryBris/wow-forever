@@ -175,6 +175,31 @@ function Export:LootJson(raid)
 			}
 		end
 	end
+	-- Items handed out by hand in the SoT window, as RCLootCouncil awards.
+	for _, award in ipairs(raid.awards or {}) do
+		local itemId = ns.ItemIdFromLink(award.link)
+		if itemId and award.winner then
+			local name = award.winner
+			if not byPlayer[name] then
+				byPlayer[name] = { name = name, loot = {} }
+				order[#order + 1] = name
+			end
+			local loot = byPlayer[name].loot
+			loot[#loot + 1] = {
+				id = award.id,
+				itemId = itemId,
+				name = ns.ItemNameFromLink(award.link),
+				response = award.response,
+				responseId = tonumber(award.responseId) or ML_ROLL,
+				isAwardReason = false,
+				boss = award.boss,
+				instance = raid.zone,
+				note = "by hand",
+				date = ns.RCDate(award.t),
+				time = ns.RCTime(award.t),
+			}
+		end
+	end
 	if #order == 0 then
 		return nil
 	end

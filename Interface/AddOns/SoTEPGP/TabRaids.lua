@@ -13,7 +13,7 @@ local Tab = {}
 ns.Tabs = ns.Tabs or {}
 ns.Tabs.raids = Tab
 
-local ROWS = 14
+local ROWS = 12
 local RECORDING = { r = 0.3, g = 0.9, b = 0.3, a = 1 }
 
 local COLS = {
@@ -119,9 +119,76 @@ function Tab:Refresh()
 	end
 	self.details:SetText(self:Details(self.selected))
 	self.benchControls:SetShown(current ~= nil)
+	self.startControls:SetShown(list ~= nil and current == nil)
+	self.raidControls:SetShown(current ~= nil)
 	local groups = SoTRaidDB and SoTRaidDB.settings and SoTRaidDB.settings.benchGroups or {}
 	self.benchHint:SetText(#groups > 0 and ("Raid groups " .. table.concat(groups, " and ")
 		.. " are the bench by themselves (/sotraid benchgroups).") or "No bench groups (/sotraid benchgroups 7 8).")
+end
+
+StaticPopupDialogs.SOTEPGP_END_RAID = {
+	text = "End the raid %s?\nIt is saved for SoT Companion; a new one starts by itself in a raid instance.",
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function()
+		SoTRaid_End()
+		ns.Window:Refresh()
+	end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+}
+
+-- Top row. Not recording: Start raid (by hand: when it didn't start by
+-- itself, or outside a raid instance; it then ends only by hand).
+-- Recording: End raid, and a boss kill that wasn't caught (boss EP too,
+-- for an officer).
+function Tab:CreateRaidControls(holder)
+	local start = CreateFrame("Frame", nil, holder)
+	start:SetPoint("TOPLEFT", 0, 0)
+	start:SetSize(600, 46)
+	local raidName = ns.EditBox(start, 200, "Raid name (empty: the zone you're in)")
+	raidName:SetPoint("TOPLEFT", 8, -18)
+	local startButton = ns.Button(start, "Start raid", 110)
+	startButton:SetPoint("LEFT", raidName, "RIGHT", 10, 0)
+	startButton:SetScript("OnClick", function()
+		if SoTRaid_Start(raidName:GetText()) then
+			raidName:SetText("")
+			Tab.selected = nil
+			ns.Window:Refresh()
+		end
+	end)
+
+	local running = CreateFrame("Frame", nil, holder)
+	running:SetPoint("TOPLEFT", 0, 0)
+	running:SetSize(600, 46)
+	local boss = ns.EditBox(running, 200, "Boss kill that wasn't caught")
+	boss:SetPoint("TOPLEFT", 8, -18)
+	local bossButton = ns.Button(running, "Add boss kill", 110)
+	bossButton:SetPoint("LEFT", boss, "RIGHT", 10, 0)
+	bossButton:SetScript("OnClick", function()
+		-- ":" would break the ledger's boss ids (boss:<boss>:<date>)
+		local name = boss:GetText():gsub(":", ""):match("^%s*(.-)%s*$")
+		local difficulty = name ~= "" and SoTRaid_AddBoss(name)
+		if not difficulty then
+			ns.Print("type the boss's name first.")
+			return
+		end
+		boss:SetText("")
+		if ns.IsOfficer() then
+			ns.LootCouncil:AwardBoss(nil, name, difficulty)
+		else
+			ns.Print("%s recorded; boss EP comes from an officer.", name)
+		end
+		ns.Window:Refresh()
+	end)
+	local endButton = ns.Button(running, "End raid", 100)
+	endButton:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -8, -16)
+	endButton:SetScript("OnClick", function()
+		local raid = SoTRaidDB.current
+		StaticPopup_Show("SOTEPGP_END_RAID", raid and tostring(raid.zone) or "")
+	end)
+	self.startControls, self.raidControls = start, running
 end
 
 -- Bench by hand, for the raid being recorded: someone outside the group.
@@ -167,8 +234,9 @@ function Tab:Status()
 		return "SoTRaid isn't installed."
 	end
 	local current = SoTRaidDB.current
-	return current and ("Recording " .. tostring(current.zone) .. ". /sotraid end finishes it.")
-		or "Not recording. A raid starts by itself in a raid group inside a raid instance."
+	return current and ("Recording " .. tostring(current.zone)
+		.. (current.manual and " (started by hand: ends with End raid)." or ". Ends by itself after 30 min outside."))
+		or "Not recording. A raid starts by itself in a raid group inside a raid instance, or with Start raid."
 end
 
 function Tab:Holder()
@@ -177,7 +245,7 @@ function Tab:Holder()
 	end
 	local holder = CreateFrame("Frame")
 	local st = ST:CreateST(COLS, ROWS, 16, nil, holder)
-	st.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -24)
+	st.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -50)
 	st:RegisterEvents({
 		OnClick = function(_, _, data, _, _, realrow)
 			if realrow and data[realrow] then
@@ -201,6 +269,7 @@ function Tab:Holder()
 	missing:SetText("Install SoTRaid (SoT Companion) to record raids.")
 	self.missing = missing
 	self.benchControls = self:CreateBenchControls(holder)
+	self:CreateRaidControls(holder)
 
 	self.holder, self.st = holder, st
 	return holder
