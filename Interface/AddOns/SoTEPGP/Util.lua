@@ -112,3 +112,18 @@ function ns.ItemQualityFromLink(link)
 	local color = link:match("|c%x%x(%x%x%x%x%x%x)")
 	return color and QUALITY_BY_COLOR[color:lower()] or nil
 end
+
+-- The game's max level: GetMaxPlayerLevel, else the MAX_PLAYER_LEVEL
+-- constant (GuildArmory's Compat.GetMaxPlayerLevel; Forever: 60).
+function ns.MaxLevel()
+	if GetMaxPlayerLevel then
+		local ok, level = pcall(GetMaxPlayerLevel)
+		if ok and type(level) == "number" and level > 0 then
+			return level
+		end
+	end
+	if type(MAX_PLAYER_LEVEL) == "number" and MAX_PLAYER_LEVEL > 0 then
+		return MAX_PLAYER_LEVEL
+	end
+	return 60
+end

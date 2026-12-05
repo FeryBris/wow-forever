@@ -32,9 +32,20 @@ local COLS = {
 	{ name = "PR", width = 60, align = "RIGHT", sort = ST.SORT_DSC },
 }
 
+-- The window's own choices, kept per account (not synced): max level on by default.
+function Window:Options()
+	ns.db.window = ns.db.window or {}
+	local options = ns.db.window
+	if options.maxOnly == nil then
+		options.maxOnly = true
+	end
+	options.raidOnly = options.raidOnly or false
+	return options
+end
+
 function Window:Data()
 	local inRaid
-	if self.raidOnly and IsInRaid() then
+	if self:Options().raidOnly and IsInRaid() then
 		local _, seen = ns.LootCouncil:RaidMembers()
 		inRaid = seen
 	end
@@ -43,11 +54,16 @@ function Window:Data()
 	local standings = ns.Ledger:Standings()
 	local names = {}
 	local ranks = {}
+	local levels = {}
+	local maxLevel = self:Options().maxOnly and ns.MaxLevel() or nil
 	-- GetGuildRosterInfo's 11th return is the class file (measured by SoTGuildSync).
 	for i = 1, GetNumGuildMembers() or 0 do
-		local member, rankName, rankIndex, _, _, _, _, _, _, _, classFile = GetGuildRosterInfo(i)
+		local member, rankName, rankIndex, level, _, _, _, _, _, _, classFile = GetGuildRosterInfo(i)
 		if member and not ns.IsSecret(member) then
 			local short = ns.ShortName(member)
+			if not ns.IsSecret(level) then
+				levels[short] = level
+			end
 			names[short] = (not ns.IsSecret(classFile) and classFile) or false
 			if not ns.IsSecret(rankName, rankIndex) then
 				ranks[short] = { name = rankName, index = rankIndex }
@@ -62,7 +78,9 @@ function Window:Data()
 	local zero = { ep = 0, gp = 0, pr = ns.Ledger:PR(0, 0) }
 	local rows = {}
 	for name, classFile in pairs(names) do
-		if not inRaid or inRaid[name] then
+		-- Only max level: the level comes from the roster, so players outside
+		-- the guild aren't shown then.
+		if (not inRaid or inRaid[name]) and (not maxLevel or levels[name] == maxLevel) then
 			local s = standings[name] or zero
 			local empty = s.ep == 0 and s.gp == 0
 			local classColor = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
@@ -230,14 +248,19 @@ function Window:Show()
 		Window.frame = nil
 	end)
 
-	local raidOnly = AceGUI:Create("CheckBox")
-	raidOnly:SetLabel("Only the raid")
-	raidOnly:SetValue(self.raidOnly or false)
-	raidOnly:SetCallback("OnValueChanged", function(_, _, value)
-		Window.raidOnly = value
-		Window:Refresh()
-	end)
-	frame:AddChild(raidOnly)
+	local options = self:Options()
+	local function checkBox(label, key)
+		local box = AceGUI:Create("CheckBox")
+		box:SetLabel(label)
+		box:SetValue(options[key])
+		box:SetCallback("OnValueChanged", function(_, _, value)
+			options[key] = value
+			Window:Refresh()
+		end)
+		frame:AddChild(box)
+	end
+	checkBox("Only max level", "maxOnly")
+	checkBox("Only the raid", "raidOnly")
 
 	local holder = self:Holder()
 	holder:SetParent(frame.content)
