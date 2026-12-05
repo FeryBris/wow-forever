@@ -154,6 +154,18 @@ function ns.FitST(st, width, height)
 	if height and height > 60 then
 		local rows = math.max(math.floor((height - 10) / st.rowHeight), 3)
 		if rows ~= st.displayRows then
+			-- Rows lib-st adds get only the last RegisterEvents' events: give
+			-- them the defaults too (hover highlight...) - a handler returning
+			-- false runs lib-st's default.
+			if st.events and st.events ~= st.DefaultEvents then
+				for event in pairs(st.DefaultEvents) do
+					if not st.events[event] then
+						st.events[event] = function()
+							return false
+						end
+					end
+				end
+			end
 			st:SetDisplayRows(rows, st.rowHeight)
 		end
 	end
