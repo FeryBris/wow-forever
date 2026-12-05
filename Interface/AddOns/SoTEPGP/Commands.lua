@@ -4,6 +4,7 @@ local _, ns = ...
 
 local function help()
 	ns.Print("commands:")
+	print("  /sot - the SoT window (last tab); /sot raids | loot | epgp - that tab")
 	print("  /sotepgp - the SoT window (EPGP tab); /sotepgp raids | loot - the other tabs")
 	print("  /sotepgp me | <First Last> - EP, GP, PR and the last rows")
 	print("  /sotepgp config - settings (officers)")
@@ -42,6 +43,19 @@ end
 local function splitAmount(rest)
 	local amount, tail = rest:match("^(%-?%d+)%s*(.-)$")
 	return tonumber(amount), tail
+end
+
+-- /sot [raids|loot|epgp]: the SoT window, on the last tab used by default.
+SLASH_SOT1 = "/sot"
+SlashCmdList.SOT = function(input)
+	local tab = (input or ""):match("^%s*(%S*)"):lower()
+	if tab == "" then
+		ns.Window:Toggle()
+	elseif ns.Tabs[tab] then
+		ns.Window:Toggle(tab)
+	else
+		ns.Print("/sot opens the SoT window; /sot raids | loot | epgp opens that tab.")
+	end
 end
 
 SLASH_SOTEPGP1 = "/sotepgp"
