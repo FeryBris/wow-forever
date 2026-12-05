@@ -14,7 +14,7 @@ local Tab = {}
 ns.Tabs = ns.Tabs or {}
 ns.Tabs.loot = Tab
 
-local ROWS = 24
+local ROWS = 22
 local DAYS = 30
 local GP_COLOR = { r = 1, g = 0.55, b = 0.2, a = 1 }
 
@@ -58,7 +58,21 @@ local function color(c)
 	return nil
 end
 
+local function matches(search, ...)
+	if search == "" then
+		return true
+	end
+	for i = 1, select("#", ...) do
+		local field = select(i, ...)
+		if type(field) == "string" and field:lower():find(search, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
 function Tab:Data()
+	local search = self.search and self.search:GetText():lower() or ""
 	local rows = {}
 	local db = RCLootCouncilLootDB
 	if type(db) ~= "table" or type(db.factionrealm) ~= "table" then
@@ -70,13 +84,15 @@ function Tab:Data()
 		for name, entries in pairs(type(players) == "table" and players or {}) do
 			for _, entry in ipairs(type(entries) == "table" and entries or {}) do
 				local t = type(entry.id) == "string" and tonumber(entry.id:match("^(%d+)"))
-				if t and t >= since and entry.lootWon then
+				local itemName = entry.lootWon and ns.ItemNameFromLink(entry.lootWon)
+				if t and t >= since and entry.lootWon and matches(search, itemName, ns.CanonicalName(name),
+					tostring(entry.response or ""), tostring(entry.boss or "")) then
 					local charged = gp[entry.id]
 					rows[#rows + 1] = {
 						link = entry.lootWon,
 						cols = {
 							{ value = date("%m-%d %H:%M", t) },
-							{ value = ns.ItemNameFromLink(entry.lootWon) or "" },
+							{ value = itemName or "" },
 							{ value = ns.CanonicalName(name), color = ns.ClassColor(entry.class) },
 							{ value = tostring(entry.response or ""), color = color(entry.color) },
 							{ value = tostring(entry.boss or "") },
@@ -105,8 +121,15 @@ function Tab:Holder()
 		return self.holder
 	end
 	local holder = CreateFrame("Frame")
+	local search = ns.EditBox(holder, 200, "Search: item, winner, response, boss")
+	search:SetPoint("TOPLEFT", 8, -18)
+	search:SetScript("OnTextChanged", function()
+		Tab:Refresh()
+	end)
+	self.search = search
+
 	local st = ST:CreateST(COLS, ROWS, 16, nil, holder)
-	st.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -24)
+	st.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -50)
 	st:RegisterEvents({
 		OnEnter = function(_, cellFrame, data, _, _, realrow, column)
 			if realrow and column == 2 and data[realrow] then
