@@ -610,7 +610,7 @@ end
 function SoTRaid_AddPlayer(id, name, info)
 	local raid, recording = findRaid(id)
 	name = ns.CanonicalName(name or "")
-	if not raid or name == "" then
+	if not raid or not name then
 		return nil, "no raid or no name"
 	end
 	if raid.players[name] and #raid.players[name].segments > 0 then
@@ -626,18 +626,32 @@ function SoTRaid_AddPlayer(id, name, info)
 	return player
 end
 
--- On the bench (a stored raid: for the whole raid, if they have no time yet).
+-- On / off the bench. A stored raid: on = bench time for the whole raid if
+-- they have no time yet; off = their bench time goes (and they, if that
+-- was all they had), so the export doesn't count them benched.
 function SoTRaid_SetBench(id, name, onBench)
 	local raid, recording = findRaid(id)
 	name = ns.CanonicalName(name or "")
-	if not raid or name == "" then
+	if not raid or not name then
 		return nil, "no raid or no name"
+	end
+	if not onBench and not raid.bench[name] then
+		return nil, name .. " isn't on the bench"
 	end
 	raid.bench[name] = onBench or nil
 	if not recording then
 		local player = ensurePlayer(raid, name)
 		if onBench and #player.segments == 0 then
 			player.segments[1] = { kind = "bench", s = raid.start, e = raidEnd(raid, false), closed = true }
+		elseif not onBench then
+			for i = #player.segments, 1, -1 do
+				if player.segments[i].kind == "bench" then
+					table.remove(player.segments, i)
+				end
+			end
+			if #player.segments == 0 then
+				raid.players[name] = nil
+			end
 		end
 		SoTRaid_Reexport()
 	end

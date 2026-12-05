@@ -32,6 +32,9 @@ end
 
 local function show(name)
 	name = ns.CanonicalName(name)
+	if not name then
+		return
+	end
 	local s = ns.Ledger:StandingOf(name)
 	ns.Print("%s: EP %d, GP %d, PR %.2f", name, s.ep, s.gp, s.pr)
 	for _, row in ipairs(ns.Ledger:Recent(name, 10)) do
@@ -105,7 +108,8 @@ SlashCmdList.SOTEPGP = function(input)
 			return
 		end
 		local amount, name = splitAmount(rest)
-		if not amount or name == "" then
+		name = ns.CanonicalName(name or "")
+		if not amount or not name then
 			ns.Print("/sotepgp %s <amount> <First Last>", command)
 			return
 		end

@@ -191,8 +191,8 @@ end
 
 function LootEdit:SetWinner(hid, winner)
 	local award = self:Get(hid)
-	winner = ns.CanonicalName(winner or "")
-	if not award or winner == "" or winner == award.winner then
+	winner = ns.CanonicalName((winner or ""):match("^%s*(.-)%s*$"))
+	if not award or not winner or winner == award.winner then
 		return
 	end
 	if award.source == "rc" then

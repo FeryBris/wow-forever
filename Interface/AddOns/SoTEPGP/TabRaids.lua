@@ -204,25 +204,14 @@ function Tab:BenchData(raid)
 		local _, seen = ns.LootCouncil:RaidMembers()
 		inGroup = seen
 	end
-	local names = {}
-	for name in pairs(raid.bench or {}) do
-		names[name] = true
-	end
-	for name, player in pairs(raid.players or {}) do
-		if times(player).bench > 0 then
-			names[name] = true
-		end
-	end
 	local rows = {}
-	for name in pairs(names) do
+	for name in pairs(raid.bench or {}) do
 		local player = raid.players and raid.players[name]
 		local t = player and times(player) or { raid = 0, bench = 0 }
 		local now = ""
 		if recording then
 			local group = inGroup[name]
-			if not raid.bench[name] then
-				now = "off the bench"
-			elseif type(group) == "number" then
+			if type(group) == "number" then
 				now = "in group " .. group
 			else
 				now = "not in the group"
@@ -468,6 +457,10 @@ function Tab:CreatePlayersForm(parent)
 	add:SetPoint("LEFT", name, "RIGHT", 10, 0)
 	add:SetScript("OnClick", function()
 		local who = ns.CanonicalName(trim(name:GetText()))
+		if not who then
+			ns.Print("type or pick a player first.")
+			return
+		end
 		local member = ns.GuildRoster()[who]
 		local ok, err = SoTRaid_AddPlayer(Tab.selected.id, who, { class = member and member.classFile })
 		done(ok, err, who .. " added for the whole raid.")
@@ -484,6 +477,10 @@ function Tab:CreateBenchForm(parent)
 	name:SetPoint("BOTTOMLEFT", 8, 4)
 	local function change(onBench)
 		local who = ns.CanonicalName(trim(name:GetText()))
+		if not who then
+			ns.Print("type or pick a player first (or click them in the list).")
+			return
+		end
 		local ok, err = SoTRaid_SetBench(Tab.selected.id, who, onBench)
 		done(ok, err, who .. (onBench and " is on the bench." or " is off the bench."))
 		if ok then
@@ -524,6 +521,10 @@ function Tab:CreateBossesForm(parent)
 		local raid = Tab.selected
 		-- ":" would break the ledger's boss ids (boss:<boss>:<date>)
 		local name = trim(boss:GetText():gsub(":", ""))
+		if name == "" then
+			ns.Print("type the boss's name first.")
+			return
+		end
 		local t = parseTime(raid, at:GetText())
 		if trim(at:GetText()) ~= "" and not t then
 			ns.Print("time as HH:MM, e.g. 21:35.")
@@ -575,6 +576,14 @@ function Tab:CreateLootForm(parent)
 		local text = trim(item:GetText())
 		local link = text:find("|Hitem:") and text
 			or (text ~= "" and select(2, C_Item.GetItemInfo(tonumber(text) or text))) or nil
+		if not link then
+			ns.Print("which item? Shift-click it into the box (or type its id).")
+			return
+		end
+		if not ns.CanonicalName(trim(looter:GetText())) then
+			ns.Print("who looted it? Type or pick a name.")
+			return
+		end
 		local t = parseTime(raid, at:GetText())
 		if trim(at:GetText()) ~= "" and not t then
 			ns.Print("time as HH:MM, e.g. 21:35.")

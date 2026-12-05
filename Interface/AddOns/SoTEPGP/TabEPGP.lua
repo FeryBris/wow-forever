@@ -138,7 +138,7 @@ function Tab:CreateControls(holder, st)
 	end
 
 	local function toPlayer(kind)
-		local name = player:GetText()
+		local name = ns.CanonicalName(player:GetText():match("^%s*(.-)%s*$")) or ""
 		local n, why = values()
 		if not n then
 			return

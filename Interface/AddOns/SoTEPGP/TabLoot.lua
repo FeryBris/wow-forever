@@ -243,14 +243,14 @@ function Tab:CreateAwardForm(holder)
 
 	awardButton:SetScript("OnClick", function()
 		local link = itemLink(item:GetText())
-		local name = ns.CanonicalName(winner:GetText())
+		local name = ns.CanonicalName(winner:GetText():match("^%s*(.-)%s*$"))
 		local gp = tonumber(gpBox:GetText())
 		if not link then
 			ns.Print("which item? Shift-click it into the box (or type its id).")
 			return
 		end
-		if name == "" then
-			ns.Print("who won it? Type the winner's name.")
+		if not name then
+			ns.Print("who won it? Type or pick the winner's name.")
 			return
 		end
 		if not gp or gp < 0 then
