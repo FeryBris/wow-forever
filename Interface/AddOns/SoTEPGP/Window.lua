@@ -24,12 +24,15 @@ local function rankCell(_, cellFrame, data, _, _, realrow, _, fShow)
 	cellFrame.text:SetTextColor(0.8, 0.8, 0.8, 1)
 end
 
+-- Default order: PR (high first), then EP (high), GP (low), rank (guild
+-- master first), name. sortnext is the tie-break column; lib-st sorts it in
+-- its defaultsort direction.
 local COLS = {
 	{ name = "Name", width = 150, defaultsort = ST.SORT_ASC },
-	{ name = "Rank", width = 100, DoCellUpdate = rankCell },
-	{ name = "EP", width = 60, align = "RIGHT" },
-	{ name = "GP", width = 60, align = "RIGHT" },
-	{ name = "PR", width = 60, align = "RIGHT", sort = ST.SORT_DSC },
+	{ name = "Rank", width = 100, DoCellUpdate = rankCell, defaultsort = ST.SORT_ASC, sortnext = 1 },
+	{ name = "EP", width = 60, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 4 },
+	{ name = "GP", width = 60, align = "RIGHT", defaultsort = ST.SORT_ASC, sortnext = 2 },
+	{ name = "PR", width = 60, align = "RIGHT", sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC, sortnext = 3 },
 }
 
 -- The window's own choices, kept per account (not synced): max level on by default.
