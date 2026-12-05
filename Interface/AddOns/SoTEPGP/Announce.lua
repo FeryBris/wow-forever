@@ -5,13 +5,15 @@
 --   loot   - GP for an awarded item (RCLootCouncil or by hand): raid chat
 --   action - EP / GP given, award edits, decay: officer chat
 --   undo   - undo and removals: officer chat
+--   raid   - SoTRaid's raid events (recording started, finished, boss
+--            killed; ns.RaidEvent in its Tracker.lua): guild chat
 --
 -- Held back during chat messaging lockdown (C_ChatInfo.InChatMessagingLockdown,
 -- as Sync.lua) and sent after it.
 
 local _, ns = ...
 
-ns.ANNOUNCE_DEFAULTS = { loot = "RAID", action = "OFFICER", undo = "OFFICER" }
+ns.ANNOUNCE_DEFAULTS = { loot = "RAID", action = "OFFICER", undo = "OFFICER", raid = "GUILD" }
 ns.ANNOUNCE_CHANNELS = {
 	OFFICER = "Officer chat",
 	GUILD = "Guild chat",
@@ -75,4 +77,9 @@ function ns.Announce(kind, fmt, ...)
 	if #queue > 0 and not ticker then
 		ticker = C_Timer.NewTicker(2, flush)
 	end
+end
+
+-- For SoTRaid's raid events.
+function SoTEPGP_Announce(kind, text)
+	ns.Announce(kind, "%s", text)
 end

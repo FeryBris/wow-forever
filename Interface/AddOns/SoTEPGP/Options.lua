@@ -176,6 +176,8 @@ function Options:AnnounceGroup()
 			action = channel("action", "Other actions",
 				"EP for boss kills, EP / GP given by hand, changes to awards, decay.", 2),
 			undo = channel("undo", "Undo and removals", "Undone rows and removed awards.", 3),
+			raid = channel("raid", "Raid events",
+				"SoTRaid: recording started, raid finished, boss killed. Announced by the raid leader (or whoever started / ended it by hand).", 4),
 		},
 	}
 end

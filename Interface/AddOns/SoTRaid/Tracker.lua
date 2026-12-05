@@ -72,6 +72,19 @@ function ns.IsBenchGroup(subgroup)
 	return false
 end
 
+-- Raid events (started, finished, boss killed): printed here, and announced
+-- through SoTEPGP (its Announcements tab, "Raid events", guild chat by
+-- default). Every raider records, so only the raid leader announces what
+-- happens by itself; what someone does by hand, they announce.
+function ns.RaidEvent(byHand, fmt, ...)
+	local text = string.format(fmt, ...)
+	if SoTEPGP_Announce and (byHand or UnitIsGroupLeader("player")) then
+		SoTEPGP_Announce("raid", text)
+	else
+		ns.Print("%s", text)
+	end
+end
+
 function Tracker:Current()
 	return SoTRaidDB.current
 end
@@ -196,7 +209,7 @@ function Tracker:Start(info, manual)
 		loot = {},
 		awards = {},
 	}
-	ns.Print("recording %s.", tostring(info.name))
+	ns.RaidEvent(manual, "recording %s%s.", tostring(info.name), manual and " (started by hand)" or "")
 	self:Snapshot()
 end
 
@@ -217,7 +230,7 @@ function Tracker:Finish(reason)
 	end
 	SoTRaidDB.current = nil
 	ns.Export:Save(raid)
-	ns.Print("%s finished (%s): %d players, %d bosses, %d items.", tostring(raid.zone), reason,
+	ns.RaidEvent(reason == "ended by hand", "%s finished (%s): %d players, %d bosses, %d items.", tostring(raid.zone), reason,
 		ns.Count(raid.players), #raid.bosses, #raid.loot)
 end
 
@@ -275,7 +288,7 @@ function Tracker:OnEncounterEnd(encounterID, encounterName, difficultyID, groupS
 		return
 	end
 	self:AddBoss(encounterID, encounterName)
-	ns.Print("%s killed.", tostring(encounterName))
+	ns.RaidEvent(false, "%s killed.", tostring(encounterName))
 end
 
 -- A kill, with everyone in the group at that moment.
