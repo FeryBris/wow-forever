@@ -109,6 +109,7 @@ frame:SetScript("OnEvent", function(_, event, name)
 		ns.InitDB()
 		ns.Sync:Init()
 		ns.LootCouncil:Init()
+		ns.VotingPrice:Init()
 		ns.Options:Init()
 	elseif event == "GUILD_ROSTER_UPDATE" then
 		ns.RefreshRosterNames()
