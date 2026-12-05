@@ -85,6 +85,9 @@ function Window:Show(key)
 		return
 	end
 	local frame = AceGUI:Create("Frame")
+	-- AceGUI's FULLSCREEN_DIALOG would cover menus and popups (End raid,
+	-- Undo...); AceGUI sets it again for the next window it hands out.
+	frame.frame:SetFrameStrata("HIGH")
 	frame:SetTitle("Stalkers of Time")
 	frame:SetLayout("Fill")
 	-- Size and position are kept (AceGUI saves them in the status table
@@ -269,7 +272,10 @@ function ns.NameBox(parent, width, label)
 	arrow:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down")
 	arrow:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
 	arrow:SetScript("OnClick", function(self)
-		local filter = box:GetText():lower()
+		local roster = ns.GuildRoster()
+		local typed = box:GetText()
+		-- A whole name (picked before) isn't a filter: show everyone.
+		local filter = roster[ns.CanonicalName(typed)] and "" or typed:lower()
 		local maxLevel = ns.MaxLevel()
 		local names = {}
 		for name, member in pairs(ns.GuildRoster()) do
@@ -286,8 +292,7 @@ function ns.NameBox(parent, width, label)
 			end
 		end
 		table.sort(names)
-		local roster = ns.GuildRoster()
-		MenuUtil.CreateContextMenu(self, function(_, root)
+		local menu = MenuUtil.CreateContextMenu(self, function(_, root)
 			root:SetScrollMode(400)
 			if #names == 0 then
 				root:CreateTitle("No max level guild members")
@@ -302,6 +307,9 @@ function ns.NameBox(parent, width, label)
 				end)
 			end
 		end)
+		if menu and menu.SetFrameStrata then
+			menu:SetFrameStrata("TOOLTIP")
+		end
 	end)
 	box.arrow = arrow
 	return box
