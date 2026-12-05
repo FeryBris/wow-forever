@@ -19,18 +19,9 @@ Pricing.SLOTS = {
 	INVTYPE_RANGED = 0.5, INVTYPE_RANGEDRIGHT = 0.5, INVTYPE_THROWN = 0.5, INVTYPE_RELIC = 0.5,
 }
 
--- GP of an item link or ID, and how it was found ("price", "formula").
--- nil while the client hasn't cached the item, or when it has no slot and
--- no price of its own.
-function Pricing:ItemGP(item)
-	local itemID = type(item) == "number" and item or ns.ItemIdFromLink(item)
-	if not itemID then
-		return nil
-	end
-	local own = ns.db.itemValues[tostring(itemID)]
-	if own then
-		return own.value, "price"
-	end
+-- The formula's GP for an item link or ID; nil while the client hasn't
+-- cached the item, or when it has no slot.
+function Pricing:FormulaGP(item)
 	local _, _, quality, itemLevel, _, _, _, _, equipLoc = C_Item.GetItemInfo(item)
 	if not quality or not itemLevel then
 		return nil
@@ -43,8 +34,22 @@ function Pricing:ItemGP(item)
 	if not slot then
 		return nil
 	end
-	local gp = ns.Settings().gpBase * 2 ^ (itemLevel / 26 + quality - 4) * slot
-	return math.floor(gp + 0.5), "formula"
+	return math.floor(ns.Settings().gpBase * 2 ^ (itemLevel / 26 + quality - 4) * slot + 0.5)
+end
+
+-- GP of an item link or ID, and how it was found ("price", "formula").
+-- An officer's price wins (a removed one is { removed = true }).
+function Pricing:ItemGP(item)
+	local itemID = type(item) == "number" and item or ns.ItemIdFromLink(item)
+	if not itemID then
+		return nil
+	end
+	local own = ns.db.itemValues[tostring(itemID)]
+	if own and not own.removed then
+		return own.value, "price"
+	end
+	local gp = self:FormulaGP(item)
+	return gp, gp and "formula" or nil
 end
 
 -- % of the item's GP a response pays. RCLootCouncil's history row: the
@@ -71,7 +76,8 @@ function Pricing:BossEP(name)
 	return ns.Settings().bossEP
 end
 
--- Officers set a boss's EP or an item's price; synced like rows.
+-- Officers set a boss's EP or an item's price; synced like rows (the newest
+-- change wins, so a removal is a change too).
 function Pricing:SetBossEP(name, value)
 	local entry = { value = value, by = ns.PlayerName(), t = GetServerTime() }
 	ns.db.bossValues[name] = entry
@@ -82,6 +88,14 @@ end
 function Pricing:SetItemGP(itemID, value)
 	local key = tostring(itemID)
 	local entry = { value = value, by = ns.PlayerName(), t = GetServerTime() }
+	ns.db.itemValues[key] = entry
+	ns.Sync:SendValue("item", key, entry)
+	ns.Changed()
+end
+
+function Pricing:ClearItemGP(itemID)
+	local key = tostring(itemID)
+	local entry = { removed = true, by = ns.PlayerName(), t = GetServerTime() }
 	ns.db.itemValues[key] = entry
 	ns.Sync:SendValue("item", key, entry)
 	ns.Changed()

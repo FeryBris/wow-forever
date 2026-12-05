@@ -84,12 +84,10 @@ function Options:Table()
 		}
 	end
 
-	return {
+	local general = {
 		type = "group",
-		name = "SoT EPGP",
-		disabled = function()
-			return not ns.IsOfficer()
-		end,
+		name = "General",
+		order = 1,
 		args = {
 			info = {
 				type = "description",
@@ -130,7 +128,185 @@ function Options:Table()
 			},
 		},
 	}
+
+	return {
+		type = "group",
+		name = "SoT EPGP",
+		childGroups = "tab",
+		disabled = function()
+			return not ns.IsOfficer()
+		end,
+		args = {
+			general = general,
+			prices = Options:PriceGroup(),
+		},
+	}
 end
+
+-- Item prices tab --------------------------------------------------------
+
+local newItemID, newPrice
+
+-- "Name (item level)" once the client has the item, else "Item 12345" and
+-- a request to load it (GET_ITEM_INFO_RECEIVED refreshes the tab).
+local function itemLabel(itemID)
+	local name, link, _, itemLevel = C_Item.GetItemInfo(itemID)
+	if not name then
+		if C_Item.RequestLoadItemDataByID then
+			C_Item.RequestLoadItemDataByID(itemID)
+		end
+		return "Item " .. itemID, "Item " .. itemID
+	end
+	return string.format("%s (%d)", link or name, itemLevel or 0), name
+end
+
+local function formulaText(itemID)
+	if not C_Item.GetItemInfo(itemID) then
+		return "loading item..."
+	end
+	local gp = ns.Pricing:FormulaGP(itemID)
+	return gp and ("formula " .. gp .. " GP") or "no formula price (no slot)"
+end
+
+function Options:PriceGroup()
+	local group = {
+		type = "group",
+		name = "Item prices",
+		order = 2,
+		args = {
+			info = {
+				type = "description",
+				order = 0,
+				name = "Items with a price of their own instead of the formula (tokens, quest items, anything it gets wrong). 0 = free. Paste an item with shift-click, or type its ID.",
+			},
+			newItem = {
+				type = "input",
+				name = "Item",
+				order = 1,
+				width = 1.6,
+				get = function()
+					return newItemID and select(2, C_Item.GetItemInfo(newItemID)) or (newItemID and tostring(newItemID)) or ""
+				end,
+				set = function(_, value)
+					newItemID = ns.ItemIdFromLink(value) or tonumber(value)
+					if newItemID and not newPrice then
+						newPrice = ns.Pricing:FormulaGP(newItemID)
+					end
+				end,
+			},
+			newPrice = {
+				type = "input",
+				name = "GP",
+				order = 2,
+				width = 0.5,
+				get = function()
+					return newPrice and tostring(newPrice) or ""
+				end,
+				set = function(_, value)
+					newPrice = tonumber(value)
+				end,
+			},
+			add = {
+				type = "execute",
+				name = "Add",
+				order = 3,
+				width = 0.5,
+				disabled = function()
+					return not ns.IsOfficer() or not newItemID or not newPrice or newPrice < 0
+				end,
+				func = function()
+					ns.Pricing:SetItemGP(newItemID, math.floor(newPrice))
+					newItemID, newPrice = nil, nil
+				end,
+			},
+			newFormula = {
+				type = "description",
+				order = 4,
+				name = function()
+					return newItemID and (itemLabel(newItemID) .. ": " .. formulaText(newItemID)) or ""
+				end,
+				hidden = function()
+					return not newItemID
+				end,
+			},
+			list = {
+				type = "header",
+				name = "Priced items",
+				order = 10,
+			},
+		},
+	}
+
+	local ids = {}
+	for key, entry in pairs(ns.db.itemValues) do
+		if not entry.removed then
+			ids[#ids + 1] = tonumber(key)
+		end
+	end
+	table.sort(ids, function(a, b)
+		local _, nameA = itemLabel(a)
+		local _, nameB = itemLabel(b)
+		return nameA < nameB
+	end)
+
+	if #ids == 0 then
+		group.args.none = { type = "description", order = 11, name = "No item has its own price yet." }
+	end
+
+	for i, itemID in ipairs(ids) do
+		local key = tostring(itemID)
+		group.args["item" .. key] = {
+			type = "description",
+			order = 10 + i * 3,
+			width = 1.6,
+			fontSize = "medium",
+			name = function()
+				local entry = ns.db.itemValues[key]
+				return itemLabel(itemID) .. "\n|cff888888" .. formulaText(itemID)
+					.. (entry and entry.by and (", set by " .. entry.by) or "") .. "|r"
+			end,
+		}
+		group.args["price" .. key] = {
+			type = "input",
+			name = "GP",
+			order = 10 + i * 3 + 1,
+			width = 0.5,
+			get = function()
+				local entry = ns.db.itemValues[key]
+				return entry and tostring(entry.value) or ""
+			end,
+			set = function(_, value)
+				local gp = tonumber(value)
+				if gp and gp >= 0 then
+					ns.Pricing:SetItemGP(itemID, math.floor(gp))
+				end
+			end,
+		}
+		group.args["remove" .. key] = {
+			type = "execute",
+			name = "Remove",
+			order = 10 + i * 3 + 2,
+			width = 0.5,
+			confirm = true,
+			confirmText = "Use the formula again for this item?",
+			func = function()
+				ns.Pricing:ClearItemGP(itemID)
+			end,
+		}
+	end
+
+	return group
+end
+
+-- The tab follows prices other officers send, and item names as they load.
+local refresher = CreateFrame("Frame")
+refresher:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+refresher:SetScript("OnEvent", function()
+	LibStub("AceConfigRegistry-3.0"):NotifyChange("SoTEPGP")
+end)
+ns.OnChange(function()
+	LibStub("AceConfigRegistry-3.0"):NotifyChange("SoTEPGP")
+end)
 
 -- RCLootCouncil adds its own options category in OnEnable (PLAYER_LOGIN),
 -- after our ADDON_LOADED: wait for it, and stand alone if it never comes.

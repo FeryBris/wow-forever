@@ -14,7 +14,9 @@ local function help()
 	print("  /sotepgp gp <amount> <First Last> - GP to one player")
 	print("  /sotepgp undo <row id> - reverse a row")
 	print("  /sotepgp bossep <amount> <boss name> - a boss's own EP")
+	print("  /sotepgp price - the item prices tab")
 	print("  /sotepgp price <amount> <item link> - an item's own GP (0 = free)")
+	print("  /sotepgp price clear <item link> - back to the formula")
 	print("  /sotepgp decay confirm - decay everyone by the decay %")
 	print("  /sotepgp sync - ask officers for rows")
 end
@@ -116,6 +118,22 @@ SlashCmdList.SOTEPGP = function(input)
 		ns.Print("%s gives %d EP.", boss, amount)
 	elseif command == "price" then
 		if not officerOnly() then
+			return
+		end
+		local clear = rest:match("^clear%s+(.+)$")
+		if clear then
+			local itemID = ns.ItemIdFromLink(clear) or tonumber(clear)
+			if itemID then
+				ns.Pricing:ClearItemGP(itemID)
+				ns.Print("%s uses the formula again.", clear)
+			else
+				ns.Print("/sotepgp price clear <item link>")
+			end
+			return
+		end
+		if rest == "" then
+			ns.Options:Open()
+			LibStub("AceConfigDialog-3.0"):SelectGroup("SoTEPGP", "prices")
 			return
 		end
 		local amount, link = splitAmount(rest)

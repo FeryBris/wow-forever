@@ -44,7 +44,9 @@ function Export:Build()
 	end
 	local itemValues = {}
 	for itemID, entry in pairs(ns.db.itemValues) do
-		itemValues[#itemValues + 1] = { itemId = tonumber(itemID), value = entry.value, by = entry.by, at = entry.t }
+		if not entry.removed then
+			itemValues[#itemValues + 1] = { itemId = tonumber(itemID), value = entry.value, by = entry.by, at = entry.t }
+		end
 	end
 	return ns.EncodeJSON({
 		format = 1,
