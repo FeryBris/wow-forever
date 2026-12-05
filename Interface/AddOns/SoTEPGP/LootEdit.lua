@@ -185,7 +185,7 @@ function LootEdit:Remove(hid)
 	end
 	award.removed = true
 	self:Recharge(award)
-	ns.Print("removed %s (%s).", tostring(award.link), award.winner)
+	ns.Announce("undo", "removed %s (%s), GP given back.", tostring(award.link), award.winner)
 	self:Done()
 end
 
@@ -209,7 +209,7 @@ function LootEdit:SetWinner(hid, winner)
 	end
 	award.winner = winner
 	self:Recharge(award)
-	ns.Print("%s now goes to %s (%d GP).", tostring(award.link), winner, award.gp)
+	ns.Announce("action", "%s now goes to %s (%d GP).", tostring(award.link), winner, award.gp)
 	self:Done()
 end
 
@@ -241,7 +241,7 @@ function LootEdit:SetResponse(hid, response)
 	award.response, award.responseID = response.text, response.id
 	award.gp = responseGP(award, response)
 	self:Recharge(award)
-	ns.Print("%s: %s, %d GP.", tostring(award.link), response.text, award.gp)
+	ns.Announce("action", "%s (%s): %s, %d GP.", tostring(award.link), award.winner, response.text, award.gp)
 	self:Done()
 end
 
@@ -272,7 +272,7 @@ function LootEdit:SetGP(hid, gp)
 	end
 	award.gp = math.floor(gp)
 	self:Recharge(award)
-	ns.Print("%s (%s): %d GP.", tostring(award.link), award.winner, award.gp)
+	ns.Announce("action", "%s (%s): %d GP.", tostring(award.link), award.winner, award.gp)
 	self:Done()
 end
 
@@ -292,7 +292,7 @@ events:RegisterMessage("RCHistory_NameEdit", function(_, row)
 	local award = LootEdit:Get(entry.id)
 	if award and award.gp > 0 then
 		LootEdit:Recharge(award) -- same GP, the new winner
-		ns.Print("%d GP for %s moved to %s.", award.gp, tostring(award.link), award.winner)
+		ns.Announce("action", "%d GP for %s moved to %s.", award.gp, tostring(award.link), award.winner)
 	end
 	if SoTRaid_Reexport then
 		SoTRaid_Reexport()
@@ -308,7 +308,7 @@ events:RegisterMessage("RCHistory_ResponseEdit", function(_, row)
 	if award then
 		award.gp = responseGP(award, { id = entry.responseID, isAwardReason = entry.isAwardReason })
 		LootEdit:Recharge(award)
-		ns.Print("%s: %s, %d GP.", tostring(award.link), tostring(entry.response), award.gp)
+		ns.Announce("action", "%s (%s): %s, %d GP.", tostring(award.link), award.winner, tostring(entry.response), award.gp)
 	end
 	if SoTRaid_Reexport then
 		SoTRaid_Reexport()

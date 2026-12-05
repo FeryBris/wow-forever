@@ -99,7 +99,7 @@ SlashCmdList.SOTEPGP = function(input)
 			members[#members + 1] = name
 		end
 		local added = ns.Ledger:AwardEP(members, amount, "ep", ns.Ledger:NewId("ep"), { reason = reason })
-		ns.Print("%d EP to %d players (%s).", amount, #added, reason)
+		ns.Announce("action", "%d EP to %d players (%s).", amount, #added, reason)
 	elseif command == "ep" or command == "gp" then
 		if not officerOnly() then
 			return
@@ -110,14 +110,14 @@ SlashCmdList.SOTEPGP = function(input)
 			return
 		end
 		local row = ns.Ledger:Adjust(name, command == "ep" and amount or 0, command == "gp" and amount or 0, "Manual")
-		ns.Print("%s: %+d %s (%s).", row.name, amount, command:upper(), row.id)
+		ns.Announce("action", "%s: %+d %s.", row.name, amount, command:upper())
 	elseif command == "undo" then
 		if not officerOnly() then
 			return
 		end
 		local row, err = ns.Ledger:Undo(rest)
 		if row then
-			ns.Print("undone: %s %+d EP %+d GP.", row.name, row.ep, row.gp)
+			ns.Announce("undo", "undone: %s %+d EP %+d GP (%s).", row.name, row.ep, row.gp, tostring(row.reason))
 		else
 			ns.Print("%s", err)
 		end
@@ -170,7 +170,7 @@ SlashCmdList.SOTEPGP = function(input)
 			return
 		end
 		local rows = ns.Ledger:Decay(pct)
-		ns.Print("%d %% decay: %d players.", pct, #rows)
+		ns.Announce("action", "%d %% decay: %d players.", pct, #rows)
 	else
 		local name = (command .. " " .. rest):gsub("%s+$", "")
 		if ns.Ledger:Standings()[ns.CanonicalName(name)] then

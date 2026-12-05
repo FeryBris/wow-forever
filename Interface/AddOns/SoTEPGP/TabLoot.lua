@@ -285,8 +285,10 @@ function Tab:CreateAwardForm(holder)
 			responseId = response.id,
 			boss = bossName,
 		})
-		ns.Print("%s: %d GP for %s (%s)%s.", name, gp, link, response.text,
-			recorded and "" or " - no raid is being recorded, so the website won't get this item")
+		ns.Announce("loot", "%s: %d GP for %s (%s).", name, gp, link, response.text)
+		if not recorded then
+			ns.Print("no raid is being recorded, so the website won't get this item.")
+		end
 		item:SetText("")
 		winner:SetText("")
 		item:ClearFocus()

@@ -139,6 +139,43 @@ function Options:Table()
 		args = {
 			general = general,
 			prices = Options:PriceGroup(),
+			announce = Options:AnnounceGroup(),
+		},
+	}
+end
+
+-- Announcements tab: this account's own choice (Announce.lua), not synced.
+function Options:AnnounceGroup()
+	local function channel(kind, name, desc, order)
+		return {
+			type = "select",
+			name = name,
+			desc = desc,
+			order = order,
+			width = "double",
+			values = ns.ANNOUNCE_CHANNELS,
+			get = function()
+				return ns.AnnounceChannel(kind)
+			end,
+			set = function(_, value)
+				ns.db.prefs["announce_" .. kind] = value
+			end,
+		}
+	end
+	return {
+		type = "group",
+		name = "Announcements",
+		order = 3,
+		args = {
+			info = {
+				type = "description",
+				order = 0,
+				name = "Where what you do is announced. Your own choice, not sent to other officers; it's always printed in your chat window too.",
+			},
+			loot = channel("loot", "Loot awarded", "GP for an item RCLootCouncil awarded, or one awarded by hand.", 1),
+			action = channel("action", "Other actions",
+				"EP for boss kills, EP / GP given by hand, changes to awards, decay.", 2),
+			undo = channel("undo", "Undo and removals", "Undone rows and removed awards.", 3),
 		},
 	}
 end

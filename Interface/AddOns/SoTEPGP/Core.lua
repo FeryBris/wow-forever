@@ -43,6 +43,7 @@ function ns.InitDB()
 	db.entries = db.entries or {}
 	db.bossValues = db.bossValues or {} -- [boss name] = { value, by, t }
 	db.itemValues = db.itemValues or {} -- [itemID] = { value, by, t }
+	db.prefs = db.prefs or {} -- this account's own choices (Announce.lua), not synced
 	db.settings = db.settings or {}
 	for key, value in pairs(ns.DEFAULTS) do
 		if db.settings[key] == nil then

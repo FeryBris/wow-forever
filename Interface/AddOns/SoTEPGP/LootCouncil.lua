@@ -106,7 +106,7 @@ function LootCouncil:AwardBoss(encounterID, bossName, difficulty, members, bench
 		ns.Ledger:AwardEP(bench, benchAmount, "bench", prefix .. ":bench", fields)
 	end
 	if #added > 0 then
-		ns.Print("%d EP for %s to %d players%s.", amount, tostring(bossName), #added,
+		ns.Announce("action", "%d EP for %s to %d players%s.", amount, tostring(bossName), #added,
 			#bench > 0 and (" and " .. benchAmount .. " EP to " .. #bench .. " on the bench") or "")
 	end
 end
@@ -160,7 +160,7 @@ function LootCouncil:OnHistory(history, winner, tries)
 		response = history.response,
 	})
 	if row then
-		ns.Print("%s: %d GP for %s (%s, %d %%).", name, gp, link, tostring(history.response), pct)
+		ns.Announce("loot", "%s: %d GP for %s (%s, %d %%).", name, gp, link, tostring(history.response), pct)
 	end
 end
 

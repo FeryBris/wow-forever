@@ -140,7 +140,7 @@ function Tab:CreateControls(holder, st)
 			return
 		end
 		local row = ns.Ledger:Adjust(name, kind == "ep" and n or 0, kind == "gp" and n or 0, why)
-		ns.Print("%s: %+d %s (%s).", row.name, n, kind:upper(), why)
+		ns.Announce("action", "%s: %+d %s (%s).", row.name, n, kind:upper(), why)
 	end
 
 	local epPlayer = ns.Button(c, "EP to player", 110)
@@ -169,7 +169,7 @@ function Tab:CreateControls(holder, st)
 			members[#members + 1] = name
 		end
 		local added = ns.Ledger:AwardEP(members, n, "ep", ns.Ledger:NewId("ep"), { reason = why })
-		ns.Print("%+d EP to %d players (%s).", n, #added, why)
+		ns.Announce("action", "%+d EP to %d players (%s).", n, #added, why)
 	end)
 	epRaid:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")

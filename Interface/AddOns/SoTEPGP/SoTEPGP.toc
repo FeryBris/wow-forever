@@ -2,7 +2,7 @@
 ## Title: |cff69ccf0SoT|r EPGP
 ## Notes: EPGP for RCLootCouncil: EP for boss kills, GP when an item is awarded, PR in the voting frame, standings synced between officers and uploaded to the SoT website. /sot, /sotepgp
 ## Author: FeryWork
-## Version: 0.13.0
+## Version: 0.14.0
 ## RequiredDeps: RCLootCouncil
 ## OptionalDeps: SoTRaid
 ## SavedVariables: SoTEPGPDB
@@ -10,6 +10,7 @@
 Json.lua
 Util.lua
 Core.lua
+Announce.lua
 Ledger.lua
 Pricing.lua
 Sync.lua

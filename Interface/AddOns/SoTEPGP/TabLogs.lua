@@ -165,7 +165,7 @@ StaticPopupDialogs.SOTEPGP_UNDO = {
 	OnAccept = function(_, id)
 		local row, err = ns.Ledger:Undo(id)
 		if row then
-			ns.Print("undone: %s %+d EP %+d GP.", row.name, row.ep, row.gp)
+			ns.Announce("undo", "undone: %s %+d EP %+d GP (%s).", row.name, row.ep, row.gp, tostring(row.reason))
 		else
 			ns.Print("can't undo: %s", tostring(err))
 		end
