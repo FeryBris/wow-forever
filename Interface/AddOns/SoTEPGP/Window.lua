@@ -49,9 +49,23 @@ function Window:Select(key)
 	holder:SetScript("OnSizeChanged", function(_, width, height)
 		ns.FitTable(tab, width, height)
 	end)
-	ns.FitTable(tab, self.tabs.content:GetWidth(), self.tabs.content:GetHeight())
 	holder:Show()
 	self:Refresh()
+	-- The tab group lays itself out a frame later the first time: fit again.
+	C_Timer.After(0, function()
+		Window:Fit()
+	end)
+end
+
+-- Fits the shown tab's tables to the tab (ns.FitTable does nothing when
+-- the size hasn't changed).
+function Window:Fit()
+	if not self.tabs or not self.current then
+		return
+	end
+	local tab = ns.Tabs[self.current]
+	local content = self.tabs.content
+	ns.FitTable(tab, content:GetWidth(), content:GetHeight())
 end
 
 function Window:Refresh()
@@ -59,6 +73,7 @@ function Window:Refresh()
 		return
 	end
 	local tab = ns.Tabs[self.current]
+	self:Fit()
 	tab:Refresh()
 	self.frame:SetStatusText(tab.Status and tab:Status() or "")
 end

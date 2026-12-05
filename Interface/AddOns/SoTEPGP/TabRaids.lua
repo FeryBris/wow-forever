@@ -476,7 +476,7 @@ end
 function Tab:CreateSub(parent, key)
 	local frame = CreateFrame("Frame", nil, parent)
 	frame:SetAllPoints(parent)
-	local st = ST:CreateST(SUB_COLS[key], 10, 16, nil, frame)
+	local st = ST:CreateST(SUB_COLS[key], 20, 16, nil, frame)
 	st.frame:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -SUB_TOP)
 	local events = {
 		OnLeave = function()
