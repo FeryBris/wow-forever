@@ -116,37 +116,53 @@ function Known:Journal()
 		ns.Print("this client has no Encounter Journal functions.")
 		return
 	end
-	local result = { t = GetServerTime(), tiers = {} }
+	-- The journal's data may come with Blizzard_EncounterJournal (0 tiers
+	-- before it loads, 2026-12-05).
+	if (EJ_GetNumTiers() or 0) == 0 then
+		local load = C_AddOns and C_AddOns.LoadAddOn or LoadAddOn
+		if load then
+			pcall(load, "Blizzard_EncounterJournal")
+		end
+	end
+	local result = { t = GetServerTime(), tiers = {}, numTiers = EJ_GetNumTiers() or 0 }
+	local function readTier(tierIndex)
+		local tier = { index = tierIndex, name = tierIndex and EJ_GetTierInfo and EJ_GetTierInfo(tierIndex),
+			raids = {}, dungeons = 0 }
+		for index = 1, 100 do
+			local instanceID = EJ_GetInstanceByIndex(index, true)
+			if not instanceID then
+				break
+			end
+			local name = EJ_GetInstanceInfo(instanceID)
+			local instance = { id = instanceID, name = name, bosses = {} }
+			for b = 1, 50 do
+				local bossName, _, encounterID = EJ_GetEncounterInfoByIndex(b, instanceID)
+				if not bossName then
+					break
+				end
+				instance.bosses[#instance.bosses + 1] = { name = bossName, encounterID = encounterID }
+			end
+			tier.raids[#tier.raids + 1] = instance
+		end
+		for index = 1, 200 do
+			if not EJ_GetInstanceByIndex(index, false) then
+				break
+			end
+			tier.dungeons = index
+		end
+		result.tiers[#result.tiers + 1] = tier
+	end
 	local ok, err = pcall(function()
 		local current = EJ_GetCurrentTier and EJ_GetCurrentTier()
-		for tierIndex = 1, EJ_GetNumTiers() or 0 do
-			EJ_SelectTier(tierIndex)
-			local tier = { index = tierIndex, name = EJ_GetTierInfo and EJ_GetTierInfo(tierIndex), raids = {}, dungeons = 0 }
-			for index = 1, 100 do
-				local instanceID = EJ_GetInstanceByIndex(index, true)
-				if not instanceID then
-					break
-				end
-				local name = EJ_GetInstanceInfo(instanceID)
-				local instance = { id = instanceID, name = name, bosses = {} }
-				for b = 1, 50 do
-					local bossName, _, encounterID = EJ_GetEncounterInfoByIndex(b, instanceID)
-					if not bossName then
-						break
-					end
-					instance.bosses[#instance.bosses + 1] = { name = bossName, encounterID = encounterID }
-				end
-				tier.raids[#tier.raids + 1] = instance
-			end
-			for index = 1, 200 do
-				if not EJ_GetInstanceByIndex(index, false) then
-					break
-				end
-				tier.dungeons = index
-			end
-			result.tiers[#result.tiers + 1] = tier
+		if result.numTiers == 0 then
+			-- No tiers: whatever the journal gives without selecting one.
+			readTier(nil)
 		end
-		if current then
+		for tierIndex = 1, result.numTiers do
+			EJ_SelectTier(tierIndex)
+			readTier(tierIndex)
+		end
+		if current and current > 0 then
 			EJ_SelectTier(current)
 		end
 	end)
@@ -161,8 +177,8 @@ function Known:Journal()
 			bosses = bosses + #instance.bosses
 		end
 	end
-	ns.Print("Encounter Journal: %d tiers, %d raids, %d bosses%s. Saved for SoT (/reload writes it).",
-		#result.tiers, raids, bosses, result.error and (" - error: " .. result.error) or "")
+	ns.Print("Encounter Journal: %d tiers (%d reported), %d raids, %d bosses%s. Saved for SoT (/reload writes it).",
+		#result.tiers, result.numTiers, raids, bosses, result.error and (" - error: " .. result.error) or "")
 	for _, tier in ipairs(result.tiers) do
 		for _, instance in ipairs(tier.raids) do
 			print(string.format("  %s: %s (%d bosses)", tostring(tier.name), tostring(instance.name), #instance.bosses))
