@@ -4,7 +4,7 @@ local _, ns = ...
 
 local function help()
 	ns.Print("commands:")
-	print("  /sot - the SoT window (last tab); /sot raids | loot | epgp - that tab")
+	print("  /sot - the SoT window (last tab); /sot raids | loot | epgp | attendance - that tab")
 	print("  /sotepgp - the SoT window (EPGP tab); /sotepgp raids | loot - the other tabs")
 	print("  /sotepgp me | <First Last> - EP, GP, PR and the last rows")
 	print("  /sotepgp config - settings (officers)")
@@ -54,7 +54,7 @@ SlashCmdList.SOT = function(input)
 	elseif ns.Tabs[tab] then
 		ns.Window:Toggle(tab)
 	else
-		ns.Print("/sot opens the SoT window; /sot raids | loot | epgp opens that tab.")
+		ns.Print("/sot opens the SoT window; /sot raids | loot | epgp | attendance opens that tab.")
 	end
 end
 
@@ -65,7 +65,7 @@ SlashCmdList.SOTEPGP = function(input)
 
 	if command == "" or command == "show" or command == "epgp" then
 		ns.Window:Toggle("epgp")
-	elseif command == "raids" or command == "loot" then
+	elseif command == "raids" or command == "loot" or command == "attendance" then
 		ns.Window:Toggle(command)
 	elseif command == "me" then
 		show(ns.PlayerName())

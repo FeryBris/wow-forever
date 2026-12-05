@@ -1,5 +1,5 @@
--- The SoT window: tabs Raids | Loot | EPGP (TabRaids.lua, TabLoot.lua,
--- TabEPGP.lua). /sotepgp, /sotraid show, SoTEPGP_Open(tab).
+-- The SoT window: tabs Raids | Loot | EPGP | Attendance (TabRaids.lua,
+-- TabLoot.lua, TabEPGP.lua, TabAttendance.lua). /sotepgp, /sotraid show, SoTEPGP_Open(tab).
 --
 -- AceGUI-3.0 (Frame, TabGroup) and lib-st come with RCLootCouncil. Each tab
 -- builds its own frames once, on a holder that is moved into the tab group
@@ -16,8 +16,8 @@ ns.Window = Window
 Window.WIDTH = 680
 Window.HEIGHT = 600
 
-local TAB_ORDER = { "raids", "loot", "epgp" }
-local TAB_TITLES = { raids = "Raids", loot = "Loot", epgp = "EPGP" }
+local TAB_ORDER = { "raids", "loot", "epgp", "attendance" }
+local TAB_TITLES = { raids = "Raids", loot = "Loot", epgp = "EPGP", attendance = "Attendance" }
 
 -- ns.Tabs[key] = { Holder = fn() -> frame, Refresh = fn(), Status = fn() -> text }
 ns.Tabs = ns.Tabs or {}
@@ -156,6 +156,30 @@ function ns.LinkTooltip(cellFrame, link)
 		GameTooltip:SetHyperlink(link:match("|H(.-)|h"))
 		GameTooltip:Show()
 	end
+end
+
+-- Guild members by short name: { classFile, rankName, rankIndex, level };
+-- secret values left out. GetGuildRosterInfo: name, rankName, rankIndex,
+-- level, ..., classFile (11th) - measured by SoTGuildSync.
+function ns.GuildRoster()
+	local roster = {}
+	for i = 1, GetNumGuildMembers() or 0 do
+		local member, rankName, rankIndex, level, _, _, _, _, _, _, classFile = GetGuildRosterInfo(i)
+		if member and not ns.IsSecret(member) then
+			local entry = {}
+			if not ns.IsSecret(level) then
+				entry.level = level
+			end
+			if not ns.IsSecret(classFile) then
+				entry.classFile = classFile
+			end
+			if not ns.IsSecret(rankName, rankIndex) then
+				entry.rankName, entry.rankIndex = rankName, rankIndex
+			end
+			roster[ns.ShortName(member)] = entry
+		end
+	end
+	return roster
 end
 
 ns.GREY = { r = 0.55, g = 0.55, b = 0.55, a = 1 }

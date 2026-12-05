@@ -55,22 +55,12 @@ function Tab:Data()
 	-- Every guild member (0 / 0 until they have rows), plus anyone outside
 	-- the guild who has rows (a pug, someone who left).
 	local standings = ns.Ledger:Standings()
-	local names, ranks, levels = {}, {}, {}
-	local maxLevel = options.maxOnly and ns.MaxLevel() or nil
-	-- GetGuildRosterInfo: name, rankName, rankIndex, level, ..., classFile (11th) - measured by SoTGuildSync.
-	for i = 1, GetNumGuildMembers() or 0 do
-		local member, rankName, rankIndex, level, _, _, _, _, _, _, classFile = GetGuildRosterInfo(i)
-		if member and not ns.IsSecret(member) then
-			local short = ns.ShortName(member)
-			if not ns.IsSecret(level) then
-				levels[short] = level
-			end
-			names[short] = (not ns.IsSecret(classFile) and classFile) or false
-			if not ns.IsSecret(rankName, rankIndex) then
-				ranks[short] = { name = rankName, index = rankIndex }
-			end
-		end
+	local roster = ns.GuildRoster()
+	local names = {}
+	for name, member in pairs(roster) do
+		names[name] = member
 	end
+	local maxLevel = options.maxOnly and ns.MaxLevel() or nil
 	for name in pairs(standings) do
 		if names[name] == nil then
 			names[name] = false
@@ -78,19 +68,18 @@ function Tab:Data()
 	end
 	local zero = { ep = 0, gp = 0, pr = ns.Ledger:PR(0, 0) }
 	local rows = {}
-	for name, classFile in pairs(names) do
+	for name, member in pairs(names) do
 		-- Only max level: the level comes from the roster, so players outside
 		-- the guild aren't shown then.
-		if (not inRaid or inRaid[name]) and (not maxLevel or levels[name] == maxLevel) then
+		if (not inRaid or inRaid[name]) and (not maxLevel or (member and member.level == maxLevel)) then
 			local s = standings[name] or zero
 			local empty = s.ep == 0 and s.gp == 0
-			local rank = ranks[name]
 			rows[#rows + 1] = {
 				name = name,
-				rankName = rank and rank.name or "",
+				rankName = member and member.rankName or "",
 				cols = {
-					{ value = name, color = ns.ClassColor(classFile) or ns.GREY },
-					{ value = rank and rank.index or 99 },
+					{ value = name, color = ns.ClassColor(member and member.classFile) or ns.GREY },
+					{ value = member and member.rankIndex or 99 },
 					{ value = s.ep, color = empty and ns.GREY or EP_COLOR },
 					{ value = s.gp, color = empty and ns.GREY or GP_COLOR },
 					{ value = tonumber(string.format("%.2f", s.pr)), color = empty and ns.GREY or PR_COLOR },
@@ -105,6 +94,7 @@ function Tab:Refresh()
 	if self.st then
 		self.st:SetData(self:Data())
 		self.controls:SetShown(ns.IsOfficer())
+		self.maxOnly:SetChecked(self:Options().maxOnly) -- the Attendance tab shares it
 	end
 end
 
@@ -209,6 +199,7 @@ function Tab:Holder()
 		ns.Window:Refresh()
 	end)
 	maxOnly:SetPoint("TOPLEFT", 0, -4)
+	self.maxOnly = maxOnly
 	local raidOnly = ns.CheckBox(holder, "Only the raid", options.raidOnly, function(value)
 		options.raidOnly = value
 		ns.Window:Refresh()

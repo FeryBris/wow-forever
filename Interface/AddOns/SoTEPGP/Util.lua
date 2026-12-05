@@ -127,3 +127,11 @@ function ns.MaxLevel()
 	end
 	return 60
 end
+
+function ns.Count(t)
+	local n = 0
+	for _ in pairs(t or {}) do
+		n = n + 1
+	end
+	return n
+end
