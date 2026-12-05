@@ -1,0 +1,114 @@
+-- /sotraid: status, bench list, finishing a raid, settings.
+
+local _, ns = ...
+
+local QUALITY_NAMES = { [2] = "uncommon", [3] = "rare", [4] = "epic", [5] = "legendary" }
+
+local function help()
+	ns.Print("commands:")
+	print("  /sotraid - what is being recorded")
+	print("  /sotraid bench add <First Last> | remove <First Last> | list")
+	print("  /sotraid end - finish the raid now")
+	print("  /sotraid list - recorded raids waiting for SoT Companion")
+	print("  /sotraid quality 2-5 - lowest item quality recorded (now " .. tostring(SoTRaidDB.settings.minQuality) .. ")")
+	print("  /sotraid debug on|off - log raw event data to SavedVariables")
+end
+
+local function status()
+	local raid = ns.Tracker:Current()
+	if not raid then
+		ns.Print("not recording. A raid starts when you're in a raid group inside a raid instance.")
+		return
+	end
+	ns.Print("%s (%s) since %s: %d players, %d bench, %d bosses, %d items.", tostring(raid.zone),
+		tostring(raid.difficulty), date("%H:%M", raid.start), ns.Count(raid.players), ns.Count(raid.bench),
+		#raid.bosses, #raid.loot)
+end
+
+local function bench(action, name)
+	local raid = ns.Tracker:Current()
+	if action == "list" or not action then
+		if not raid or not next(raid.bench) then
+			ns.Print("the bench is empty.")
+			return
+		end
+		local names = {}
+		for benched in pairs(raid.bench) do
+			names[#names + 1] = benched
+		end
+		table.sort(names)
+		ns.Print("bench: %s", table.concat(names, ", "))
+		return
+	end
+	if not raid then
+		ns.Print("no raid is being recorded.")
+		return
+	end
+	if not name or name == "" then
+		ns.Print("whose name? /sotraid bench %s First Last", action)
+		return
+	end
+	name = ns.CanonicalName(name)
+	if action == "add" then
+		raid.bench[name] = true
+		ns.Print("%s is on the bench.", name)
+	elseif action == "remove" then
+		raid.bench[name] = nil
+		ns.Print("%s is off the bench.", name)
+	end
+	ns.Tracker:Snapshot()
+end
+
+local function list()
+	local ids = {}
+	for id in pairs(SoTRaidDB.raids) do
+		ids[#ids + 1] = id
+	end
+	table.sort(ids)
+	if #ids == 0 then
+		ns.Print("no finished raids yet.")
+		return
+	end
+	for _, id in ipairs(ids) do
+		local raid = SoTRaidDB.records[id]
+		if raid then
+			print(string.format("  %s %s: %d players, %d bosses, %d items%s", date("%Y-%m-%d %H:%M", raid.start),
+				tostring(raid.zone), ns.Count(raid.players), #raid.bosses, #raid.loot,
+				SoTRaidDB.raids[id].lootJson and ", RCLootCouncil awards" or ""))
+		end
+	end
+end
+
+SLASH_SOTRAID1 = "/sotraid"
+SlashCmdList.SOTRAID = function(input)
+	local command, rest = (input or ""):match("^%s*(%S*)%s*(.-)%s*$")
+	command = command:lower()
+	if command == "" then
+		status()
+	elseif command == "bench" then
+		local action, name = rest:match("^(%S*)%s*(.-)$")
+		bench(action ~= "" and action:lower() or nil, name)
+	elseif command == "end" then
+		if ns.Tracker:Current() then
+			ns.Tracker:Snapshot()
+			ns.Tracker:Finish("ended by hand")
+		else
+			ns.Print("no raid is being recorded.")
+		end
+	elseif command == "list" then
+		list()
+	elseif command == "quality" then
+		local q = tonumber(rest)
+		if q and QUALITY_NAMES[q] then
+			SoTRaidDB.settings.minQuality = q
+			ns.Print("recording %s items and better.", QUALITY_NAMES[q])
+		else
+			ns.Print("quality is 2 (uncommon) to 5 (legendary).")
+		end
+	elseif command == "debug" then
+		SoTRaidDB.settings.debug = rest == "on"
+		ns.Print("debug log %s.", SoTRaidDB.settings.debug and "on" or "off")
+	else
+		help()
+	end
+end

@@ -17,6 +17,8 @@
 /Interface/AddOns/*
 !/Interface/AddOns/SoTGuildSync/
 !/Interface/AddOns/SoTCharacterSync/
+!/Interface/AddOns/SoTRaid/
+!/Interface/AddOns/SoTEPGP/
 !/Interface/AddOns/ForeverAPIDump/
 
 # Python cache (tools/)

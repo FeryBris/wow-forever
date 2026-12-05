@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: |cff69ccf0SoT|r Raid
+## Notes: Records raids for the SoT website: who was there and for how long, boss kills, loot and RCLootCouncil's decisions. Replaces HeadCount. /sotraid
+## Author: FeryWork
+## Version: 0.1.0
+## OptionalDeps: RCLootCouncil
+## SavedVariables: SoTRaidDB
+
+Json.lua
+Util.lua
+Tracker.lua
+Export.lua
+Commands.lua

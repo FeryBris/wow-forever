@@ -1,0 +1,148 @@
+-- /sotepgp
+
+local _, ns = ...
+
+local function help()
+	ns.Print("commands:")
+	print("  /sotepgp - standings window")
+	print("  /sotepgp me | <First Last> - EP, GP, PR and the last rows")
+	print("  /sotepgp config - settings (officers)")
+	print("  officers:")
+	print("  /sotepgp boss - EP for the last boss kill (if nobody gave it)")
+	print("  /sotepgp raidep <amount> [reason] - EP to the raid and bench")
+	print("  /sotepgp ep <amount> <First Last> - EP to one player (negative takes)")
+	print("  /sotepgp gp <amount> <First Last> - GP to one player")
+	print("  /sotepgp undo <row id> - reverse a row")
+	print("  /sotepgp bossep <amount> <boss name> - a boss's own EP")
+	print("  /sotepgp price <amount> <item link> - an item's own GP (0 = free)")
+	print("  /sotepgp decay confirm - decay everyone by the decay %")
+	print("  /sotepgp sync - ask officers for rows")
+end
+
+local function officerOnly()
+	if ns.IsOfficer() then
+		return true
+	end
+	ns.Print("officers only.")
+	return false
+end
+
+local function show(name)
+	name = ns.CanonicalName(name)
+	local s = ns.Ledger:StandingOf(name)
+	ns.Print("%s: EP %d, GP %d, PR %.2f", name, s.ep, s.gp, s.pr)
+	for _, row in ipairs(ns.Ledger:Recent(name, 10)) do
+		print(string.format("  %s  %+d EP %+d GP  %s  |cff888888%s|r", date("%m-%d %H:%M", row.t), row.ep, row.gp,
+			row.link or row.reason or row.kind, row.id))
+	end
+end
+
+local function splitAmount(rest)
+	local amount, tail = rest:match("^(%-?%d+)%s*(.-)$")
+	return tonumber(amount), tail
+end
+
+SLASH_SOTEPGP1 = "/sotepgp"
+SlashCmdList.SOTEPGP = function(input)
+	local command, rest = (input or ""):match("^%s*(%S*)%s*(.-)%s*$")
+	command = command:lower()
+
+	if command == "" or command == "show" then
+		ns.Window:Toggle()
+	elseif command == "me" then
+		show(ns.PlayerName())
+	elseif command == "config" then
+		ns.Options:Open()
+	elseif command == "sync" then
+		ns.Sync:Query()
+		ns.Print("asked the officers for rows.")
+	elseif command == "boss" then
+		if not officerOnly() then
+			return
+		end
+		local kill = ns.LootCouncil.lastKill
+		if not kill then
+			ns.Print("no boss kill seen since login.")
+			return
+		end
+		ns.LootCouncil:AwardBoss(kill.encounterID, kill.name, kill.difficulty)
+	elseif command == "raidep" then
+		if not officerOnly() then
+			return
+		end
+		local amount, reason = splitAmount(rest)
+		if not amount or not IsInRaid() then
+			ns.Print("/sotepgp raidep <amount> [reason], in a raid.")
+			return
+		end
+		reason = reason ~= "" and reason or "Raid EP"
+		local members, inGroup = ns.LootCouncil:RaidMembers()
+		for _, name in ipairs(ns.LootCouncil:Bench(inGroup)) do
+			members[#members + 1] = name
+		end
+		local added = ns.Ledger:AwardEP(members, amount, "ep", ns.Ledger:NewId("ep"), { reason = reason })
+		ns.Print("%d EP to %d players (%s).", amount, #added, reason)
+	elseif command == "ep" or command == "gp" then
+		if not officerOnly() then
+			return
+		end
+		local amount, name = splitAmount(rest)
+		if not amount or name == "" then
+			ns.Print("/sotepgp %s <amount> <First Last>", command)
+			return
+		end
+		local row = ns.Ledger:Adjust(name, command == "ep" and amount or 0, command == "gp" and amount or 0, "Manual")
+		ns.Print("%s: %+d %s (%s).", row.name, amount, command:upper(), row.id)
+	elseif command == "undo" then
+		if not officerOnly() then
+			return
+		end
+		local row, err = ns.Ledger:Undo(rest)
+		if row then
+			ns.Print("undone: %s %+d EP %+d GP.", row.name, row.ep, row.gp)
+		else
+			ns.Print("%s", err)
+		end
+	elseif command == "bossep" then
+		if not officerOnly() then
+			return
+		end
+		local amount, boss = splitAmount(rest)
+		if not amount or boss == "" then
+			ns.Print("/sotepgp bossep <amount> <boss name>")
+			return
+		end
+		ns.Pricing:SetBossEP(boss, amount)
+		ns.Print("%s gives %d EP.", boss, amount)
+	elseif command == "price" then
+		if not officerOnly() then
+			return
+		end
+		local amount, link = splitAmount(rest)
+		local itemID = ns.ItemIdFromLink(link) or tonumber(link)
+		if not amount or not itemID then
+			ns.Print("/sotepgp price <amount> <item link>")
+			return
+		end
+		ns.Pricing:SetItemGP(itemID, amount)
+		ns.Print("%s costs %d GP.", link, amount)
+	elseif command == "decay" then
+		if not officerOnly() then
+			return
+		end
+		local pct = ns.Settings().decayPct
+		if rest ~= "confirm" then
+			ns.Print("this takes %d %% of everyone's EP and GP. /sotepgp decay confirm", pct)
+			return
+		end
+		local rows = ns.Ledger:Decay(pct)
+		ns.Print("%d %% decay: %d players.", pct, #rows)
+	else
+		local name = (command .. " " .. rest):gsub("%s+$", "")
+		if ns.Ledger:Standings()[ns.CanonicalName(name)] then
+			show(name)
+		else
+			help()
+		end
+	end
+end

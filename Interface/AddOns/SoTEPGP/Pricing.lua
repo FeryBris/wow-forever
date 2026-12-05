@@ -1,0 +1,88 @@
+-- GP of an item and EP of a boss.
+--
+-- GP = gpBase * 2^(itemLevel / 26 + quality - 4) * slot multiplier - the
+-- classic EPGP formula. An item with its own price (itemValues: tokens,
+-- quest items, anything the formula gets wrong) uses that instead.
+-- C_Item.GetItemInfo / GetDetailedItemLevelInfo: measured by SoTCharacterSync.
+
+local _, ns = ...
+
+local Pricing = {}
+ns.Pricing = Pricing
+
+Pricing.SLOTS = {
+	INVTYPE_HEAD = 1, INVTYPE_CHEST = 1, INVTYPE_ROBE = 1, INVTYPE_LEGS = 1,
+	INVTYPE_SHOULDER = 0.75, INVTYPE_HAND = 0.75, INVTYPE_WAIST = 0.75, INVTYPE_FEET = 0.75, INVTYPE_TRINKET = 0.75,
+	INVTYPE_NECK = 0.5, INVTYPE_WRIST = 0.5, INVTYPE_FINGER = 0.5, INVTYPE_CLOAK = 0.5,
+	INVTYPE_2HWEAPON = 2, INVTYPE_WEAPONMAINHAND = 1.5, INVTYPE_WEAPON = 1.5,
+	INVTYPE_WEAPONOFFHAND = 0.5, INVTYPE_SHIELD = 0.5, INVTYPE_HOLDABLE = 0.5,
+	INVTYPE_RANGED = 0.5, INVTYPE_RANGEDRIGHT = 0.5, INVTYPE_THROWN = 0.5, INVTYPE_RELIC = 0.5,
+}
+
+-- GP of an item link or ID, and how it was found ("price", "formula").
+-- nil while the client hasn't cached the item, or when it has no slot and
+-- no price of its own.
+function Pricing:ItemGP(item)
+	local itemID = type(item) == "number" and item or ns.ItemIdFromLink(item)
+	if not itemID then
+		return nil
+	end
+	local own = ns.db.itemValues[tostring(itemID)]
+	if own then
+		return own.value, "price"
+	end
+	local _, _, quality, itemLevel, _, _, _, _, equipLoc = C_Item.GetItemInfo(item)
+	if not quality or not itemLevel then
+		return nil
+	end
+	local detailed = C_Item.GetDetailedItemLevelInfo and C_Item.GetDetailedItemLevelInfo(item)
+	if detailed and detailed > 0 then
+		itemLevel = detailed
+	end
+	local slot = self.SLOTS[equipLoc or ""]
+	if not slot then
+		return nil
+	end
+	local gp = ns.Settings().gpBase * 2 ^ (itemLevel / 26 + quality - 4) * slot
+	return math.floor(gp + 0.5), "formula"
+end
+
+-- % of the item's GP a response pays. RCLootCouncil's history row: the
+-- button number in responseID, or an award reason (isAwardReason).
+function Pricing:ResponsePct(responseID, isAwardReason)
+	if isAwardReason then
+		return 0
+	end
+	local pct = ns.Settings().responses[tostring(responseID)]
+	if pct then
+		return pct
+	end
+	if tonumber(responseID) then
+		return 100
+	end
+	return 0 -- PASS, AUTOPASS, BONUSROLL...: not a request for the item
+end
+
+function Pricing:BossEP(name)
+	local own = name and ns.db.bossValues[name]
+	if own then
+		return own.value
+	end
+	return ns.Settings().bossEP
+end
+
+-- Officers set a boss's EP or an item's price; synced like rows.
+function Pricing:SetBossEP(name, value)
+	local entry = { value = value, by = ns.PlayerName(), t = GetServerTime() }
+	ns.db.bossValues[name] = entry
+	ns.Sync:SendValue("boss", name, entry)
+	ns.Changed()
+end
+
+function Pricing:SetItemGP(itemID, value)
+	local key = tostring(itemID)
+	local entry = { value = value, by = ns.PlayerName(), t = GetServerTime() }
+	ns.db.itemValues[key] = entry
+	ns.Sync:SendValue("item", key, entry)
+	ns.Changed()
+end

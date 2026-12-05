@@ -1,0 +1,399 @@
+-- The raid being recorded: SoTRaidDB.current.
+--
+-- A raid starts when you're in a raid group inside a raid instance, and it
+-- lasts while you come back within GRACE (wipes, run-backs, a disconnect,
+-- a /reload). Leaving for longer, joining another raid instance, or
+-- /sotraid end finishes it: Export.lua turns it into the JSON SoT
+-- Companion uploads.
+--
+-- Attendance works like HeadCount's: every member has time segments,
+-- "raid" (in the group, online), "offline" (in the group, offline) and
+-- "bench" (on the bench list, not in the group). A tick every TICK
+-- seconds extends the open segment or starts a new one.
+
+local _, ns = ...
+
+local TICK = 60
+local GRACE = 30 * 60 -- seconds outside the instance before the raid ends
+local BOSS_LOOT_WINDOW = 10 * 60 -- loot this soon after a kill came from that boss
+local TRASH = "Trash mob" -- HeadCount's source for loot without a boss
+
+local Tracker = {}
+ns.Tracker = Tracker
+
+local function now()
+	return GetServerTime()
+end
+
+-- GetInstanceInfo: name, instanceType, difficultyID, difficultyName,
+-- maxPlayers, dynamicDifficulty, isDynamic, instanceID (doc; RCLootCouncil
+-- and GuildOS read it the same way on Forever).
+local function instanceInfo()
+	local name, instanceType, difficultyID, difficultyName, maxPlayers, _, _, instanceID = GetInstanceInfo()
+	return {
+		name = name,
+		type = instanceType,
+		difficultyID = difficultyID,
+		difficultyName = difficultyName,
+		maxPlayers = maxPlayers,
+		instanceID = instanceID,
+	}
+end
+
+-- "40 Player", "20 Player": RaidImport finds the difficulty by its size
+-- and the word "heroic".
+local function difficultyLabel(info)
+	local size = tonumber(info.maxPlayers) or 0
+	local label = size > 0 and (size .. " Player") or (info.difficultyName or "")
+	if info.difficultyName and info.difficultyName:lower():find("heroic") then
+		label = label .. " (Heroic)"
+	end
+	return label
+end
+
+local function insideRaid()
+	local info = instanceInfo()
+	return IsInRaid() and info.type == "raid", info
+end
+
+function Tracker:Current()
+	return SoTRaidDB.current
+end
+
+-- Every member of the group right now: name -> { class, online, unit }.
+function Tracker:GroupMembers()
+	local members = {}
+	local count = GetNumGroupMembers() or 0
+	for i = 1, count do
+		local unit = "raid" .. i
+		local name = ns.UnitFullName(unit)
+		if not name then
+			-- GetRaidRosterInfo: name, rank, subgroup, level, class,
+			-- fileName, zone, online (doc).
+			local rosterName = GetRaidRosterInfo(i)
+			if not ns.IsSecret(rosterName) then
+				name = ns.ShortName(rosterName)
+			end
+		end
+		if name then
+			name = ns.CanonicalName(name)
+			local _, classFile = UnitClass(unit)
+			local online = UnitIsConnected(unit)
+			if ns.IsSecret(classFile, online) then
+				classFile, online = nil, true
+			end
+			members[name] = {
+				class = classFile,
+				online = online and true or false,
+				level = UnitLevel(unit),
+				race = select(2, UnitRace(unit)),
+				sex = UnitSex(unit),
+				guild = GetGuildInfo(unit),
+			}
+		end
+	end
+	return members
+end
+
+local function ensurePlayer(raid, name, info)
+	local player = raid.players[name]
+	if not player then
+		player = { segments = {} }
+		raid.players[name] = player
+	end
+	if info then
+		for _, key in ipairs({ "class", "level", "race", "sex", "guild" }) do
+			local value = info[key]
+			if value ~= nil and not ns.IsSecret(value) then
+				player[key] = value
+			end
+		end
+	end
+	return player
+end
+
+-- Extends the open segment when the state is the same, else closes it and
+-- opens a new one. state nil = not part of the raid right now.
+local function track(player, state, t)
+	local segments = player.segments
+	local open = segments[#segments]
+	if open and not open.closed then
+		if open.kind == state then
+			open.e = t
+			return
+		end
+		open.e = t
+		open.closed = true
+	end
+	if state then
+		segments[#segments + 1] = { kind = state, s = t, e = t }
+	end
+end
+
+function Tracker:Snapshot()
+	local raid = self:Current()
+	if not raid then
+		return
+	end
+	local t = now()
+	local members = self:GroupMembers()
+	for name, info in pairs(members) do
+		local player = ensurePlayer(raid, name, info)
+		track(player, info.online and "raid" or "offline", t)
+	end
+	for name in pairs(raid.bench) do
+		if not members[name] then
+			track(ensurePlayer(raid, name), "bench", t)
+		end
+	end
+	for name, player in pairs(raid.players) do
+		if not members[name] and not raid.bench[name] then
+			track(player, nil, t)
+		end
+	end
+	raid.lastSeen = t
+end
+
+function Tracker:Start(info)
+	local t = now()
+	SoTRaidDB.current = {
+		id = tostring(t),
+		zone = info.name,
+		instanceID = info.instanceID,
+		difficulty = difficultyLabel(info),
+		start = t,
+		lastSeen = t,
+		players = {},
+		bench = {},
+		bosses = {},
+		loot = {},
+	}
+	ns.Print("recording %s.", tostring(info.name))
+	self:Snapshot()
+end
+
+-- Finishes the raid: closes every segment at the last time we saw it and
+-- hands it to Export.
+function Tracker:Finish(reason)
+	local raid = self:Current()
+	if not raid then
+		return
+	end
+	raid.finish = raid.lastSeen or now()
+	for _, player in pairs(raid.players) do
+		local open = player.segments[#player.segments]
+		if open and not open.closed then
+			open.e = math.min(open.e, raid.finish)
+			open.closed = true
+		end
+	end
+	SoTRaidDB.current = nil
+	ns.Export:Save(raid)
+	ns.Print("%s finished (%s): %d players, %d bosses, %d items.", tostring(raid.zone), reason,
+		ns.Count(raid.players), #raid.bosses, #raid.loot)
+end
+
+function ns.Count(t)
+	local n = 0
+	for _ in pairs(t or {}) do
+		n = n + 1
+	end
+	return n
+end
+
+-- Called on zone changes, roster changes, login and every tick.
+function Tracker:Check()
+	local raid = self:Current()
+	local inside, info = insideRaid()
+	local t = now()
+
+	if raid and raid.instanceID ~= info.instanceID and inside then
+		self:Finish("another raid")
+		raid = nil
+	end
+	if raid and not inside and t - (raid.lastSeen or raid.start) > GRACE then
+		self:Finish("left the raid")
+		raid = nil
+	end
+	if inside then
+		if not raid then
+			self:Start(info)
+		else
+			self:Snapshot()
+		end
+	end
+end
+
+-- ENCOUNTER_END: encounterID, encounterName, difficultyID, groupSize,
+-- success (doc; the combat log carries the same five fields, measured in
+-- Forever's WoWCombatLog). The event itself firing for addons is untested.
+function Tracker:OnEncounterEnd(encounterID, encounterName, difficultyID, groupSize, success)
+	ns.Debug("ENCOUNTER_END", encounterID, encounterName, difficultyID, groupSize, success)
+	if success ~= 1 and success ~= true then
+		return
+	end
+	self:Check()
+	local raid = self:Current()
+	if not raid or ns.IsSecret(encounterID, encounterName) then
+		return
+	end
+	local t = now()
+	local present = {}
+	for name in pairs(self:GroupMembers()) do
+		present[#present + 1] = name
+	end
+	table.sort(present)
+	raid.bosses[#raid.bosses + 1] = {
+		encounterID = encounterID,
+		name = encounterName,
+		difficulty = raid.difficulty,
+		t = t,
+		players = present,
+	}
+	ns.Print("%s killed.", tostring(encounterName))
+end
+
+-- Loot messages ("Blue Black receives loot: [Item]."), parsed with the
+-- client's own format strings. Multiple-item variants first: LOOT_ITEM_SELF
+-- has no trailing dot, so its pattern would also match "[Item]x2"
+-- (measured by GuildArmory, LootTracker.lua).
+local patterns
+local function lootPatterns()
+	if patterns then
+		return patterns
+	end
+	patterns = {}
+	local function toPattern(s)
+		if type(s) ~= "string" then
+			return nil
+		end
+		s = s:gsub("([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1")
+		s = s:gsub("%%%%s", "(.-)")
+		s = s:gsub("%%%%d", "(%%d+)")
+		return "^" .. s .. "$"
+	end
+	for _, def in ipairs({
+		{ "LOOT_ITEM_SELF_MULTIPLE", false },
+		{ "LOOT_ITEM_PUSHED_SELF_MULTIPLE", false },
+		{ "LOOT_ITEM_MULTIPLE", true },
+		{ "LOOT_ITEM_PUSHED_MULTIPLE", true },
+		{ "LOOT_ITEM_SELF", false },
+		{ "LOOT_ITEM_PUSHED_SELF", false },
+		{ "LOOT_ITEM", true },
+		{ "LOOT_ITEM_PUSHED", true },
+	}) do
+		local pattern = toPattern(_G[def[1]])
+		if pattern then
+			patterns[#patterns + 1] = { pattern = pattern, hasPlayer = def[2] }
+		end
+	end
+	return patterns
+end
+
+local function parseLoot(message)
+	for _, entry in ipairs(lootPatterns()) do
+		local a, b = message:match(entry.pattern)
+		if a then
+			if entry.hasPlayer then
+				return a, b
+			end
+			return ns.UnitFullName("player"), a
+		end
+	end
+	return nil
+end
+
+function Tracker:OnChatLoot(message)
+	local raid = self:Current()
+	if not raid or type(message) ~= "string" or ns.IsSecret(message) then
+		return
+	end
+	local looter, link = parseLoot(message)
+	local itemID = ns.ItemIdFromLink(link)
+	if not looter or not itemID then
+		return
+	end
+	local quality = ns.ItemQualityFromLink(link)
+	if not quality then
+		local _, _, q = C_Item.GetItemInfo(link)
+		quality = q
+	end
+	if (quality or 0) < (SoTRaidDB.settings.minQuality or 4) then
+		return
+	end
+
+	local t = now()
+	local source = TRASH
+	local last = raid.bosses[#raid.bosses]
+	if last and t - last.t <= BOSS_LOOT_WINDOW then
+		source = last.name
+	end
+	raid.loot[#raid.loot + 1] = {
+		id = itemID,
+		name = ns.ItemNameFromLink(link),
+		link = link,
+		quality = quality,
+		looter = ns.CanonicalName(looter),
+		source = source,
+		zone = raid.zone,
+		t = t,
+	}
+end
+
+-- Debug trail of raw event payloads (the first raids are the probe:
+-- FOREVER_PLAN.md > Ground rules). /sotraid debug on|off.
+function ns.Debug(...)
+	if not SoTRaidDB.settings.debug then
+		return
+	end
+	local parts = {}
+	for i = 1, select("#", ...) do
+		local v = select(i, ...)
+		parts[i] = ns.IsSecret(v) and "<secret>" or tostring(v)
+	end
+	local log = SoTRaidDB.debugLog
+	log[#log + 1] = date("%Y-%m-%d %H:%M:%S") .. " " .. table.concat(parts, " | ")
+	while #log > 200 do
+		table.remove(log, 1)
+	end
+end
+
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("ADDON_LOADED")
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+frame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+frame:RegisterEvent("GROUP_ROSTER_UPDATE")
+frame:RegisterEvent("GUILD_ROSTER_UPDATE")
+frame:RegisterEvent("ENCOUNTER_END")
+frame:RegisterEvent("CHAT_MSG_LOOT")
+frame:RegisterEvent("PLAYER_LOGOUT")
+
+frame:SetScript("OnEvent", function(_, event, ...)
+	if event == "ADDON_LOADED" then
+		if ... ~= "SoTRaid" then
+			return
+		end
+		SoTRaidDB = SoTRaidDB or {}
+		SoTRaidDB.raids = SoTRaidDB.raids or {}
+		SoTRaidDB.records = SoTRaidDB.records or {}
+		SoTRaidDB.settings = SoTRaidDB.settings or {}
+		SoTRaidDB.settings.minQuality = SoTRaidDB.settings.minQuality or 4
+		SoTRaidDB.debugLog = SoTRaidDB.debugLog or {}
+		ns.Export:Prune()
+		C_Timer.NewTicker(TICK, function()
+			Tracker:Check()
+		end)
+	elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" or event == "GROUP_ROSTER_UPDATE" then
+		Tracker:Check()
+	elseif event == "GUILD_ROSTER_UPDATE" then
+		ns.RefreshRosterNames()
+	elseif event == "ENCOUNTER_END" then
+		Tracker:OnEncounterEnd(...)
+	elseif event == "CHAT_MSG_LOOT" then
+		Tracker:OnChatLoot(...)
+	elseif event == "PLAYER_LOGOUT" then
+		-- RCLootCouncil's history can arrive after a raid finished (late
+		-- awards, a council member's sync): rebuild the recent loot exports.
+		ns.Export:RefreshRecent()
+	end
+end)
