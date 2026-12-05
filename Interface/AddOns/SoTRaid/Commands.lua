@@ -8,7 +8,9 @@ local function help()
 	ns.Print("commands:")
 	print("  /sotraid - what is being recorded")
 	print("  /sotraid show - the SoT window, Raids tab (needs SoTEPGP)")
-	print("  /sotraid bench add <First Last> | remove <First Last> | list")
+	print("  /sotraid bench add <First Last> | remove <First Last> | list - groups "
+		.. table.concat(SoTRaidDB.settings.benchGroups, " and ") .. " are the bench by themselves")
+	print("  /sotraid benchgroups 7 8 | none - raid groups that are the bench")
 	print("  /sotraid end - finish the raid now")
 	print("  /sotraid list - recorded raids waiting for SoT Companion")
 	print("  /sotraid quality 2-5 - lowest item quality recorded (now " .. tostring(SoTRaidDB.settings.minQuality) .. ")")
@@ -105,6 +107,22 @@ SlashCmdList.SOTRAID = function(input)
 		else
 			ns.Print("the raids window comes with SoTEPGP; /sotraid list shows them here.")
 		end
+	elseif command == "benchgroups" then
+		local groups = {}
+		for n in rest:gmatch("%d+") do
+			n = tonumber(n)
+			if n >= 1 and n <= 8 then
+				groups[#groups + 1] = n
+			end
+		end
+		if #groups == 0 and rest:lower() ~= "none" then
+			ns.Print("bench groups: %s. /sotraid benchgroups 7 8 or none.",
+				#SoTRaidDB.settings.benchGroups > 0 and table.concat(SoTRaidDB.settings.benchGroups, ", ") or "none")
+			return
+		end
+		SoTRaidDB.settings.benchGroups = groups
+		ns.Print("bench groups: %s.", #groups > 0 and table.concat(groups, ", ") or "none")
+		ns.Tracker:Snapshot()
 	elseif command == "quality" then
 		local q = tonumber(rest)
 		if q and QUALITY_NAMES[q] then

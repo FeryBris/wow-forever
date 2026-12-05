@@ -1,5 +1,9 @@
 -- Raids tab: what SoTRaid recorded (SoTRaidDB.current and .records). A row
--- click shows the raid's bosses, bench and loot below the table.
+-- click shows the raid's bosses, bench and loot below the table (the raid
+-- being recorded until then). While recording, the bench can be edited
+-- here: raid groups 7 and 8 (SoTRaid's bench groups) put people on it by
+-- themselves and they stay on it after leaving; SoTEPGP gives the bench its
+-- bench % of boss EP.
 
 local _, ns = ...
 
@@ -83,11 +87,17 @@ function Tab:Details(raid)
 	end
 	lines[#lines + 1] = "|cffffd100Bosses:|r " .. (#bosses > 0 and table.concat(bosses, ", ") or "none")
 	local bench = {}
+	local _, inGroup = ns.LootCouncil:RaidMembers()
+	local recording = SoTRaidDB.current == raid
 	for name in pairs(raid.bench or {}) do
-		bench[#bench + 1] = name
+		-- while recording: grey = not in the group any more
+		bench[#bench + 1] = (recording and not inGroup[name]) and ("|cff8c8c8c" .. name .. "|r") or name
 	end
-	table.sort(bench)
-	lines[#lines + 1] = "|cffffd100Bench:|r " .. (#bench > 0 and table.concat(bench, ", ") or "nobody")
+	table.sort(bench, function(a, b)
+		return a:gsub("|c%x+", "") < b:gsub("|c%x+", "")
+	end)
+	lines[#lines + 1] = string.format("|cffffd100Bench (%d):|r %s", #bench,
+		#bench > 0 and table.concat(bench, ", ") or "nobody")
 	local loot = {}
 	for _, item in ipairs(raid.loot or {}) do
 		loot[#loot + 1] = string.format("%s (%s)", item.link or item.name or tostring(item.id), tostring(item.looter))
@@ -103,7 +113,52 @@ function Tab:Refresh()
 	local list = raids()
 	self.missing:SetShown(list == nil)
 	self.st:SetData(self:Data())
+	local current = list and SoTRaidDB.current
+	if not self.selected or (self.selected.finish == nil and self.selected ~= current) then
+		self.selected = current -- the raid being recorded, until a row is clicked
+	end
 	self.details:SetText(self:Details(self.selected))
+	self.benchControls:SetShown(current ~= nil)
+	local groups = SoTRaidDB and SoTRaidDB.settings and SoTRaidDB.settings.benchGroups or {}
+	self.benchHint:SetText(#groups > 0 and ("Raid groups " .. table.concat(groups, " and ")
+		.. " are the bench by themselves (/sotraid benchgroups).") or "No bench groups (/sotraid benchgroups 7 8).")
+end
+
+-- Bench by hand, for the raid being recorded: someone outside the group.
+-- (The bench groups need nothing; moving a player out of them takes them off.)
+function Tab:CreateBenchControls(holder)
+	local c = CreateFrame("Frame", nil, holder)
+	c:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 4)
+	c:SetSize(600, 50)
+	local name = ns.EditBox(c, 160, "Bench: First Last")
+	name:SetPoint("BOTTOMLEFT", 8, 4)
+
+	local function change(add)
+		local raid = SoTRaidDB and SoTRaidDB.current
+		local who = ns.CanonicalName(name:GetText())
+		if not raid or who == "" then
+			ns.Print("type the player's name first.")
+			return
+		end
+		raid.bench[who] = add or nil
+		ns.Print("%s is %s the bench.", who, add and "on" or "off")
+		name:SetText("")
+		ns.Window:Refresh()
+	end
+	local add = ns.Button(c, "Add to bench", 120)
+	add:SetPoint("LEFT", name, "RIGHT", 10, 0)
+	add:SetScript("OnClick", function()
+		change(true)
+	end)
+	local remove = ns.Button(c, "Remove from bench", 140)
+	remove:SetPoint("LEFT", add, "RIGHT", 6, 0)
+	remove:SetScript("OnClick", function()
+		change(false)
+	end)
+	local hint = c:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	hint:SetPoint("LEFT", remove, "RIGHT", 10, 0)
+	self.benchHint = hint
+	return c
 end
 
 function Tab:Status()
@@ -112,7 +167,7 @@ function Tab:Status()
 		return "SoTRaid isn't installed."
 	end
 	local current = SoTRaidDB.current
-	return current and ("Recording " .. tostring(current.zone) .. ". /sotraid bench add First Last, /sotraid end")
+	return current and ("Recording " .. tostring(current.zone) .. ". /sotraid end finishes it.")
 		or "Not recording. A raid starts by itself in a raid group inside a raid instance."
 end
 
@@ -145,6 +200,7 @@ function Tab:Holder()
 	missing:SetPoint("TOPLEFT", 4, -4)
 	missing:SetText("Install SoTRaid (SoT Companion) to record raids.")
 	self.missing = missing
+	self.benchControls = self:CreateBenchControls(holder)
 
 	self.holder, self.st = holder, st
 	return holder

@@ -8,8 +8,14 @@
 --
 -- Attendance works like HeadCount's: every member has time segments,
 -- "raid" (in the group, online), "offline" (in the group, offline) and
--- "bench" (on the bench list, not in the group). A tick every TICK
--- seconds extends the open segment or starts a new one.
+-- "bench" (on the bench list). A tick every TICK seconds (and every roster
+-- change) extends the open segment or starts a new one.
+--
+-- The bench: everyone in a bench group (settings.benchGroups, 7 and 8 by
+-- default) goes on raid.bench and stays there after leaving the group;
+-- moving into another group takes them off. /sotraid bench add puts
+-- someone outside the group on it. SoTEPGP gives the bench its bench % of
+-- boss EP.
 
 local _, ns = ...
 
@@ -56,6 +62,16 @@ local function insideRaid()
 	return IsInRaid() and info.type == "raid", info
 end
 
+-- settings.benchGroups = { 7, 8 }
+function ns.IsBenchGroup(subgroup)
+	for _, group in ipairs(SoTRaidDB.settings.benchGroups or {}) do
+		if group == subgroup then
+			return true
+		end
+	end
+	return false
+end
+
 function Tracker:Current()
 	return SoTRaidDB.current
 end
@@ -67,13 +83,14 @@ function Tracker:GroupMembers()
 	for i = 1, count do
 		local unit = "raid" .. i
 		local name = ns.UnitFullName(unit)
-		if not name then
-			-- GetRaidRosterInfo: name, rank, subgroup, level, class,
-			-- fileName, zone, online (doc).
-			local rosterName = GetRaidRosterInfo(i)
-			if not ns.IsSecret(rosterName) then
-				name = ns.ShortName(rosterName)
-			end
+		-- GetRaidRosterInfo: name, rank, subgroup, level, class, fileName,
+		-- zone, online (doc).
+		local rosterName, _, subgroup = GetRaidRosterInfo(i)
+		if ns.IsSecret(subgroup) then
+			subgroup = nil
+		end
+		if not name and not ns.IsSecret(rosterName) then
+			name = ns.ShortName(rosterName)
 		end
 		if name then
 			name = ns.CanonicalName(name)
@@ -83,6 +100,7 @@ function Tracker:GroupMembers()
 				classFile, online = nil, true
 			end
 			members[name] = {
+				subgroup = subgroup,
 				class = classFile,
 				online = online and true or false,
 				level = UnitLevel(unit),
@@ -139,7 +157,15 @@ function Tracker:Snapshot()
 	local members = self:GroupMembers()
 	for name, info in pairs(members) do
 		local player = ensurePlayer(raid, name, info)
-		track(player, info.online and "raid" or "offline", t)
+		if ns.IsBenchGroup(info.subgroup) then
+			raid.bench[name] = true
+			track(player, "bench", t)
+		else
+			if info.subgroup then
+				raid.bench[name] = nil -- moved into the raid
+			end
+			track(player, info.online and "raid" or "offline", t)
+		end
 	end
 	for name in pairs(raid.bench) do
 		if not members[name] then
@@ -378,6 +404,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
 		SoTRaidDB.records = SoTRaidDB.records or {}
 		SoTRaidDB.settings = SoTRaidDB.settings or {}
 		SoTRaidDB.settings.minQuality = SoTRaidDB.settings.minQuality or 4
+		SoTRaidDB.settings.benchGroups = SoTRaidDB.settings.benchGroups or { 7, 8 }
 		SoTRaidDB.debugLog = SoTRaidDB.debugLog or {}
 		ns.Export:Prune()
 		C_Timer.NewTicker(TICK, function()

@@ -18,25 +18,53 @@ local function rc()
 	return LibStub("AceAddon-3.0"):GetAddon("RCLootCouncil", true)
 end
 
--- Everyone in the raid group, "First Last".
+-- Everyone in the raid group, "First Last"; seen[name] = subgroup (or true).
 function LootCouncil:RaidMembers()
 	local names = {}
 	local seen = {}
 	for i = 1, GetNumGroupMembers() or 0 do
 		local name = ns.UnitFullName("raid" .. i)
-		if not name then
-			local rosterName = GetRaidRosterInfo(i)
-			if not ns.IsSecret(rosterName) then
-				name = ns.ShortName(rosterName)
-			end
+		-- GetRaidRosterInfo: name, rank, subgroup, ... (doc)
+		local rosterName, _, subgroup = GetRaidRosterInfo(i)
+		if not name and not ns.IsSecret(rosterName) then
+			name = ns.ShortName(rosterName)
 		end
 		name = name and ns.CanonicalName(name)
 		if name and not seen[name] then
-			seen[name] = true
+			seen[name] = (not ns.IsSecret(subgroup) and subgroup) or true
 			names[#names + 1] = name
 		end
 	end
 	return names, seen
+end
+
+-- SoTRaid's bench groups (/sotraid benchgroups), 7 and 8 without it.
+function LootCouncil:IsBenchGroup(subgroup)
+	local settings = SoTRaidDB and SoTRaidDB.settings
+	for _, group in ipairs(settings and settings.benchGroups or { 7, 8 }) do
+		if group == subgroup then
+			return true
+		end
+	end
+	return false
+end
+
+-- Who plays and who sits: the group minus the bench groups, and the bench
+-- groups plus SoTRaid's bench list (people who left it stay benched).
+function LootCouncil:Split()
+	local members, seen = self:RaidMembers()
+	local active, bench = {}, {}
+	for _, name in ipairs(members) do
+		if self:IsBenchGroup(seen[name]) then
+			bench[#bench + 1] = name
+		else
+			active[#active + 1] = name
+		end
+	end
+	for _, name in ipairs(self:Bench(seen)) do
+		bench[#bench + 1] = name
+	end
+	return active, bench
 end
 
 -- The bench, from SoTRaid's raid (/sotraid bench add), without anyone in
@@ -63,12 +91,11 @@ function LootCouncil:AwardBoss(encounterID, bossName, difficulty)
 	if not amount or amount <= 0 then
 		return
 	end
-	local members, inGroup = self:RaidMembers()
+	local members, bench = self:Split()
 	local prefix = string.format("boss:%s:%s", tostring(encounterID or bossName), date("%Y%m%d"))
 	local fields = { boss = bossName, encounterID = encounterID, difficulty = difficulty, reason = bossName }
 	local added = ns.Ledger:AwardEP(members, amount, "boss", prefix, fields)
 	local benchAmount = math.floor(amount * (ns.Settings().benchPct or 0) / 100)
-	local bench = self:Bench(inGroup)
 	if benchAmount > 0 and #bench > 0 then
 		fields.reason = bossName .. " (bench)"
 		ns.Ledger:AwardEP(bench, benchAmount, "bench", prefix .. ":bench", fields)
