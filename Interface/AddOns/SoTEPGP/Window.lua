@@ -11,6 +11,12 @@ ns.Window = Window
 
 local ROWS = 20
 
+-- Names in class colours; EP green, GP orange, PR gold; nothing yet: grey.
+local GREY = { r = 0.55, g = 0.55, b = 0.55, a = 1 }
+local EP_COLOR = { r = 0.3, g = 0.9, b = 0.3, a = 1 }
+local GP_COLOR = { r = 1, g = 0.55, b = 0.2, a = 1 }
+local PR_COLOR = { r = 1, g = 0.82, b = 0, a = 1 }
+
 local COLS = {
 	{ name = "Name", width = 150, defaultsort = "asc" },
 	{ name = "EP", width = 60, align = "RIGHT" },
@@ -28,21 +34,34 @@ function Window:Data()
 	-- the guild who has rows (a pug, someone who left).
 	local standings = ns.Ledger:Standings()
 	local names = {}
+	-- GetGuildRosterInfo's 11th return is the class file (measured by SoTGuildSync).
 	for i = 1, GetNumGuildMembers() or 0 do
-		local member = GetGuildRosterInfo(i)
+		local member, _, _, _, _, _, _, _, _, _, classFile = GetGuildRosterInfo(i)
 		if member and not ns.IsSecret(member) then
-			names[ns.ShortName(member)] = true
+			names[ns.ShortName(member)] = (not ns.IsSecret(classFile) and classFile) or false
 		end
 	end
 	for name in pairs(standings) do
-		names[name] = true
+		if names[name] == nil then
+			names[name] = false
+		end
 	end
 	local zero = { ep = 0, gp = 0, pr = ns.Ledger:PR(0, 0) }
 	local rows = {}
-	for name in pairs(names) do
+	for name, classFile in pairs(names) do
 		if not inRaid or inRaid[name] then
 			local s = standings[name] or zero
-			rows[#rows + 1] = { name, s.ep, s.gp, tonumber(string.format("%.2f", s.pr)) }
+			local empty = s.ep == 0 and s.gp == 0
+			local classColor = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
+			rows[#rows + 1] = {
+				name = name,
+				cols = {
+					{ value = name, color = classColor and { r = classColor.r, g = classColor.g, b = classColor.b, a = 1 } or GREY },
+					{ value = s.ep, color = empty and GREY or EP_COLOR },
+					{ value = s.gp, color = empty and GREY or GP_COLOR },
+					{ value = tonumber(string.format("%.2f", s.pr)), color = empty and GREY or PR_COLOR },
+				},
+			}
 		end
 	end
 	return rows
@@ -50,7 +69,7 @@ end
 
 function Window:Refresh()
 	if self.frame then
-		self.st:SetData(self:Data(), true)
+		self.st:SetData(self:Data())
 		local settings = ns.Settings()
 		self.frame:SetStatusText(string.format("PR = EP / (GP + %d)   min EP %d   decay %d %%   boss EP %d   bench %d %%",
 			settings.baseGP, settings.minEP, settings.decayPct, settings.bossEP, settings.benchPct))
@@ -156,7 +175,7 @@ function Window:CreateControls(holder, st)
 	st:RegisterEvents({
 		OnClick = function(_, _, data, _, _, realrow)
 			if realrow and data[realrow] then
-				player:SetText(data[realrow][1])
+				player:SetText(data[realrow].name)
 			end
 			return false -- let the table select / sort as usual
 		end,
