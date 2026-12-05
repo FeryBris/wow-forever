@@ -24,9 +24,24 @@ function Window:Data()
 		local _, seen = ns.LootCouncil:RaidMembers()
 		inRaid = seen
 	end
+	-- Every guild member (0 / 0 until they have rows), plus anyone outside
+	-- the guild who has rows (a pug, someone who left).
+	local standings = ns.Ledger:Standings()
+	local names = {}
+	for i = 1, GetNumGuildMembers() or 0 do
+		local member = GetGuildRosterInfo(i)
+		if member and not ns.IsSecret(member) then
+			names[ns.ShortName(member)] = true
+		end
+	end
+	for name in pairs(standings) do
+		names[name] = true
+	end
+	local zero = { ep = 0, gp = 0, pr = ns.Ledger:PR(0, 0) }
 	local rows = {}
-	for name, s in pairs(ns.Ledger:Standings()) do
+	for name in pairs(names) do
 		if not inRaid or inRaid[name] then
+			local s = standings[name] or zero
 			rows[#rows + 1] = { name, s.ep, s.gp, tonumber(string.format("%.2f", s.pr)) }
 		end
 	end
@@ -34,7 +49,7 @@ function Window:Data()
 end
 
 function Window:Refresh()
-	if self.st and self.frame then
+	if self.frame then
 		self.st:SetData(self:Data(), true)
 		local settings = ns.Settings()
 		self.frame:SetStatusText(string.format("PR = EP / (GP + %d)   min EP %d   decay %d %%   boss EP %d   bench %d %%",
@@ -42,19 +57,142 @@ function Window:Refresh()
 	end
 end
 
+-- Our own frames (the table, the officer controls) live on a holder that
+-- is moved into each AceGUI window and taken back out when it closes: AceGUI
+-- recycles its frames, and anything left on one would show up elsewhere.
+local CONTROLS_HEIGHT = 80
+
+local function editBox(parent, width, label)
+	local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+	box:SetSize(width, 20)
+	box:SetAutoFocus(false)
+	box:SetScript("OnEscapePressed", box.ClearFocus)
+	box:SetScript("OnEnterPressed", box.ClearFocus)
+	box.label = box:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	box.label:SetPoint("BOTTOMLEFT", box, "TOPLEFT", -4, 2)
+	box.label:SetText(label)
+	return box
+end
+
+local function button(parent, text, width)
+	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	b:SetSize(width, 22)
+	b:SetText(text)
+	return b
+end
+
+-- Officer controls: a row click fills in the player.
+function Window:CreateControls(holder, st)
+	local c = CreateFrame("Frame", nil, holder)
+	c:SetPoint("TOPLEFT", st.frame, "BOTTOMLEFT", 0, -12)
+	c:SetSize(360, CONTROLS_HEIGHT)
+
+	local player = editBox(c, 140, "Player")
+	player:SetPoint("TOPLEFT", 6, -14)
+	local amount = editBox(c, 50, "Amount")
+	amount:SetPoint("LEFT", player, "RIGHT", 12, 0)
+	local reason = editBox(c, 130, "Reason")
+	reason:SetPoint("LEFT", amount, "RIGHT", 12, 0)
+
+	local function values()
+		local n = tonumber(amount:GetText())
+		if not n or n == 0 then
+			ns.Print("enter an amount (negative takes away).")
+			return nil
+		end
+		local text = reason:GetText()
+		return math.floor(n), text ~= "" and text or "Manual"
+	end
+
+	local function toPlayer(kind)
+		local name = player:GetText()
+		local n, why = values()
+		if not n then
+			return
+		end
+		if name == "" then
+			ns.Print("pick a player: click their row or type the name.")
+			return
+		end
+		local row = ns.Ledger:Adjust(name, kind == "ep" and n or 0, kind == "gp" and n or 0, why)
+		ns.Print("%s: %+d %s (%s).", row.name, n, kind:upper(), why)
+	end
+
+	local epPlayer = button(c, "EP to player", 105)
+	epPlayer:SetPoint("TOPLEFT", player, "BOTTOMLEFT", -4, -10)
+	epPlayer:SetScript("OnClick", function()
+		toPlayer("ep")
+	end)
+	local gpPlayer = button(c, "GP to player", 105)
+	gpPlayer:SetPoint("LEFT", epPlayer, "RIGHT", 6, 0)
+	gpPlayer:SetScript("OnClick", function()
+		toPlayer("gp")
+	end)
+	local epRaid = button(c, "EP to raid", 105)
+	epRaid:SetPoint("LEFT", gpPlayer, "RIGHT", 6, 0)
+	epRaid:SetScript("OnClick", function()
+		local n, why = values()
+		if not n then
+			return
+		end
+		if not IsInRaid() then
+			ns.Print("you're not in a raid.")
+			return
+		end
+		local members, inGroup = ns.LootCouncil:RaidMembers()
+		for _, name in ipairs(ns.LootCouncil:Bench(inGroup)) do
+			members[#members + 1] = name
+		end
+		local added = ns.Ledger:AwardEP(members, n, "ep", ns.Ledger:NewId("ep"), { reason = why })
+		ns.Print("%+d EP to %d players (%s).", n, #added, why)
+	end)
+	epRaid:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Everyone in the raid group, and the bench (/sotraid bench).", 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	epRaid:SetScript("OnLeave", GameTooltip_Hide)
+
+	st:RegisterEvents({
+		OnClick = function(_, _, data, _, _, realrow)
+			if realrow and data[realrow] then
+				player:SetText(data[realrow][1])
+			end
+			return false -- let the table select / sort as usual
+		end,
+	})
+	return c
+end
+
+function Window:Holder()
+	if self.holder then
+		return self.holder
+	end
+	local holder = CreateFrame("Frame")
+	local st = ST:CreateST(COLS, ROWS, 16, nil, holder)
+	st.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -50)
+	self.controls = self:CreateControls(holder, st)
+	self.holder, self.st = holder, st
+	return holder
+end
+
 function Window:Show()
 	if self.frame then
 		self:Refresh()
 		return
 	end
+	local isOfficer = ns.IsOfficer()
 	local frame = AceGUI:Create("Frame")
 	frame:SetTitle("SoT EPGP")
 	frame:SetLayout("Flow")
 	frame:SetWidth(400)
-	frame:SetHeight(ROWS * 16 + 130)
+	frame:SetHeight(ROWS * 16 + 130 + (isOfficer and CONTROLS_HEIGHT or 0))
 	frame:SetCallback("OnClose", function(widget)
+		Window.holder:Hide()
+		Window.holder:SetParent(nil)
+		Window.holder:ClearAllPoints()
 		AceGUI:Release(widget)
-		Window.frame, Window.st = nil, nil
+		Window.frame = nil
 	end)
 
 	local raidOnly = AceGUI:Create("CheckBox")
@@ -66,10 +204,13 @@ function Window:Show()
 	end)
 	frame:AddChild(raidOnly)
 
-	local st = ST:CreateST(COLS, ROWS, 16, nil, frame.content)
-	st.frame:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -50)
+	local holder = self:Holder()
+	holder:SetParent(frame.content)
+	holder:SetAllPoints(frame.content)
+	holder:Show()
+	self.controls:SetShown(isOfficer)
 
-	self.frame, self.st = frame, st
+	self.frame = frame
 	self:Refresh()
 end
 
@@ -82,5 +223,12 @@ function Window:Toggle()
 end
 
 ns.OnChange(function()
+	Window:Refresh()
+end)
+
+-- New members and leavers show without waiting for a ledger change.
+local roster = CreateFrame("Frame")
+roster:RegisterEvent("GUILD_ROSTER_UPDATE")
+roster:SetScript("OnEvent", function()
 	Window:Refresh()
 end)
