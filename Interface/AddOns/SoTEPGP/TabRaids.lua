@@ -13,13 +13,13 @@ local ROWS = 14
 local RECORDING = { r = 0.3, g = 0.9, b = 0.3, a = 1 }
 
 local COLS = {
-	{ name = "Date", width = 115, sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC },
-	{ name = "Raid", width = 170 },
-	{ name = "Size", width = 70 },
-	{ name = "Players", width = 55, align = "RIGHT" },
-	{ name = "Bosses", width = 55, align = "RIGHT" },
-	{ name = "Items", width = 50, align = "RIGHT" },
-	{ name = "", width = 70 },
+	{ name = "Date", width = 130, sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC },
+	{ name = "Raid", width = 260 },
+	{ name = "Size", width = 110 },
+	{ name = "Players", width = 75, align = "RIGHT" },
+	{ name = "Bosses", width = 75, align = "RIGHT" },
+	{ name = "Items", width = 75, align = "RIGHT" },
+	{ name = "", width = 90 },
 }
 
 local function count(t)

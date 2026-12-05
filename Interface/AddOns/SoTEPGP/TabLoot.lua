@@ -24,12 +24,12 @@ local function itemCell(_, cellFrame, data, _, _, realrow, _, fShow)
 end
 
 local COLS = {
-	{ name = "Date", width = 95, sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC },
-	{ name = "Item", width = 180, DoCellUpdate = itemCell },
-	{ name = "Winner", width = 115 },
-	{ name = "Response", width = 105 },
-	{ name = "Boss", width = 95 },
-	{ name = "GP", width = 40, align = "RIGHT" },
+	{ name = "Date", width = 105, sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC },
+	{ name = "Item", width = 270, DoCellUpdate = itemCell },
+	{ name = "Winner", width = 150 },
+	{ name = "Response", width = 140 },
+	{ name = "Boss", width = 140 },
+	{ name = "GP", width = 50, align = "RIGHT" },
 }
 
 -- GP charged per RCLootCouncil history id.

@@ -35,14 +35,14 @@ end
 
 -- Default order: % (high first), then raid nights, boss kills, name.
 local COLS = {
-	{ name = "Name", width = 150, defaultsort = ST.SORT_ASC },
-	{ name = "Rank", width = 110, DoCellUpdate = rankCell, defaultsort = ST.SORT_ASC, sortnext = 1 },
-	{ name = "Attendance", width = 75, align = "RIGHT", DoCellUpdate = pctCell,
+	{ name = "Name", width = 190, defaultsort = ST.SORT_ASC },
+	{ name = "Rank", width = 150, DoCellUpdate = rankCell, defaultsort = ST.SORT_ASC, sortnext = 1 },
+	{ name = "Attendance", width = 95, align = "RIGHT", DoCellUpdate = pctCell,
 		sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC, sortnext = 4 },
-	{ name = "Nights", width = 55, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 5 },
-	{ name = "Bosses", width = 55, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
-	{ name = "Bench", width = 50, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
-	{ name = "Last raid", width = 85, defaultsort = ST.SORT_DSC, sortnext = 1 },
+	{ name = "Nights", width = 75, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 5 },
+	{ name = "Bosses", width = 75, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
+	{ name = "Bench", width = 70, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
+	{ name = "Last raid", width = 110, defaultsort = ST.SORT_DSC, sortnext = 1 },
 }
 
 function Tab:Days()

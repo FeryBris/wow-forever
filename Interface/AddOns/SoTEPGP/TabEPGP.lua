@@ -27,11 +27,11 @@ end
 -- master first), name. sortnext is the tie-break column; lib-st sorts it in
 -- its defaultsort direction.
 local COLS = {
-	{ name = "Name", width = 170, defaultsort = ST.SORT_ASC },
-	{ name = "Rank", width = 120, DoCellUpdate = rankCell, defaultsort = ST.SORT_ASC, sortnext = 1 },
-	{ name = "EP", width = 70, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 4 },
-	{ name = "GP", width = 70, align = "RIGHT", defaultsort = ST.SORT_ASC, sortnext = 2 },
-	{ name = "PR", width = 70, align = "RIGHT", sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC, sortnext = 3 },
+	{ name = "Name", width = 220, defaultsort = ST.SORT_ASC },
+	{ name = "Rank", width = 160, DoCellUpdate = rankCell, defaultsort = ST.SORT_ASC, sortnext = 1 },
+	{ name = "EP", width = 90, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 4 },
+	{ name = "GP", width = 90, align = "RIGHT", defaultsort = ST.SORT_ASC, sortnext = 2 },
+	{ name = "PR", width = 90, align = "RIGHT", sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC, sortnext = 3 },
 }
 
 -- The tab's own choices, kept per account (not synced): max level on by default.

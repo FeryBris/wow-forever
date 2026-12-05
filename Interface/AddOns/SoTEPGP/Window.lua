@@ -13,7 +13,7 @@ local AceGUI = LibStub("AceGUI-3.0")
 local Window = {}
 ns.Window = Window
 
-Window.WIDTH = 680
+Window.WIDTH = 920
 Window.HEIGHT = 600
 
 local TAB_ORDER = { "raids", "loot", "epgp", "attendance", "logs" }

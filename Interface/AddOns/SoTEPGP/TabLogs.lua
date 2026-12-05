@@ -14,13 +14,25 @@ local ROWS = 22
 local LIMIT = 1000 -- newest matching rows shown
 local PLUS = { r = 0.3, g = 0.9, b = 0.3, a = 1 }
 local MINUS = { r = 1, g = 0.35, b = 0.3, a = 1 }
+-- Type and reason in the kind's colour; player and officer in class colours.
 local KIND_COLORS = {
 	boss = { r = 1, g = 0.82, b = 0, a = 1 },
 	bench = { r = 0.6, g = 0.75, b = 1, a = 1 },
 	loot = { r = 1, g = 0.55, b = 0.2, a = 1 },
-	decay = ns.GREY,
+	ep = { r = 0.3, g = 0.9, b = 0.3, a = 1 },
+	gp = { r = 1, g = 0.55, b = 0.2, a = 1 },
+	decay = { r = 0.7, g = 0.6, b = 0.9, a = 1 },
 	undo = MINUS,
 }
+local REASON_COLORS = {
+	boss = { r = 1, g = 0.9, b = 0.6, a = 1 },
+	bench = { r = 0.75, g = 0.85, b = 1, a = 1 },
+	ep = { r = 0.7, g = 1, b = 0.7, a = 1 },
+	gp = { r = 1, g = 0.8, b = 0.6, a = 1 },
+	decay = { r = 0.8, g = 0.75, b = 0.95, a = 1 },
+	undo = { r = 1, g = 0.65, b = 0.6, a = 1 },
+}
+local WHITE = { r = 0.9, g = 0.9, b = 0.9, a = 1 }
 
 local function amount(n, undone)
 	if n == 0 then
@@ -37,7 +49,8 @@ local function reasonCell(_, cellFrame, data, _, _, realrow, column, fShow)
 		text = "|cff8c8c8c" .. text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " (undone)|r"
 	end
 	cellFrame.text:SetText(text)
-	cellFrame.text:SetTextColor(0.9, 0.9, 0.9, 1)
+	local c = row and (row.undone and ns.GREY or REASON_COLORS[row.row.kind]) or WHITE
+	cellFrame.text:SetTextColor(c.r, c.g, c.b, c.a)
 end
 
 -- Sorts by the server time; shows it as a date.
@@ -48,13 +61,13 @@ local function timeCell(_, cellFrame, data, _, _, realrow, column, fShow)
 end
 
 local COLS = {
-	{ name = "Time", width = 100, DoCellUpdate = timeCell, sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC },
-	{ name = "Player", width = 115 },
-	{ name = "Type", width = 50 },
-	{ name = "EP", width = 45, align = "RIGHT" },
-	{ name = "GP", width = 45, align = "RIGHT" },
-	{ name = "Reason", width = 190, DoCellUpdate = reasonCell },
-	{ name = "By", width = 80 },
+	{ name = "Time", width = 115, DoCellUpdate = timeCell, sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC },
+	{ name = "Player", width = 150 },
+	{ name = "Type", width = 60 },
+	{ name = "EP", width = 55, align = "RIGHT" },
+	{ name = "GP", width = 55, align = "RIGHT" },
+	{ name = "Reason", width = 290, DoCellUpdate = reasonCell },
+	{ name = "By", width = 130 },
 }
 
 local function matches(row, search)
@@ -77,6 +90,11 @@ function Tab:Data()
 			undone[row.ref] = true
 		end
 	end
+	local roster = ns.GuildRoster()
+	local function classColor(name)
+		local member = name and roster[name]
+		return ns.ClassColor(member and member.classFile)
+	end
 	local rows, total = {}, 0
 	for _, row in ipairs(ns.Ledger:Recent()) do
 		if matches(row, search) then
@@ -88,12 +106,12 @@ function Tab:Data()
 					undone = isUndone,
 					cols = {
 						{ value = row.t or 0 },
-						{ value = row.name, color = isUndone and ns.GREY or nil },
-						{ value = row.kind, color = KIND_COLORS[row.kind] },
+						{ value = row.name, color = isUndone and ns.GREY or classColor(row.name) },
+						{ value = row.kind, color = isUndone and ns.GREY or KIND_COLORS[row.kind] },
 						amount(row.ep, isUndone),
 						amount(row.gp, isUndone),
 						{ value = row.reason or row.boss or "" },
-						{ value = row.by or "", color = ns.GREY },
+						{ value = row.by or "", color = classColor(row.by) or ns.GREY },
 					},
 				}
 			end
