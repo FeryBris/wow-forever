@@ -227,6 +227,36 @@ function ns.TabOrder(...)
 	end
 end
 
+-- Item boxes: shift-clicking an item (bags, loot, chat links) while one has
+-- focus puts the item's link in. The client inserts links with
+-- ChatFrameUtil.InsertLink (as AceGUI's EditBox hooks it on Forever);
+-- ChatEdit_InsertLink on older clients.
+local itemBoxes = {}
+
+local function insertLink(link)
+	if type(link) ~= "string" or not link:find("|Hitem:") then
+		return
+	end
+	for _, box in ipairs(itemBoxes) do
+		if box:HasFocus() then
+			box:SetText(link)
+			box:SetCursorPosition(0)
+		end
+	end
+end
+
+if ChatFrameUtil and ChatFrameUtil.InsertLink then
+	hooksecurefunc(ChatFrameUtil, "InsertLink", insertLink)
+elseif ChatEdit_InsertLink then
+	hooksecurefunc("ChatEdit_InsertLink", insertLink)
+end
+
+function ns.ItemBox(parent, width, label)
+	local box = ns.EditBox(parent, width, label)
+	itemBoxes[#itemBoxes + 1] = box
+	return box
+end
+
 -- A name box: still typed in, plus an arrow inside it with the guild's
 -- max level members (class colours; what's typed filters the list).
 function ns.NameBox(parent, width, label)

@@ -556,7 +556,7 @@ end
 
 function Tab:CreateLootForm(parent)
 	local f = form(parent)
-	local item = ns.EditBox(f, 200, "Item (shift-click it, or its id)")
+	local item = ns.ItemBox(f, 200, "Item (shift-click it, or its id)")
 	item:SetPoint("BOTTOMLEFT", 8, 4)
 	local looter = ns.NameBox(f, 130, "Looter")
 	looter:SetPoint("LEFT", item, "RIGHT", 12, 0)
@@ -565,11 +565,6 @@ function Tab:CreateLootForm(parent)
 	local at = ns.EditBox(f, 60, "Time HH:MM")
 	at:SetPoint("LEFT", source, "RIGHT", 12, 0)
 	ns.TabOrder(item, looter, source, at)
-	hooksecurefunc("ChatEdit_InsertLink", function(link)
-		if item:HasFocus() and type(link) == "string" and link:find("|Hitem:") then
-			item:SetText(link)
-		end
-	end)
 	local add = ns.Button(f, "Add loot", 90)
 	add:SetPoint("LEFT", at, "RIGHT", 10, 0)
 	add:SetScript("OnClick", function()

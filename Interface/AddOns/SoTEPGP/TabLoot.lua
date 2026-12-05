@@ -182,7 +182,7 @@ function Tab:CreateAwardForm(holder)
 	f:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 4)
 	f:SetSize(860, 46)
 
-	local item = ns.EditBox(f, 220, "Item (shift-click it, or its id)")
+	local item = ns.ItemBox(f, 220, "Item (shift-click it, or its id)")
 	item:SetPoint("BOTTOMLEFT", 8, 6)
 	local winner = ns.NameBox(f, 140, "Winner")
 	winner:SetPoint("LEFT", item, "RIGHT", 12, 0)
@@ -238,12 +238,6 @@ function Tab:CreateAwardForm(holder)
 	gpBox:SetScript("OnTextChanged", function(_, userInput)
 		if userInput then
 			gpTyped = true
-		end
-	end)
-	-- Shift-clicking an item while the box has focus puts its link in.
-	hooksecurefunc("ChatEdit_InsertLink", function(link)
-		if item:HasFocus() and type(link) == "string" and link:find("|Hitem:") then
-			item:SetText(link)
 		end
 	end)
 
