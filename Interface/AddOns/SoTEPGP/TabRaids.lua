@@ -336,10 +336,21 @@ function Tab:Refresh()
 	end
 	self.left:SetData(self:LeftData())
 	self.left:ClearSelection()
+	local found
 	for i, row in ipairs(self.left.data) do
 		if row.raid == self.selected then
-			self.left:SetSelection(i)
+			found = i
 		end
+	end
+	-- Nothing selected (or it was pruned): the top raid of the list.
+	if not found and self.left.filtered and self.left.filtered[1] then
+		found = self.left.filtered[1]
+		self.selected = self.left.data[found].raid
+	end
+	if found then
+		self.left:SetSelection(found)
+	else
+		self.selected = nil
 	end
 	self:RefreshRight()
 end
