@@ -129,19 +129,15 @@ end)
 
 -- Shared widgets for the tabs -----------------------------------------------
 
--- Stretches a tab's lib-st table over the tab: the columns keep their
--- shares of the width (lib-st's frame is the columns' sum + 33: scroll bar,
--- borders), and as many rows as fit between the table's top (tab.TOP,
--- from the tab's top) and the controls at the bottom (tab.BOTTOM).
--- lib-st's frame is rows x rowHeight + 10 high.
-function ns.FitTable(tab, width, height)
-	local st = tab and tab.st
-	if not st or not width or width < 200 then
+-- Sizes a lib-st table: its frame width (the columns keep their shares;
+-- lib-st's frame is the columns' sum + 33: scroll bar, borders) and as many
+-- rows as fit in height (lib-st's frame is rows x rowHeight + 10).
+function ns.FitST(st, width, height)
+	if not st or not width or width < 150 then
 		return
 	end
-	if height and height > 100 then
-		local rows = math.floor((height - (tab.TOP or 50) - (tab.BOTTOM or 0) - 10) / st.rowHeight)
-		rows = math.max(rows, 5)
+	if height and height > 60 then
+		local rows = math.max(math.floor((height - 10) / st.rowHeight), 3)
 		if rows ~= st.displayRows then
 			st:SetDisplayRows(rows, st.rowHeight)
 		end
@@ -162,6 +158,20 @@ function ns.FitTable(tab, width, height)
 		used = used + col.width
 	end
 	st:SetDisplayCols(st.cols)
+end
+
+-- A tab's table over the whole tab: from tab.TOP (the table's top, from the
+-- tab's top) to tab.BOTTOM (kept for controls). A tab with tab:Fit lays
+-- out its own tables.
+function ns.FitTable(tab, width, height)
+	if not tab or not width or not height then
+		return
+	end
+	if tab.Fit then
+		tab:Fit(width, height)
+	else
+		ns.FitST(tab.st, width, height - (tab.TOP or 50) - (tab.BOTTOM or 0))
+	end
 end
 
 function ns.EditBox(parent, width, label)
