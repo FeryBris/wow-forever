@@ -7,6 +7,7 @@ local QUALITY_NAMES = { [2] = "uncommon", [3] = "rare", [4] = "epic", [5] = "leg
 local function help()
 	ns.Print("commands:")
 	print("  /sotraid - what is being recorded")
+	print("  /sotraid show - the SoT window, Raids tab (needs SoTEPGP)")
 	print("  /sotraid bench add <First Last> | remove <First Last> | list")
 	print("  /sotraid end - finish the raid now")
 	print("  /sotraid list - recorded raids waiting for SoT Companion")
@@ -97,6 +98,13 @@ SlashCmdList.SOTRAID = function(input)
 		end
 	elseif command == "list" then
 		list()
+	elseif command == "show" then
+		-- The SoT window lives in SoTEPGP (it needs RCLootCouncil's libraries).
+		if SoTEPGP_Open then
+			SoTEPGP_Open("raids")
+		else
+			ns.Print("the raids window comes with SoTEPGP; /sotraid list shows them here.")
+		end
 	elseif command == "quality" then
 		local q = tonumber(rest)
 		if q and QUALITY_NAMES[q] then

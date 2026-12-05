@@ -4,7 +4,7 @@ local _, ns = ...
 
 local function help()
 	ns.Print("commands:")
-	print("  /sotepgp - standings window")
+	print("  /sotepgp - the SoT window (EPGP tab); /sotepgp raids | loot - the other tabs")
 	print("  /sotepgp me | <First Last> - EP, GP, PR and the last rows")
 	print("  /sotepgp config - settings (officers)")
 	print("  officers:")
@@ -49,8 +49,10 @@ SlashCmdList.SOTEPGP = function(input)
 	local command, rest = (input or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	command = command:lower()
 
-	if command == "" or command == "show" then
-		ns.Window:Toggle()
+	if command == "" or command == "show" or command == "epgp" then
+		ns.Window:Toggle("epgp")
+	elseif command == "raids" or command == "loot" then
+		ns.Window:Toggle(command)
 	elseif command == "me" then
 		show(ns.PlayerName())
 	elseif command == "config" then
