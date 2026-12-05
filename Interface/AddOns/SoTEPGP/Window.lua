@@ -129,6 +129,20 @@ function ns.EditBox(parent, width, label)
 	return box
 end
 
+-- Tab moves to the next box, Shift-Tab to the previous one (round).
+function ns.TabOrder(...)
+	local boxes = { ... }
+	for i, box in ipairs(boxes) do
+		box:SetScript("OnTabPressed", function(self)
+			local step = IsShiftKeyDown() and -1 or 1
+			local nextBox = boxes[(i - 1 + step) % #boxes + 1]
+			self:ClearFocus()
+			nextBox:SetFocus()
+			nextBox:HighlightText()
+		end)
+	end
+end
+
 function ns.Button(parent, text, width)
 	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	b:SetSize(width, 22)

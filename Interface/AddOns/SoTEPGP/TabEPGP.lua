@@ -116,6 +116,7 @@ function Tab:CreateControls(holder, st)
 	amount:SetPoint("LEFT", player, "RIGHT", 12, 0)
 	local reason = ns.EditBox(c, 180, "Reason")
 	reason:SetPoint("LEFT", amount, "RIGHT", 12, 0)
+	ns.TabOrder(player, amount, reason)
 
 	local function values()
 		local n = tonumber(amount:GetText())
