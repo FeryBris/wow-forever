@@ -18,6 +18,7 @@ local GOOD = { r = 0.3, g = 0.9, b = 0.3, a = 1 }
 local FAIR = { r = 1, g = 0.82, b = 0, a = 1 }
 local POOR = { r = 1, g = 0.35, b = 0.3, a = 1 }
 local BENCH = { r = 0.6, g = 0.75, b = 1, a = 1 }
+local LAST = { r = 0.9, g = 0.9, b = 0.9, a = 1 }
 
 local function rankCell(_, cellFrame, data, _, _, realrow, _, fShow)
 	local row = fShow and realrow and data[realrow]
@@ -53,7 +54,8 @@ function Tab:Days()
 	return options.attendanceDays
 end
 
--- totals = { nights = n, kills = n }; players[name] = { nights, kills, bench, last }
+-- totals = { nights = n, kills = n }; players[name] = { nights, kills, bench }
+-- in the period; last[name] = time of their newest boss EP row ever.
 function Tab:Count()
 	local days = self:Days()
 	local since = days > 0 and (GetServerTime() - days * 86400) or 0
@@ -63,17 +65,18 @@ function Tab:Count()
 			undone[row.ref] = true
 		end
 	end
-	local nights, kills, players = {}, {}, {}
+	local nights, kills, players, last = {}, {}, {}, {}
 	for id, row in pairs(ns.db.entries) do
-		if (row.kind == "boss" or row.kind == "bench") and not undone[id] and (row.t or 0) >= since then
-			local encounter, night = id:match("^boss:([^:]+):(%d+)")
-			if night then
+		local encounter, night = id:match("^boss:([^:]+):(%d+)")
+		if night and (row.kind == "boss" or row.kind == "bench") and not undone[id] then
+			last[row.name] = math.max(last[row.name] or 0, row.t or 0)
+			if (row.t or 0) >= since then
 				local kill = encounter .. ":" .. night
 				nights[night] = true
 				kills[kill] = true
 				local p = players[row.name]
 				if not p then
-					p = { nights = {}, kills = {}, benchNights = {}, last = 0 }
+					p = { nights = {}, kills = {}, benchNights = {} }
 					players[row.name] = p
 				end
 				if row.kind == "boss" then
@@ -82,7 +85,6 @@ function Tab:Count()
 				else
 					p.benchNights[night] = true
 				end
-				p.last = math.max(p.last, row.t or 0)
 			end
 		end
 	end
@@ -94,21 +96,21 @@ function Tab:Count()
 				bench = bench + 1
 			end
 		end
-		out[name] = { nights = attended + bench, kills = ns.Count(p.kills), bench = bench, last = p.last }
+		out[name] = { nights = attended + bench, kills = ns.Count(p.kills), bench = bench }
 	end
-	return { nights = ns.Count(nights), kills = ns.Count(kills) }, out
+	return { nights = ns.Count(nights), kills = ns.Count(kills) }, out, last
 end
 
 function Tab:Data()
 	local options = ns.Tabs.epgp:Options()
-	local totals, players = self:Count()
+	local totals, players, last = self:Count()
 	self.totals = totals
 	local roster = ns.GuildRoster()
 	local names = {}
 	for name, member in pairs(roster) do
 		names[name] = member
 	end
-	for name in pairs(players) do
+	for name in pairs(last) do
 		names[name] = names[name] or false
 	end
 	local maxLevel = options.maxOnly and ns.MaxLevel() or nil
@@ -127,7 +129,8 @@ function Tab:Data()
 					{ value = p and p.nights or 0, color = not p and ns.GREY or nil },
 					{ value = p and p.kills or 0, color = not p and ns.GREY or nil },
 					{ value = p and p.bench or 0, color = (p and p.bench > 0) and BENCH or ns.GREY },
-					{ value = p and date("%Y-%m-%d", p.last) or "", color = ns.GREY },
+					-- Ever, not just in the period: grey once it's outside it.
+					{ value = last[name] and date("%Y-%m-%d", last[name]) or "", color = p and LAST or ns.GREY },
 				},
 			}
 		end
