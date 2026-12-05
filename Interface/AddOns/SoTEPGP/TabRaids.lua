@@ -275,7 +275,7 @@ end
 
 function Tab:Summary(raid)
 	if not raid then
-		return "Click a raid on the left."
+		return ""
 	end
 	local finish = raid.finish or raid.lastSeen or raid.start
 	return string.format("|cffffd100%s|r  %s  %s - %s (%s)\n%d players, %d on the bench, %d bosses, %d items%s",
