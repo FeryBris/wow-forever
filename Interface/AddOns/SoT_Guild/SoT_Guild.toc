@@ -2,6 +2,7 @@
 ## Title: |cff69ccf0SoT|r Guild
 ## Notes: SoT for the guild master: exports the guild (roster, ranks, event log) for SoT Companion. /sot guild, /sotguild
 ## Author: FeryWork
+## IconTexture: Interface\AddOns\SoT\Media\Logo
 ## Version: 1.0.0
 ## Dependencies: SoT
 ## OptionalDeps: SoTGuildSync

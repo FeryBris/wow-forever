@@ -2,6 +2,7 @@
 ## Title: |cff69ccf0SoT|r Probe
 ## Notes: Development only (not installed by SoT Companion): records samples of the character data sources into SoTDB.chars. /sotchar probe, probe2, probe3, probe4
 ## Author: FeryWork
+## IconTexture: Interface\AddOns\SoT\Media\Logo
 ## Version: 1.0.0
 ## Dependencies: SoT
 
