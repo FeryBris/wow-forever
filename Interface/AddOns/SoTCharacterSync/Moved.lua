@@ -1,2 +1,0 @@
--- Moved into SoT (see SoT/Core.lua, SoT.Adopt): this folder only loads the
--- old saved data (SoTCharacterSyncDB) so SoT can take it over. Delete it afterwards.
