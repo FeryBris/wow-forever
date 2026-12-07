@@ -2,7 +2,7 @@
 ## Title: |cff69ccf0SoT|r Raid
 ## Notes: Records raids and dungeon runs for the SoT website: who was there and for how long, every pull (kill or wipe), loot and RCLootCouncil's decisions. Replaces HeadCount. /sotraid
 ## Author: FeryWork
-## Version: 0.8.0
+## Version: 0.8.1
 ## OptionalDeps: RCLootCouncil
 ## SavedVariables: SoTRaidDB
 

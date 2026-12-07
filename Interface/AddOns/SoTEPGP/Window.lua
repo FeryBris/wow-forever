@@ -18,6 +18,13 @@ Window.HEIGHT = 600
 
 local TAB_ORDER = { "raids", "loot", "epgp", "attendance", "logs" }
 local TAB_TITLES = { raids = "Raids", loot = "Loot", epgp = "EPGP", attendance = "Attendance", logs = "Logs" }
+-- A tab shown only while the addon behind it is loaded.
+local TAB_ADDON = { raids = "SoTRaid" }
+
+local function tabShown(key)
+	local addon = TAB_ADDON[key]
+	return not addon or (C_AddOns and C_AddOns.IsAddOnLoaded(addon)) and true or false
+end
 
 -- ns.Tabs[key] = { Holder = fn() -> frame, Refresh = fn(), Status = fn() -> text }
 ns.Tabs = ns.Tabs or {}
@@ -80,6 +87,10 @@ end
 
 function Window:Show(key)
 	key = key or (ns.db.window and ns.db.window.tab) or "epgp"
+	-- A hidden tab (/sotraid show without SoTRaid, or the last tab was one): EPGP.
+	if not tabShown(key) then
+		key = "epgp"
+	end
 	if self.frame then
 		self.tabs:SelectTab(key)
 		return
@@ -108,7 +119,9 @@ function Window:Show(key)
 	local tabs = AceGUI:Create("TabGroup")
 	local list = {}
 	for _, k in ipairs(TAB_ORDER) do
-		list[#list + 1] = { value = k, text = TAB_TITLES[k] }
+		if tabShown(k) then
+			list[#list + 1] = { value = k, text = TAB_TITLES[k] }
+		end
 	end
 	tabs:SetTabs(list)
 	tabs:SetLayout("Fill")

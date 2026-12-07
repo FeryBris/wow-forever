@@ -307,11 +307,34 @@ function ns.Count(t)
 	return n
 end
 
+-- Combat logging on inside a raid or dungeon, so SoT Companion can record
+-- the fights from WoWCombatLog (ENCOUNTER_START / ENCOUNTER_END). Advanced
+-- logging too: the Companion and the website read that format. Never turned
+-- off here - another addon or /combatlog may want it on (Companion only
+-- records while the log says it's inside an instance).
+-- LoggingCombat / SetCVar: doc, used the same way by EllesmereUIQoL's
+-- AutoLogging on Forever.
+local function ensureCombatLogging()
+	if SoTRaidDB.settings.autoLog == false then
+		return
+	end
+	if GetCVar and GetCVar("advancedCombatLogging") ~= "1" and SetCVar then
+		SetCVar("advancedCombatLogging", 1)
+	end
+	if LoggingCombat and not LoggingCombat() then
+		LoggingCombat(true)
+		ns.Print("combat log on (for SoT Companion).")
+	end
+end
+
 -- Called on zone changes, roster changes, login and every tick.
 function Tracker:Check()
 	local raid = self:Current()
 	local inside, info = insideRaid()
 	local t = now()
+	if inside then
+		ensureCombatLogging()
+	end
 
 	-- A raid started by hand (/sotraid start, the SoT window) ends only by
 	-- hand; it takes the first raid instance it is carried into.

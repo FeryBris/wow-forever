@@ -16,6 +16,8 @@ local function help()
 	print("  /sotraid end - finish the raid now")
 	print("  /sotraid list - recorded raids waiting for SoT Companion")
 	print("  /sotraid quality 2-5 - lowest item quality recorded (now " .. tostring(SoTRaidDB.settings.minQuality) .. ")")
+	print("  /sotraid autolog on|off - combat log on in raids and dungeons, for SoT Companion (now "
+		.. (SoTRaidDB.settings.autoLog == false and "off" or "on") .. ")")
 	print("  /sotraid debug on|off - log raw event data to SavedVariables")
 	print("  /sotraid journal - read the game's Encounter Journal (raids and bosses for the lists)")
 end
@@ -148,6 +150,11 @@ SlashCmdList.SOTRAID = function(input)
 		end
 	elseif command == "journal" then
 		ns.Known:Journal()
+	elseif command == "autolog" then
+		if rest == "on" or rest == "off" then
+			SoTRaidDB.settings.autoLog = rest == "on"
+		end
+		ns.Print("combat log on in raids and dungeons: %s.", SoTRaidDB.settings.autoLog == false and "off" or "on")
 	elseif command == "debug" then
 		SoTRaidDB.settings.debug = rest == "on"
 		ns.Print("debug log %s.", SoTRaidDB.settings.debug and "on" or "off")
