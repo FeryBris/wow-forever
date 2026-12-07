@@ -1,0 +1,98 @@
+-- SoT: the guild addon every member runs. Its parts keep their own private
+-- namespace, so their helpers (Print, IsSecret...) don't clash:
+--   SoT.chars - character sync (Characters\, was SoTCharacterSync)
+--   SoT.raid  - raid and dungeon recording (Raid\, was SoTRaid)
+-- Officer and guild master parts are separate addons that need this one:
+-- SoT_EPGP (EPGP, loot, the SoT window) and SoT_Guild (the guild export).
+--
+-- Saved data: SoTDB = { chars = {...}, raid = {...} }. The old addons'
+-- folders stay as empty stubs that only load their saved data, which SoT
+-- takes over once (SoT.Adopt).
+
+local _, SoT = ...
+_G.SoT = SoT
+
+-- Hardcoded, not read from the TOC: the client caches TOC metadata until a
+-- full restart, so after /reload it would report a stale version.
+SoT.VERSION = "1.0.0"
+
+-- The parts see the shared helpers (EncodeJSON...) through their namespace.
+local shared = { __index = SoT }
+SoT.chars = setmetatable({}, shared)
+SoT.raid = setmetatable({}, shared)
+
+-- Replaced by the saved table when the game loads it (before ADDON_LOADED).
+SoTDB = {}
+
+local function print(msg)
+	DEFAULT_CHAT_FRAME:AddMessage("|cff69ccf0SoT|r: " .. tostring(msg))
+end
+
+-- The old addon's saved table (global `oldName`, loaded by its stub folder),
+-- once: when it holds data and `current` doesn't. The old global keeps only a
+-- marker, so the data isn't saved twice. Returns the table to use.
+function SoT.Adopt(oldName, current)
+	local old = _G[oldName]
+	if type(old) ~= "table" or old.movedToSoT or next(old) == nil then
+		return current
+	end
+	if type(current) == "table" and next(current) ~= nil then
+		return current
+	end
+	_G[oldName] = { movedToSoT = time() }
+	print(oldName .. " moved into SoT; the old addon's folder can be deleted.")
+	return old
+end
+
+-- Registered first (Core.lua loads before the parts), so this runs before
+-- the parts' own ADDON_LOADED handlers fill their tables in.
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("ADDON_LOADED")
+frame:SetScript("OnEvent", function(_, _, name)
+	if name ~= "SoT" then
+		return
+	end
+	frame:UnregisterEvent("ADDON_LOADED")
+	SoTDB = SoTDB or {}
+	SoTDB.chars = SoT.Adopt("SoTCharacterSyncDB", SoTDB.chars) or {}
+	SoTDB.raid = SoT.Adopt("SoTRaidDB", SoTDB.raid) or {}
+end)
+
+---------------------------------------------------------------------------
+-- /sot: one command for every part. SoT.commands[word] = fn(rest) - the
+-- parts add theirs (raid, chars, epgp, guild); SoT.OpenWindow(tab) comes with
+-- SoT_EPGP and returns false for a tab it doesn't have.
+---------------------------------------------------------------------------
+SoT.commands = {}
+
+local function help()
+	print("version " .. SoT.VERSION)
+	if SoT.OpenWindow then
+		print("  /sot - the SoT window; /sot raids | loot | epgp | attendance | logs - that tab")
+	end
+	print("  /sot config - settings")
+	print("  /sot raid ... - raid and dungeon recording (same as /sotraid)")
+	print("  /sot chars ... - character sync (same as /sotchar)")
+	if SoT.commands.epgp then
+		print("  /sot epgp ... - EPGP (same as /sotepgp)")
+	end
+	if SoT.commands.guild then
+		print("  /sot guild ... - guild export (same as /sotguild)")
+	end
+end
+
+SoT.commands.help = help
+
+SLASH_SOT1 = "/sot"
+SlashCmdList.SOT = function(input)
+	local command, rest = (input or ""):match("^%s*(%S*)%s*(.-)%s*$")
+	command = command:lower()
+	local fn = SoT.commands[command]
+	if fn then
+		fn(rest)
+	elseif SoT.OpenWindow and SoT.OpenWindow(command ~= "" and command or nil) then
+		return
+	else
+		help()
+	end
+end

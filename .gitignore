@@ -15,6 +15,11 @@
 !/Interface/WotLKAddons/
 !/Interface/AddOns/
 /Interface/AddOns/*
+!/Interface/AddOns/SoT/
+!/Interface/AddOns/SoT_EPGP/
+!/Interface/AddOns/SoT_Guild/
+!/Interface/AddOns/SoT_Probe/
+# The old addons: stubs that only load their saved data until SoT takes it over.
 !/Interface/AddOns/SoTGuildSync/
 !/Interface/AddOns/SoTCharacterSync/
 !/Interface/AddOns/SoTRaid/

@@ -1,0 +1,23 @@
+## Interface: 16001
+## Title: |cff69ccf0SoT|r
+## Notes: Stalkers of Time: reports your characters and records raids and dungeon runs (every pull, kill or wipe, who was there, loot) for the SoT website and SoT Companion; turns the combat log on inside instances. /sot
+## Author: FeryWork
+## Version: 1.0.0
+## OptionalDeps: SoTCharacterSync, SoTRaid, RCLootCouncil
+## SavedVariables: SoTDB
+
+Libs\embeds.xml
+
+Core.lua
+Json.lua
+
+Characters\Core.lua
+Characters\Export.lua
+Characters\Quests.lua
+
+Raid\Util.lua
+Raid\Tracker.lua
+Raid\Known.lua
+Raid\Export.lua
+Raid\Options.lua
+Raid\Commands.lua

@@ -1,11 +1,8 @@
 ## Interface: 16001
-## Title: |cff69ccf0SoT|r Guild Sync
-## Notes: Exports guild data for the SoT Guild Launcher (Stalkers of Time, guild master only). /sotguild
+## Title: |cff69ccf0SoT|r Guild Sync (old data)
+## Notes: Moved into SoT. Only loads this addon's old saved data so SoT can take it over on the next login; delete this folder afterwards.
 ## Author: FeryWork
-## Version: 0.3.4
+## Version: 1.0.0
 ## SavedVariables: SoTGuildSyncDB
 
-Core.lua
-Json.lua
-Export.lua
-Probe.lua
+Moved.lua

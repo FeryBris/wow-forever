@@ -1,15 +1,8 @@
 ## Interface: 16001
-## Title: |cff69ccf0SoT|r Raid
-## Notes: Records raids and dungeon runs for the SoT website: who was there and for how long, every pull (kill or wipe), loot and RCLootCouncil's decisions. Replaces HeadCount. /sotraid
+## Title: |cff69ccf0SoT|r Raid (old data)
+## Notes: Moved into SoT. Only loads this addon's old saved data so SoT can take it over on the next login; delete this folder afterwards.
 ## Author: FeryWork
-## Version: 0.8.2
-## OptionalDeps: RCLootCouncil
+## Version: 1.0.0
 ## SavedVariables: SoTRaidDB
 
-Json.lua
-Util.lua
-Tracker.lua
-Known.lua
-Export.lua
-Options.lua
-Commands.lua
+Moved.lua

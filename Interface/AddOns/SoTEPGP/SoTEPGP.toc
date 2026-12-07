@@ -1,29 +1,8 @@
 ## Interface: 16001
-## Title: |cff69ccf0SoT|r EPGP
-## Notes: EPGP for RCLootCouncil: EP for boss kills, GP when an item is awarded, PR in the voting frame, standings synced between officers and uploaded to the SoT website. /sot, /sotepgp
+## Title: |cff69ccf0SoT|r EPGP (old data)
+## Notes: Moved into SoT. Only loads this addon's old saved data so SoT can take it over on the next login; delete this folder afterwards.
 ## Author: FeryWork
-## Version: 0.17.2
-## RequiredDeps: RCLootCouncil
-## OptionalDeps: SoTRaid
+## Version: 1.0.0
 ## SavedVariables: SoTEPGPDB
 
-Json.lua
-Util.lua
-Core.lua
-Announce.lua
-Ledger.lua
-Pricing.lua
-Sync.lua
-LootCouncil.lua
-VotingPrice.lua
-Window.lua
-TabEPGP.lua
-TabRaids.lua
-LootEdit.lua
-TabLoot.lua
-TabAttendance.lua
-TabLogs.lua
-Tooltip.lua
-Options.lua
-Export.lua
-Commands.lua
+Moved.lua

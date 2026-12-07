@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: |cff69ccf0SoT|r Guild
+## Notes: SoT for the guild master: exports the guild (roster, ranks, event log) for SoT Companion. /sot guild, /sotguild
+## Author: FeryWork
+## Version: 1.0.0
+## Dependencies: SoT
+## OptionalDeps: SoTGuildSync
+## SavedVariables: SoT_GuildDB
+
+Core.lua
+Export.lua
+Probe.lua
