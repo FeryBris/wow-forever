@@ -331,7 +331,7 @@ function Tracker:Check()
 		raid = nil
 	end
 	if raid and not inside and t - (raid.lastSeen or raid.start) > GRACE then
-		self:Finish("left the raid")
+		self:Finish(raid.kind == "dungeon" and "left the dungeon" or "left the raid")
 		raid = nil
 	end
 	if inside then
