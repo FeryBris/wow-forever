@@ -38,7 +38,7 @@ local function copy(value)
 end
 
 function ns.InitDB()
-	SoT_EPGPDB = SoT.Adopt("SoTEPGPDB", SoT_EPGPDB) or {}
+	SoT_EPGPDB = SoT.Adopt("SoTEPGPDB", SoT_EPGPDB, "entries") or {}
 	local db = SoT_EPGPDB
 	db.entries = db.entries or {}
 	db.bossValues = db.bossValues or {} -- [boss name] = { value, by, t }

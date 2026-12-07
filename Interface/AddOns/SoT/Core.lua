@@ -29,14 +29,21 @@ local function print(msg)
 end
 
 -- The old addon's saved table (global `oldName`, loaded by its stub folder),
--- once: when it holds data and `current` doesn't. The old global keeps only a
--- marker, so the data isn't saved twice. Returns the table to use.
-function SoT.Adopt(oldName, current)
+-- once: when it holds data and `current` doesn't. `key` names the table that
+-- holds the real data (ledger entries, raids, characters): defaults the new
+-- addon already wrote don't count, so the stub can be added afterwards too.
+-- The old global keeps only a marker, so the data isn't saved twice.
+-- Returns the table to use.
+local function hasData(t, key)
+	return type(t) == "table" and type(t[key]) == "table" and next(t[key]) ~= nil
+end
+
+function SoT.Adopt(oldName, current, key)
 	local old = _G[oldName]
-	if type(old) ~= "table" or old.movedToSoT or next(old) == nil then
+	if type(old) ~= "table" or old.movedToSoT or not hasData(old, key) then
 		return current
 	end
-	if type(current) == "table" and next(current) ~= nil then
+	if hasData(current, key) then
 		return current
 	end
 	_G[oldName] = { movedToSoT = time() }
@@ -54,8 +61,8 @@ frame:SetScript("OnEvent", function(_, _, name)
 	end
 	frame:UnregisterEvent("ADDON_LOADED")
 	SoTDB = SoTDB or {}
-	SoTDB.chars = SoT.Adopt("SoTCharacterSyncDB", SoTDB.chars) or {}
-	SoTDB.raid = SoT.Adopt("SoTRaidDB", SoTDB.raid) or {}
+	SoTDB.chars = SoT.Adopt("SoTCharacterSyncDB", SoTDB.chars, "characters") or {}
+	SoTDB.raid = SoT.Adopt("SoTRaidDB", SoTDB.raid, "records") or {}
 end)
 
 ---------------------------------------------------------------------------

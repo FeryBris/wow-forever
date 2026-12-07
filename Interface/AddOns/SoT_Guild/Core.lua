@@ -244,7 +244,7 @@ ns.commands.status = function()
 end
 
 ns.On("PLAYER_LOGIN", function()
-	SoT_GuildDB = SoT.Adopt("SoTGuildSyncDB", SoT_GuildDB) or {}
+	SoT_GuildDB = SoT.Adopt("SoTGuildSyncDB", SoT_GuildDB, "export") or {}
 end)
 
 SoT.commands.guild = function(rest)
