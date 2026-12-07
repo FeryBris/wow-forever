@@ -275,10 +275,17 @@ function Tab:Summary(raid)
 		return ""
 	end
 	local finish = raid.finish or raid.lastSeen or raid.start
-	return string.format("|cffffd100%s|r  %s  %s - %s (%s)\n%d players, %d on the bench, %d bosses, %d items%s",
-		tostring(raid.zone), tostring(raid.difficulty or ""), date("%Y-%m-%d %H:%M", raid.start),
-		date("%H:%M", finish), hm(finish - raid.start), ns.Count(raid.players), ns.Count(raid.bench),
-		#(raid.bosses or {}), #(raid.loot or {}),
+	-- Wipes: SoTRaid's pulls that ended without a kill (0.8.0+).
+	local wipes = 0
+	for _, pull in ipairs(raid.pulls or {}) do
+		if pull.success == false then
+			wipes = wipes + 1
+		end
+	end
+	return string.format("|cffffd100%s|r%s  %s  %s - %s (%s)\n%d players, %d on the bench, %d bosses, %d wipes, %d items%s",
+		tostring(raid.zone), raid.kind == "dungeon" and "  |cff9d9d9d(dungeon)|r" or "", tostring(raid.difficulty or ""),
+		date("%Y-%m-%d %H:%M", raid.start), date("%H:%M", finish), hm(finish - raid.start), ns.Count(raid.players),
+		ns.Count(raid.bench), #(raid.bosses or {}), wipes, #(raid.loot or {}),
 		raid == SoTRaidDB.current and "  |cff4ce64crecording|r" or "")
 end
 

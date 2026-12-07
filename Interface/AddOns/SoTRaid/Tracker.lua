@@ -6,6 +6,15 @@
 -- /sotraid end finishes it: Export.lua turns it into the JSON SoT
 -- Companion uploads.
 --
+-- A dungeon run is recorded the same way (raid.kind = "dungeon"): inside a
+-- 5-player instance, with or without a group. The website lists dungeon
+-- runs apart from raids; SoTEPGP gives no EP for them (it only awards in a
+-- raid instance).
+--
+-- Every pull is kept (raid.pulls): ENCOUNTER_START to ENCOUNTER_END, a kill
+-- or a wipe, with who was in the group. SoT Companion matches them to the
+-- combat log's own ENCOUNTER_START / ENCOUNTER_END lines.
+--
 -- Attendance works like HeadCount's: every member has time segments,
 -- "raid" (in the group, online), "offline" (in the group, offline) and
 -- "bench" (on the bench list). A tick every TICK seconds (and every roster
@@ -57,9 +66,23 @@ local function difficultyLabel(info)
 	return label
 end
 
+-- "raid" in a raid group inside a raid instance, "dungeon" inside a
+-- 5-player instance (any group, or none), else nil.
+local function instanceKind(info)
+	if info.type == "raid" and IsInRaid() then
+		return "raid"
+	end
+	if info.type == "party" then
+		return "dungeon"
+	end
+	return nil
+end
+
 local function insideRaid()
 	local info = instanceInfo()
-	return IsInRaid() and info.type == "raid", info
+	local kind = instanceKind(info)
+	info.kind = kind
+	return kind ~= nil, info
 end
 
 -- settings.benchGroups = { 7, 8 }
@@ -85,24 +108,53 @@ function ns.RaidEvent(byHand, fmt, ...)
 	end
 end
 
+-- The same for one recording: a dungeon run's events are only printed,
+-- never announced to the guild.
+local function runEvent(raid, byHand, fmt, ...)
+	if raid and raid.kind == "dungeon" then
+		ns.Print(fmt, ...)
+	else
+		ns.RaidEvent(byHand, fmt, ...)
+	end
+end
+
 function Tracker:Current()
 	return SoTRaidDB.current
+end
+
+-- The group's unit ids: raid1..40 in a raid, else player and party1..4
+-- (a dungeon group, or playing alone).
+local function groupUnits()
+	local units = {}
+	if IsInRaid() then
+		for i = 1, GetNumGroupMembers() or 0 do
+			units[#units + 1] = { unit = "raid" .. i, index = i }
+		end
+	else
+		units[1] = { unit = "player" }
+		for i = 1, GetNumSubgroupMembers() or 0 do
+			units[#units + 1] = { unit = "party" .. i }
+		end
+	end
+	return units
 end
 
 -- Every member of the group right now: name -> { class, online, unit }.
 function Tracker:GroupMembers()
 	local members = {}
-	local count = GetNumGroupMembers() or 0
-	for i = 1, count do
-		local unit = "raid" .. i
+	for _, entry in ipairs(groupUnits()) do
+		local unit = entry.unit
 		local name = ns.UnitFullName(unit)
 		-- GetRaidRosterInfo: name, rank, subgroup, level, class, fileName,
-		-- zone, online (doc).
-		local rosterName, _, subgroup = GetRaidRosterInfo(i)
+		-- zone, online (doc). Only in a raid.
+		local rosterName, subgroup
+		if entry.index then
+			rosterName, _, subgroup = GetRaidRosterInfo(entry.index)
+		end
 		if ns.IsSecret(subgroup) then
 			subgroup = nil
 		end
-		if not name and not ns.IsSecret(rosterName) then
+		if not name and rosterName and not ns.IsSecret(rosterName) then
 			name = ns.ShortName(rosterName)
 		end
 		if name then
@@ -195,9 +247,13 @@ end
 
 function Tracker:Start(info, manual)
 	local t = now()
-	ns.Known:Raid(info.name)
+	local kind = info.kind or "raid"
+	if kind == "raid" then
+		ns.Known:Raid(info.name)
+	end
 	SoTRaidDB.current = {
 		id = tostring(t),
+		kind = kind,
 		manual = manual or nil,
 		zone = info.name,
 		instanceID = info.instanceID,
@@ -207,10 +263,12 @@ function Tracker:Start(info, manual)
 		players = {},
 		bench = {},
 		bosses = {},
+		pulls = {},
 		loot = {},
 		awards = {},
 	}
-	ns.RaidEvent(manual, "recording %s%s.", tostring(info.name), manual and " (started by hand)" or "")
+	runEvent(SoTRaidDB.current, manual, "recording %s%s%s.", tostring(info.name), kind == "dungeon" and " (dungeon)" or "",
+		manual and " (started by hand)" or "")
 	self:Snapshot()
 end
 
@@ -231,8 +289,14 @@ function Tracker:Finish(reason)
 	end
 	SoTRaidDB.current = nil
 	ns.Export:Save(raid)
-	ns.RaidEvent(reason == "ended by hand", "%s finished (%s): %d players, %d bosses, %d items.", tostring(raid.zone), reason,
-		ns.Count(raid.players), #raid.bosses, #raid.loot)
+	local wipes = 0
+	for _, pull in ipairs(raid.pulls or {}) do
+		if pull.success == false then
+			wipes = wipes + 1
+		end
+	end
+	runEvent(raid, reason == "ended by hand", "%s finished (%s): %d players, %d bosses, %d wipes, %d items.", tostring(raid.zone),
+		reason, ns.Count(raid.players), #raid.bosses, wipes, #raid.loot)
 end
 
 function ns.Count(t)
@@ -254,7 +318,10 @@ function Tracker:Check()
 	if raid and raid.manual then
 		if inside and not raid.instanceID then
 			raid.instanceID, raid.zone, raid.difficulty = info.instanceID, info.name, difficultyLabel(info)
-			ns.Known:Raid(raid.zone)
+			raid.kind = info.kind or raid.kind
+			if raid.kind ~= "dungeon" then
+				ns.Known:Raid(raid.zone)
+			end
 		end
 		self:Snapshot()
 		return
@@ -276,27 +343,85 @@ function Tracker:Check()
 	end
 end
 
--- ENCOUNTER_END: encounterID, encounterName, difficultyID, groupSize,
--- success (doc; the combat log carries the same five fields, measured in
--- Forever's WoWCombatLog). The event itself firing for addons is untested.
-function Tracker:OnEncounterEnd(encounterID, encounterName, difficultyID, groupSize, success)
-	ns.Debug("ENCOUNTER_END", encounterID, encounterName, difficultyID, groupSize, success)
-	if success ~= 1 and success ~= true then
-		return
+local function groupNames()
+	local names = {}
+	for member in pairs(Tracker:GroupMembers()) do
+		names[#names + 1] = member
 	end
+	table.sort(names)
+	return names
+end
+
+-- ENCOUNTER_START: encounterID, encounterName, difficultyID, groupSize (doc;
+-- Forever's combat log writes the same fields plus the instance id,
+-- measured). Opens a pull; two bosses can be pulled together (Zul'Farrak's
+-- Nekrum and Sezz'ziz), so open pulls are found by encounter id.
+function Tracker:OnEncounterStart(encounterID, encounterName, difficultyID, groupSize)
+	ns.Debug("ENCOUNTER_START", encounterID, encounterName, difficultyID, groupSize)
 	self:Check()
 	local raid = self:Current()
 	if not raid or ns.IsSecret(encounterID, encounterName) then
 		return
 	end
+	raid.pulls = raid.pulls or {}
+	raid.pulls[#raid.pulls + 1] = {
+		encounterID = encounterID,
+		name = encounterName,
+		difficultyID = difficultyID,
+		groupSize = groupSize,
+		s = now(),
+		players = groupNames(),
+	}
+end
+
+-- The open pull of this encounter (the latest without an end).
+local function openPull(raid, encounterID)
+	for i = #(raid.pulls or {}), 1, -1 do
+		local pull = raid.pulls[i]
+		if pull.encounterID == encounterID and not pull.e then
+			return pull
+		end
+	end
+	return nil
+end
+
+-- ENCOUNTER_END: encounterID, encounterName, difficultyID, groupSize,
+-- success (doc; the combat log carries the same fields and the fight's
+-- length in ms, measured in Forever's WoWCombatLog). Closes the pull as a
+-- kill or a wipe; a kill is also a boss kill.
+function Tracker:OnEncounterEnd(encounterID, encounterName, difficultyID, groupSize, success)
+	ns.Debug("ENCOUNTER_END", encounterID, encounterName, difficultyID, groupSize, success)
+	self:Check()
+	local raid = self:Current()
+	if not raid or ns.IsSecret(encounterID, encounterName) then
+		return
+	end
+	local killed = success == 1 or success == true
+	local t = now()
+	local pull = openPull(raid, encounterID)
+	if not pull then
+		-- The start was missed (a /reload mid-fight): the end alone.
+		pull = { encounterID = encounterID, name = encounterName, difficultyID = difficultyID, groupSize = groupSize,
+			players = groupNames() }
+		raid.pulls = raid.pulls or {}
+		raid.pulls[#raid.pulls + 1] = pull
+	end
+	pull.e = t
+	pull.success = killed
+	if not killed then
+		runEvent(raid, false, "%s: wipe.", tostring(encounterName))
+		return
+	end
 	self:AddBoss(encounterID, encounterName)
-	ns.RaidEvent(false, "%s killed.", tostring(encounterName))
+	runEvent(raid, false, "%s killed.", tostring(encounterName))
 end
 
 -- A kill, with everyone in the group at that moment.
 function Tracker:AddBoss(encounterID, name)
 	local raid = self:Current()
-	ns.Known:Boss(raid.zone, name)
+	if raid.kind ~= "dungeon" then
+		ns.Known:Boss(raid.zone, name)
+	end
 	local present = {}
 	for member in pairs(self:GroupMembers()) do
 		present[#present + 1] = member
@@ -558,6 +683,7 @@ frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 frame:RegisterEvent("GROUP_ROSTER_UPDATE")
 frame:RegisterEvent("GUILD_ROSTER_UPDATE")
+frame:RegisterEvent("ENCOUNTER_START")
 frame:RegisterEvent("ENCOUNTER_END")
 frame:RegisterEvent("CHAT_MSG_LOOT")
 frame:RegisterEvent("PLAYER_LOGOUT")
@@ -584,6 +710,8 @@ frame:SetScript("OnEvent", function(_, event, ...)
 		Tracker:Check()
 	elseif event == "GUILD_ROSTER_UPDATE" then
 		ns.RefreshRosterNames()
+	elseif event == "ENCOUNTER_START" then
+		Tracker:OnEncounterStart(...)
 	elseif event == "ENCOUNTER_END" then
 		Tracker:OnEncounterEnd(...)
 	elseif event == "CHAT_MSG_LOOT" then

@@ -77,6 +77,23 @@ function Export:RaidJson(raid)
 			players = boss.players,
 		}
 	end
+	-- Every pull, a kill or a wipe (Tracker: ENCOUNTER_START / _END). An
+	-- open one (the raid ended mid-fight) has no end and no result.
+	local pulls = {}
+	for _, pull in ipairs(raid.pulls or {}) do
+		pulls[#pulls + 1] = {
+			encounterId = pull.encounterID,
+			name = pull.name,
+			difficultyId = pull.difficultyID,
+			groupSize = pull.groupSize,
+			start = pull.s and ns.HeadCountDate(pull.s) or nil,
+			startUnix = pull.s,
+			["end"] = pull.e and ns.HeadCountDate(pull.e) or nil,
+			endUnix = pull.e,
+			success = pull.success,
+			players = pull.players,
+		}
+	end
 	local loot = {}
 	for _, item in ipairs(raid.loot) do
 		loot[#loot + 1] = {
@@ -93,12 +110,16 @@ function Export:RaidJson(raid)
 	return ns.EncodeJSON({
 		generatedFrom = "SoTRaid",
 		version = C_AddOns.GetAddOnMetadata("SoTRaid", "Version"),
+		-- "raid" or "dungeon" (older exports have none: a raid).
+		kind = raid.kind or "raid",
+		instanceId = raid.instanceID,
 		zone = raid.zone,
 		difficulty = raid.difficulty,
 		start = ns.HeadCountDate(raid.start),
 		["end"] = ns.HeadCountDate(raid.finish or raid.lastSeen),
 		players = playersJson(raid),
 		bossKills = bosses,
+		pulls = pulls,
 		loot = loot,
 	})
 end
