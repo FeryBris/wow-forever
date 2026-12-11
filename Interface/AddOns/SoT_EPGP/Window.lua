@@ -424,11 +424,11 @@ local function plain(list)
 	return items
 end
 
--- Raid names SoTRaid knows (raids it recorded, the Encounter Journal).
+-- Raid names SoTRaid knows (raids it recorded, the Dungeon Journal's raids).
 function ns.RaidBox(parent, width, label)
 	return ns.ListBox(parent, width, label, function()
 		return { { items = plain(SoTRaid_KnownRaids and SoTRaid_KnownRaids()) } }
-	end, "No raids known yet (they're learned as raids are recorded; /sotraid journal)")
+	end, "No raids known yet (they're learned as raids are recorded, and come from the Dungeon Journal addon)")
 end
 
 -- Bosses SoTRaid knows: raid() names the raid whose bosses come first.
@@ -447,7 +447,7 @@ function ns.BossBox(parent, width, label, raid)
 			groups[#groups + 1] = { title = #mine > 0 and "Other raids" or nil, items = plain(others) }
 		end
 		return groups
-	end, "No bosses known yet (they're learned from kills; /sotraid journal)")
+	end, "No bosses known yet (they're learned from kills, and come from the Dungeon Journal addon)")
 end
 
 function ns.Button(parent, text, width)

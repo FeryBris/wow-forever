@@ -21,7 +21,6 @@ local function help()
 	print("  /sotraid autolog on|off - combat log on in raids and dungeons, for SoT Companion (now "
 		.. (SoTDB.raid.settings.autoLog == false and "off" or "on") .. ")")
 	print("  /sotraid debug on|off - log raw event data to SavedVariables")
-	print("  /sotraid journal - read the game's Encounter Journal (raids and bosses for the lists)")
 end
 
 local function status()
@@ -150,8 +149,6 @@ SlashCmdList.SOTRAID = function(input)
 		else
 			ns.Print("quality is 2 (uncommon) to 5 (legendary).")
 		end
-	elseif command == "journal" then
-		ns.Known:Journal()
 	elseif command == "config" or command == "options" then
 		if not ns.Options:Open() then
 			ns.Print("settings didn't load (AceConfig); use the /sotraid commands.")
