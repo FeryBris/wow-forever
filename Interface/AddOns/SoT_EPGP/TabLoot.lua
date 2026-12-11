@@ -182,7 +182,13 @@ function Tab:CreateAwardForm(holder)
 	f:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 4)
 	f:SetSize(860, 46)
 
-	local item = ns.ItemBox(f, 220, "Item (shift-click it, or its id)")
+	local boss -- the boss box, made below; the item list follows it
+	local function zone()
+		return SoTDB.raid and SoTDB.raid.current and SoTDB.raid.current.zone
+	end
+	local item = ns.ItemBox(f, 220, "Item (shift-click, id or pick)", zone, function()
+		return boss and boss:GetText()
+	end)
 	item:SetPoint("BOTTOMLEFT", 8, 6)
 	local winner = ns.NameBox(f, 140, "Winner")
 	winner:SetPoint("LEFT", item, "RIGHT", 12, 0)
@@ -193,9 +199,7 @@ function Tab:CreateAwardForm(holder)
 	responseLabel:SetText("Response (click: next)")
 	local gpBox = ns.EditBox(f, 60, "GP")
 	gpBox:SetPoint("LEFT", responseButton, "RIGHT", 12, 0)
-	local boss = ns.BossBox(f, 130, "Boss (empty: trash)", function()
-		return SoTDB.raid and SoTDB.raid.current and SoTDB.raid.current.zone
-	end)
+	boss = ns.BossBox(f, 130, "Boss (empty: trash)", zone)
 	boss:SetPoint("LEFT", gpBox, "RIGHT", 12, 0)
 	local awardButton = ns.Button(f, "Award item", 100)
 	awardButton:SetPoint("LEFT", boss, "RIGHT", 10, 0)

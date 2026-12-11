@@ -313,8 +313,40 @@ elseif ChatEdit_InsertLink then
 	hooksecurefunc("ChatEdit_InsertLink", insertLink)
 end
 
-function ns.ItemBox(parent, width, label)
-	local box = ns.EditBox(parent, width, label)
+-- An item box: shift-click an item into it, or type its id. With raid()
+-- (and boss()), its list is that boss's loot from the Dungeon Journal addon
+-- (every boss of the raid when no boss is picked); picking one puts the
+-- item's link in the box.
+local function itemLink(item)
+	local color = ITEM_QUALITY_COLORS and item.quality and ITEM_QUALITY_COLORS[item.quality]
+	local hex = color and color.hex or "|cffffffff"
+	return string.format("%s|Hitem:%d::::::::::::::|h[%s]|h|r", hex, item.id, item.name)
+end
+
+function ns.ItemBox(parent, width, label, raid, boss)
+	local box
+	if raid then
+		box = ns.ListBox(parent, width, label, function()
+			local groups = {}
+			for _, group in ipairs(SoTRaid_KnownLoot and SoTRaid_KnownLoot(raid(), boss and boss()) or {}) do
+				local items = {}
+				for _, item in ipairs(group.items) do
+					if C_Item and C_Item.RequestLoadItemDataByID then
+						pcall(C_Item.RequestLoadItemDataByID, item.id) -- tooltips and prices load meanwhile
+					end
+					local link = itemLink(item)
+					items[#items + 1] = {
+						value = link,
+						text = link:gsub("|H.-|h(.-)|h", "%1") .. (item.slot and ("  |cff888888" .. item.slot .. "|r") or ""),
+					}
+				end
+				groups[#groups + 1] = { title = group.boss, items = items }
+			end
+			return groups
+		end, "No loot for this raid in the Dungeon Journal addon")
+	else
+		box = ns.EditBox(parent, width, label)
+	end
 	itemBoxes[#itemBoxes + 1] = box
 	return box
 end

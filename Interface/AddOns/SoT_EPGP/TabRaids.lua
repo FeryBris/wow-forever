@@ -570,11 +570,16 @@ end
 
 function Tab:CreateLootForm(parent)
 	local f = form(parent)
-	local item = ns.ItemBox(f, 200, "Item (shift-click it, or its id)")
+	local source -- the "From" box, made below; the item list follows it
+	local item = ns.ItemBox(f, 200, "Item (shift-click, id or pick)", function()
+		return Tab.selected and Tab.selected.zone
+	end, function()
+		return source and source:GetText()
+	end)
 	item:SetPoint("BOTTOMLEFT", 8, 4)
 	local looter = ns.NameBox(f, 130, "Looter")
 	looter:SetPoint("LEFT", item, "RIGHT", 12, 0)
-	local source = ns.BossBox(f, 130, "From (empty: trash)", function()
+	source = ns.BossBox(f, 130, "From (empty: trash)", function()
 		return Tab.selected and Tab.selected.zone
 	end)
 	source:SetPoint("LEFT", looter, "RIGHT", 12, 0)

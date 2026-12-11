@@ -132,3 +132,44 @@ function SoTRaid_KnownBosses(raid)
 	end
 	return sorted(mine), sorted(others)
 end
+
+-- Loot from the Dungeon Journal addon: its raid pages (FDJ.DB[raid].bosses
+-- = { { name, loot = { { itemID, name, slot, quality } } } }, built when it
+-- loads; "Trash Drops" is the trash). For SoTEPGP's item pickers: the
+-- boss's loot, or with no boss (or one the journal doesn't have) every
+-- boss of the raid. Returns { { boss, items = { { id, name, slot, quality } } } };
+-- items without an ID yet (0, "not on Forever yet") are left out.
+function SoTRaid_KnownLoot(raid, boss)
+	local fdj = _G.ForeverDungeonJournal_NS
+	local page = type(fdj) == "table" and type(fdj.DB) == "table" and clean(raid) and fdj.DB[clean(raid)]
+	if type(page) ~= "table" or not page.raidPage or type(page.bosses) ~= "table" then
+		return {}
+	end
+	local function lootOf(entry)
+		local items = {}
+		for _, item in ipairs(type(entry.loot) == "table" and entry.loot or {}) do
+			local id = type(item) == "table" and tonumber(item[1])
+			if id and id > 0 and type(item[2]) == "string" then
+				items[#items + 1] = { id = id, name = item[2], slot = item[3], quality = tonumber(item[4]) }
+			end
+		end
+		return items
+	end
+	local groups = {}
+	boss = clean(boss)
+	for _, entry in ipairs(page.bosses) do
+		if type(entry) == "table" and not entry.recipeTab and type(entry.name) == "string" then
+			local name = entry.trash and "Trash" or entry.name
+			if not boss or boss == entry.name or (entry.trash and boss == "Trash") then
+				local items = lootOf(entry)
+				if #items > 0 then
+					groups[#groups + 1] = { boss = name, items = items }
+				end
+			end
+		end
+	end
+	if boss and #groups == 0 then
+		return SoTRaid_KnownLoot(raid, nil)
+	end
+	return groups
+end
