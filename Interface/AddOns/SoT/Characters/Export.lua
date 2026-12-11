@@ -104,7 +104,9 @@ end
 -- its enchant and durability. The website reads its stats, armor, binding
 -- and so on from these lines, and shows them as the item's tooltip (probe 4:
 -- Blizzard's API has no Forever items). The sell price line is left out
--- (sellPrice has it as a number).
+-- (sellPrice has it as a number). A row drawn in two parts ("Head" left,
+-- "Plate" right) is one line, "left<TAB>right", so the site shows it on one
+-- row too.
 local function TooltipLines(itemId)
 	local ok, data = pcall(C_TooltipInfo.GetItemByID, itemId)
 	if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then
@@ -113,10 +115,13 @@ local function TooltipLines(itemId)
 	local lines = {}
 	for _, line in ipairs(data.lines) do
 		if not line.price then
-			for _, text in ipairs({ S(line.leftText), S(line.rightText) }) do
-				if type(text) == "string" and text ~= "" then
-					lines[#lines + 1] = text
-				end
+			local left, right = S(line.leftText), S(line.rightText)
+			left = type(left) == "string" and left ~= "" and left or nil
+			right = type(right) == "string" and right ~= "" and right or nil
+			if left and right then
+				lines[#lines + 1] = left .. "\t" .. right
+			elseif left or right then
+				lines[#lines + 1] = left or right
 			end
 		end
 	end
