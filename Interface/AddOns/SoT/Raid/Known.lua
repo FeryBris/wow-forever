@@ -155,10 +155,17 @@ end
 
 -- Every instance ID the journal knows, raids kept (way 2).
 local function scanIds()
-	local tier = { name = "by instance ID", raids = {}, dungeons = 0 }
+	local tier = { name = "by instance ID", raids = {}, dungeons = 0, sample = {}, failed = 0 }
 	for id = 1, SCAN_IDS do
 		local ok, name, _, _, _, _, _, _, _, _, _, _, isRaid = pcall(EJ_GetInstanceInfo, id)
+		if not ok then
+			tier.failed = tier.failed + 1
+			tier.firstError = tier.firstError or tostring(name)
+		end
 		if ok and type(name) == "string" and name ~= "" and not ns.IsSecret(name) then
+			if #tier.sample < 15 then
+				tier.sample[#tier.sample + 1] = id .. "=" .. name .. " raid:" .. tostring(isRaid)
+			end
 			if isRaid == nil and EJ_SelectInstance and EJ_InstanceIsRaid then
 				-- No 12th value on this client: ask after selecting it.
 				if pcall(EJ_SelectInstance, id) then
@@ -239,6 +246,17 @@ function Known:Journal()
 		end
 	end
 
+	-- What the journal says about where we stand (a raid or dungeon we're in).
+	local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+	if EJ_GetInstanceForMap and mapID then
+		local ok, instanceID = pcall(EJ_GetInstanceForMap, mapID)
+		result.here = { mapID = mapID, instanceID = ok and instanceID or tostring(instanceID) }
+		if ok and instanceID and instanceID > 0 then
+			result.here.name = EJ_GetInstanceInfo(instanceID)
+			result.here.bosses = #bossesOf(instanceID)
+		end
+	end
+
 	SoTDB.raid.journal = result
 	local raids, bosses = countRaids(result.tiers)
 	ns.Print("Encounter Journal (%s): %d raids, %d bosses (%d tiers reported, current %s)%s. Saved for SoT (/reload writes it).",
@@ -248,5 +266,18 @@ function Known:Journal()
 		for _, instance in ipairs(tier.raids) do
 			print(string.format("  %s: %s (%d bosses)", tostring(tier.name), tostring(instance.name), #instance.bosses))
 		end
+	end
+	-- Diagnostics for when it finds nothing (saved too).
+	local byId = result.method == "id" and result.tiers[1]
+	if byId then
+		print(string.format("  by ID: %d dungeons, %d failed calls%s", byId.dungeons, byId.failed,
+			byId.firstError and (" (" .. byId.firstError .. ")") or ""))
+		if #byId.sample > 0 then
+			print("  first instances: " .. table.concat(byId.sample, ", "))
+		end
+	end
+	if result.here then
+		print(string.format("  here: map %s -> journal instance %s %s (%s bosses)", tostring(result.here.mapID),
+			tostring(result.here.instanceID), tostring(result.here.name), tostring(result.here.bosses)))
 	end
 end
