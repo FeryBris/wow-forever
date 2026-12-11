@@ -8,6 +8,7 @@
 --     build = "1.60.1.71139",
 --     quests = { [640] = "The Broken Sigil|30|Elite|The Barrens", ... },
 --     misses = { [98289] = 2, ... },   -- loads that never answered
+--     stale = { [640] = true, ... },   -- read under an older game build
 --   }
 --   SoTDB.chars.questsByCharacter["First Last"] = {
 --     completed = { 382, 640, ... },   -- every completed quest ID
@@ -31,6 +32,11 @@
 --     LOAD_PER_TICK per second, paused in combat; the timer stops when done.
 --   - GetTitleForQuestID is only called on quests that are loaded (it
 --     seems to start a load by itself, probe 3).
+--   - After a game patch (the build changes) every entry is marked stale
+--     and read again, REFRESH_PER_TICK per second, after the missing ones -
+--     a renamed or changed quest catches up. A stale entry stays in the
+--     list until then (left out of the upload - see PLAYER_LOGOUT); one that never answers keeps its
+--     old values. Misses are forgotten too: a hidden quest may load now.
 --
 -- APIs, checked against the Forever export:
 --   doc:      C_QuestLog.GetAllCompletedQuestIDs, RequestLoadQuestByID,
@@ -50,8 +56,10 @@ local START_DELAY = 15 -- seconds after login before the background work
 local LOAD_PER_TICK = 5 -- quest loads requested per second
 local LOAD_TIMEOUT = 30 -- seconds without an answer = a miss
 local MAX_MISSES = 3 -- then the ID is skipped for good (hidden quests)
+local REFRESH_PER_TICK = 1 -- stale entries re-read per second after a patch
 
 local queue, queued, pending = {}, {}, {}
+local refresh, refreshing = {}, {}
 local ticker
 local inCombat = false
 
@@ -91,6 +99,7 @@ local function Catalog()
 	end
 	c.quests = c.quests or {}
 	c.misses = c.misses or {}
+	c.stale = c.stale or {}
 	return c
 end
 
@@ -186,6 +195,7 @@ local function Record(questID, zone)
 	}, "|")
 	catalog.quests[questID] = entry
 	catalog.misses[questID] = nil
+	catalog.stale[questID] = nil
 	return entry
 end
 
@@ -202,6 +212,10 @@ end
 local function Miss(questID)
 	local catalog = Catalog()
 	catalog.misses[questID] = (catalog.misses[questID] or 0) + 1
+	-- A stale entry that keeps not answering keeps its old values.
+	if catalog.misses[questID] >= MAX_MISSES then
+		catalog.stale[questID] = nil
+	end
 end
 
 local function Tick()
@@ -226,7 +240,20 @@ local function Tick()
 			sent = sent + 1
 		end
 	end
-	if #queue == 0 and next(pending) == nil then
+	-- Missing quests first; then, slower, the entries a patch made stale.
+	if #queue == 0 then
+		sent = 0
+		while sent < REFRESH_PER_TICK and #refresh > 0 do
+			local questID = table.remove(refresh)
+			refreshing[questID] = nil
+			if catalog.stale[questID] and not pending[questID] then
+				pending[questID] = now
+				pcall(C_QuestLog.RequestLoadQuestByID, questID)
+				sent = sent + 1
+			end
+		end
+	end
+	if #queue == 0 and #refresh == 0 and next(pending) == nil then
 		StopTicker()
 		Debug("background loading done, " .. ns.CountQuestCatalog() .. " quests in the list")
 	end
@@ -245,6 +272,33 @@ local function Enqueue(questID)
 	if not ticker then
 		ticker = C_Timer.NewTicker(1, Tick)
 	end
+end
+
+local function EnqueueRefresh(questID)
+	if refreshing[questID] or pending[questID] then
+		return
+	end
+	refreshing[questID] = true
+	refresh[#refresh + 1] = questID
+	if not ticker then
+		ticker = C_Timer.NewTicker(1, Tick)
+	end
+end
+
+-- A new game build: every entry is read again (slowly), and quests that
+-- never answered get another chance.
+local function MarkStale(catalog, newBuild)
+	if not catalog.build or catalog.build == newBuild then
+		return 0
+	end
+	local n = 0
+	for questID in pairs(catalog.quests) do
+		catalog.stale[questID] = true
+		n = n + 1
+	end
+	catalog.misses = {}
+	Debug(("game build %s -> %s: %d quests to read again"):format(catalog.build, newBuild, n))
+	return n
 end
 
 ns.On("QUEST_DATA_LOAD_RESULT", function(_, questID, success)
@@ -287,7 +341,9 @@ end
 local function Start()
 	local catalog = Catalog()
 	local version, build = GetBuildInfo()
-	catalog.build = version .. "." .. build
+	local newBuild = version .. "." .. build
+	MarkStale(catalog, newBuild)
+	catalog.build = newBuild
 
 	local inLog = ScanLog()
 	local mine = MyQuests()
@@ -300,11 +356,15 @@ local function Start()
 	for _, questID in ipairs(ids) do
 		Enqueue(questID)
 	end
+	for questID in pairs(catalog.stale) do
+		EnqueueRefresh(questID)
+	end
 	-- The character's export now has its completed quests.
 	if ns.ScheduleSave then
 		ns.ScheduleSave("QUESTS_SCANNED")
 	end
-	Debug(("%d completed, %d from the quest log, %d to load in the background"):format(#ids, inLog, #queue))
+	Debug(("%d completed, %d from the quest log, %d to load in the background, %d to read again"):format(
+		#ids, inLog, #queue, #refresh))
 end
 
 ns.On("PLAYER_ENTERING_WORLD", function(_, isInitialLogin, isReloadingUi)
@@ -407,9 +467,13 @@ ns.On("PLAYER_LOGOUT", function()
 	if not catalog or not next(catalog.quests or {}) then
 		return
 	end
+	-- Stale entries stay out: the upload says the new build, and the
+	-- website lets a newer build win, so old values must not claim it.
 	local quests = {}
 	for questID, entry in pairs(catalog.quests) do
-		quests[tostring(questID)] = entry
+		if not (catalog.stale and catalog.stale[questID]) then
+			quests[tostring(questID)] = entry
+		end
 	end
 	local ok, json = pcall(ns.EncodeJSON, { build = catalog.build, quests = quests })
 	if ok then
@@ -440,7 +504,10 @@ ns.commands.quests = function(msg)
 		return
 	end
 	local catalog = Catalog()
-	local total, withZone, gaveUp = 0, 0, 0
+	local total, withZone, gaveUp, stale = 0, 0, 0, 0
+	for _ in pairs(catalog.stale) do
+		stale = stale + 1
+	end
 	for _, entry in pairs(catalog.quests) do
 		total = total + 1
 		local _, _, _, zone = Parse(entry)
@@ -458,8 +525,8 @@ ns.commands.quests = function(msg)
 		pendingCount = pendingCount + 1
 	end
 	local mine = MyQuests()
-	ns.Print(("quest list: %d quests, %d with a zone, %d skipped (no answer). Loading: %d queued, %d waiting."):format(
-		total, withZone, gaveUp, #queue, pendingCount))
+	ns.Print(("quest list: %d quests, %d with a zone, %d skipped (no answer), %d to read again (new game build). Loading: %d queued, %d waiting."):format(
+		total, withZone, gaveUp, stale, #queue, pendingCount))
 	if mine then
 		local dated = 0
 		for _ in pairs(mine.completedAt) do
