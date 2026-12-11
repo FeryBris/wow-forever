@@ -3,7 +3,7 @@
 ## Notes: Stalkers of Time: reports your characters and records raids and dungeon runs (every pull, kill or wipe, who was there, loot) for the SoT website and SoT Companion; turns the combat log on inside instances. /sot
 ## Author: FeryWork
 ## IconTexture: Interface\AddOns\SoT\Media\Logo
-## Version: 1.0.2
+## Version: 1.0.3
 ## OptionalDeps: SoTCharacterSync, SoTRaid, RCLootCouncil
 ## SavedVariables: SoTDB
 

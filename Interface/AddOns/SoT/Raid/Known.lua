@@ -109,11 +109,86 @@ end
 
 -- /sotraid journal: what the Encounter Journal has, saved for a look
 -- (SoTDB.raid.journal after /reload) - raids with their bosses, and how many
--- dungeons. EJ_GetInstanceByIndex(index, isRaid) -> instanceID;
--- EJ_GetInstanceInfo(id) -> name, ...; EJ_GetEncounterInfoByIndex(index,
--- instanceID) -> name, description, encounterID, ... (doc; untested here).
+-- dungeons. Two ways, the second when the first finds no raid:
+--   1. by tier: EJ_SelectTier(t), EJ_GetInstanceByIndex(index, isRaid) ->
+--      instanceID. Forever reported 0 tiers (2026-12-05: "EJ_SelectTier
+--      Invalid index 0"), and without a selected tier the list is empty -
+--      so with 0 tiers it tries EJ_GetCurrentTier() as the tier;
+--   2. by instance ID: EJ_GetInstanceInfo(id) for ids 1..SCAN_IDS - name and,
+--      12th value, isRaid (doc) - no tier needed. The journal shows raids
+--      the tier list doesn't give (owner, 2026-12-11).
+-- Bosses: EJ_GetEncounterInfoByIndex(index, instanceID) -> name,
+-- description, encounterID (takes the instance, no selection needed).
+local SCAN_IDS = 3000
+
+local function bossesOf(instanceID)
+	local bosses = {}
+	for b = 1, 50 do
+		local ok, bossName, _, encounterID = pcall(EJ_GetEncounterInfoByIndex, b, instanceID)
+		if not ok or not bossName then
+			break
+		end
+		bosses[#bosses + 1] = { name = bossName, encounterID = encounterID }
+	end
+	return bosses
+end
+
+local function readTier(tierIndex)
+	local tier = { index = tierIndex, name = tierIndex and EJ_GetTierInfo and EJ_GetTierInfo(tierIndex),
+		raids = {}, dungeons = 0 }
+	for index = 1, 100 do
+		local instanceID = EJ_GetInstanceByIndex(index, true)
+		if not instanceID then
+			break
+		end
+		local name = EJ_GetInstanceInfo(instanceID)
+		tier.raids[#tier.raids + 1] = { id = instanceID, name = name, bosses = bossesOf(instanceID) }
+	end
+	for index = 1, 200 do
+		if not EJ_GetInstanceByIndex(index, false) then
+			break
+		end
+		tier.dungeons = index
+	end
+	return tier
+end
+
+-- Every instance ID the journal knows, raids kept (way 2).
+local function scanIds()
+	local tier = { name = "by instance ID", raids = {}, dungeons = 0 }
+	for id = 1, SCAN_IDS do
+		local ok, name, _, _, _, _, _, _, _, _, _, _, isRaid = pcall(EJ_GetInstanceInfo, id)
+		if ok and type(name) == "string" and name ~= "" and not ns.IsSecret(name) then
+			if isRaid == nil and EJ_SelectInstance and EJ_InstanceIsRaid then
+				-- No 12th value on this client: ask after selecting it.
+				if pcall(EJ_SelectInstance, id) then
+					local okRaid, raid = pcall(EJ_InstanceIsRaid)
+					isRaid = okRaid and raid or false
+				end
+			end
+			if isRaid then
+				tier.raids[#tier.raids + 1] = { id = id, name = name, bosses = bossesOf(id) }
+			else
+				tier.dungeons = tier.dungeons + 1
+			end
+		end
+	end
+	return tier
+end
+
+local function countRaids(tiers)
+	local raids, bosses = 0, 0
+	for _, tier in ipairs(tiers) do
+		for _, instance in ipairs(tier.raids) do
+			raids = raids + 1
+			bosses = bosses + #instance.bosses
+		end
+	end
+	return raids, bosses
+end
+
 function Known:Journal()
-	if not (EJ_GetNumTiers and EJ_SelectTier and EJ_GetInstanceByIndex and EJ_GetEncounterInfoByIndex) then
+	if not (EJ_GetNumTiers and EJ_GetInstanceInfo and EJ_GetEncounterInfoByIndex) then
 		ns.Print("this client has no Encounter Journal functions.")
 		return
 	end
@@ -125,61 +200,50 @@ function Known:Journal()
 			pcall(load, "Blizzard_EncounterJournal")
 		end
 	end
-	local result = { t = GetServerTime(), tiers = {}, numTiers = EJ_GetNumTiers() or 0 }
-	local function readTier(tierIndex)
-		local tier = { index = tierIndex, name = tierIndex and EJ_GetTierInfo and EJ_GetTierInfo(tierIndex),
-			raids = {}, dungeons = 0 }
-		for index = 1, 100 do
-			local instanceID = EJ_GetInstanceByIndex(index, true)
-			if not instanceID then
-				break
-			end
-			local name = EJ_GetInstanceInfo(instanceID)
-			local instance = { id = instanceID, name = name, bosses = {} }
-			for b = 1, 50 do
-				local bossName, _, encounterID = EJ_GetEncounterInfoByIndex(b, instanceID)
-				if not bossName then
-					break
+	local result = { t = GetServerTime(), tiers = {}, numTiers = EJ_GetNumTiers() or 0, errors = {} }
+	local current = EJ_GetCurrentTier and EJ_GetCurrentTier()
+	result.currentTier = current
+
+	-- Way 1: by tier.
+	if EJ_SelectTier and EJ_GetInstanceByIndex then
+		local ok, err = pcall(function()
+			if result.numTiers > 0 then
+				for tierIndex = 1, result.numTiers do
+					EJ_SelectTier(tierIndex)
+					result.tiers[#result.tiers + 1] = readTier(tierIndex)
 				end
-				instance.bosses[#instance.bosses + 1] = { name = bossName, encounterID = encounterID }
+			elseif current and current > 0 then
+				EJ_SelectTier(current)
+				result.tiers[#result.tiers + 1] = readTier(current)
+			else
+				result.tiers[#result.tiers + 1] = readTier(nil)
 			end
-			tier.raids[#tier.raids + 1] = instance
-		end
-		for index = 1, 200 do
-			if not EJ_GetInstanceByIndex(index, false) then
-				break
-			end
-			tier.dungeons = index
-		end
-		result.tiers[#result.tiers + 1] = tier
-	end
-	local ok, err = pcall(function()
-		local current = EJ_GetCurrentTier and EJ_GetCurrentTier()
-		if result.numTiers == 0 then
-			-- No tiers: whatever the journal gives without selecting one.
-			readTier(nil)
-		end
-		for tierIndex = 1, result.numTiers do
-			EJ_SelectTier(tierIndex)
-			readTier(tierIndex)
+		end)
+		if not ok then
+			result.errors[#result.errors + 1] = "by tier: " .. tostring(err)
 		end
 		if current and current > 0 then
-			EJ_SelectTier(current)
+			pcall(EJ_SelectTier, current)
 		end
-	end)
-	if not ok then
-		result.error = tostring(err)
 	end
+
+	-- Way 2: by instance ID, when way 1 found no raid.
+	result.method = "tier"
+	if countRaids(result.tiers) == 0 then
+		local ok, tierOrErr = pcall(scanIds)
+		if ok then
+			result.tiers = { tierOrErr }
+			result.method = "id"
+		else
+			result.errors[#result.errors + 1] = "by id: " .. tostring(tierOrErr)
+		end
+	end
+
 	SoTDB.raid.journal = result
-	local raids, bosses = 0, 0
-	for _, tier in ipairs(result.tiers) do
-		for _, instance in ipairs(tier.raids) do
-			raids = raids + 1
-			bosses = bosses + #instance.bosses
-		end
-	end
-	ns.Print("Encounter Journal: %d tiers (%d reported), %d raids, %d bosses%s. Saved for SoT (/reload writes it).",
-		#result.tiers, result.numTiers, raids, bosses, result.error and (" - error: " .. result.error) or "")
+	local raids, bosses = countRaids(result.tiers)
+	ns.Print("Encounter Journal (%s): %d raids, %d bosses (%d tiers reported, current %s)%s. Saved for SoT (/reload writes it).",
+		result.method == "id" and "by instance ID" or "by tier", raids, bosses, result.numTiers, tostring(current),
+		#result.errors > 0 and (" - " .. table.concat(result.errors, "; ")) or "")
 	for _, tier in ipairs(result.tiers) do
 		for _, instance in ipairs(tier.raids) do
 			print(string.format("  %s: %s (%d bosses)", tostring(tier.name), tostring(instance.name), #instance.bosses))
