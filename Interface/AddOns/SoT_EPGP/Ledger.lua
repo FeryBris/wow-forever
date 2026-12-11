@@ -4,6 +4,8 @@
 -- kind: "boss" (EP for a kill), "bench" (EP for a kill, on the bench),
 -- "ep" / "gp" (by hand), "loot" (GP for an RCLootCouncil award),
 -- "decay", "undo" (reverses the row in ref).
+-- name is the main when the player is a linked alt; char is then the alt
+-- (ns.MainOf, Core.lua).
 -- Rows are never changed or deleted: a mistake is undone by a new row.
 
 local _, ns = ...
@@ -80,8 +82,9 @@ function Ledger:PR(ep, gp, settings)
 	return ep / divisor
 end
 
+-- A linked alt answers with its main's standing.
 function Ledger:StandingOf(name)
-	return self:Standings()[ns.CanonicalName(name)] or { ep = 0, gp = 0, pr = self:PR(0, 0) }
+	return self:Standings()[ns.MainOf(name)] or { ep = 0, gp = 0, pr = self:PR(0, 0) }
 end
 
 function Ledger:LatestTime()
@@ -95,14 +98,18 @@ function Ledger:LatestTime()
 end
 
 local function base(kind, name, fields)
+	local char = ns.CanonicalName(name)
 	local row = {
 		t = GetServerTime(),
-		name = ns.CanonicalName(name),
+		name = ns.MainOf(char),
 		ep = 0,
 		gp = 0,
 		kind = kind,
 		by = ns.PlayerName(),
 	}
+	if row.name ~= char then
+		row.char = char
+	end
 	for k, v in pairs(fields or {}) do
 		row[k] = v
 	end
@@ -159,6 +166,8 @@ function Ledger:Undo(id)
 		return nil, "already undone"
 	end
 	local undo = base("undo", row.name, { ref = id, reason = "Undo " .. (row.reason or row.kind), itemID = row.itemID })
+	-- On the very standing the row went to, even if that name is an alt now.
+	undo.name, undo.char = row.name, row.char
 	undo.ep, undo.gp, undo.id = -row.ep, -row.gp, undoId
 	return self:Write({ undo })[1]
 end
@@ -183,4 +192,44 @@ function Ledger:Recent(name, limit)
 		end
 	end
 	return list
+end
+
+-- Links an alt to a main (officers), or removes the link (main nil). The
+-- alt's standing so far moves to the main; removing a link moves nothing
+-- back (the main keeps it). Returns the link, or nil and why not.
+function Ledger:SetAlt(alt, main)
+	alt = ns.CanonicalName(alt)
+	main = main and ns.MainOf(main) or nil
+	if not alt then
+		return nil, "no alt name"
+	end
+	if main == alt then
+		return nil, "a character can't be its own alt"
+	end
+	if main and next(ns.AltsOf(alt)) then
+		return nil, alt .. " is a main with alts of its own"
+	end
+	-- Newer than the link we have, even within the same second (newest t
+	-- wins on every client).
+	local old = ns.db.alts[alt]
+	local t = math.max(GetServerTime(), (old and old.t or 0) + 1)
+	local link = { main = main or false, by = ns.PlayerName(), t = t }
+	ns.db.alts[alt] = link
+	-- What the alt had so far moves to the main: two rows, so the history
+	-- shows it and it can be undone.
+	local had = main and self:Standings()[alt]
+	if had and (had.ep ~= 0 or had.gp ~= 0) then
+		local id = self:NewId("alt")
+		local reason = "Alt " .. alt .. " linked to " .. main
+		local from = base("ep", alt, { reason = reason })
+		from.name, from.char = alt, nil
+		from.ep, from.gp, from.id = -had.ep, -had.gp, id .. ":from"
+		local to = base("ep", main, { reason = reason })
+		to.char = alt
+		to.ep, to.gp, to.id = had.ep, had.gp, id .. ":to"
+		self:Write({ from, to })
+	end
+	ns.Changed()
+	ns.Sync:SendValue("alt", alt, link)
+	return link
 end

@@ -5,9 +5,20 @@
 --   E  new rows                       (officers -> guild)
 --   V  a boss EP / item price         (officers -> guild)
 --   S  settings                       (officers -> guild)
---   Q  "rows since t?"                (anyone, at login)
---   R  the answer: rows, values, settings (one officer answers)
+--   Q  "rows since t?" + a digest of our ledger per month (anyone, at login)
+--   R  the answer: rows, values, alts, settings (one officer answers), in
+--      parts of CHUNK rows
 -- Only an officer's E / V / S / R is accepted; ids keep rows unique.
+--
+-- Not everything every time: the digest is, per month (UTC), the row count
+-- and a sum of the ids' hashes (order doesn't matter). The answerer sends
+-- the last day plus only the months whose digest differs from the asker's;
+-- an officer who already has everything gets almost nothing, one away for
+-- weeks gets just those weeks (before, only the last day - older rows they
+-- missed never came). The answer carries the answerer's digest too, and
+-- the asker sends back (E) the rows of months where it still differs - rows
+-- only the asker had. A new officer (empty ledger) still gets every row.
+-- A Q without a digest (an older version) gets rows since t, as before.
 -- During chat messaging lockdown (12.0: C_ChatInfo.InChatMessagingLockdown,
 -- doc) messages wait in a queue.
 
@@ -15,6 +26,7 @@ local _, ns = ...
 
 local PREFIX = "SoTEPGP"
 local QUERY_OVERLAP = 86400 -- ask for a day more than our newest row
+local CHUNK = 150 -- rows per R message
 
 -- Our own object with AceComm embedded, so the registration is ours alone.
 local comm = LibStub("AceComm-3.0"):Embed({})
@@ -25,7 +37,7 @@ local Sync = {}
 ns.Sync = Sync
 
 local queue = {}
-local answered = {} -- query id -> someone already answered
+local answered = {} -- query id -> the officer whose answer we take
 
 local function locked()
 	return C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()
@@ -72,13 +84,51 @@ function Sync:SendSettings()
 	self:Send({ k = "S", settings = ns.Settings() })
 end
 
-function Sync:Query()
-	local since = math.max(0, ns.Ledger:LatestTime() - QUERY_OVERLAP)
-	self:Send({ k = "Q", since = since, q = ns.PlayerName() .. ":" .. GetServerTime() })
+-- A row id's hash: a stable number from its characters.
+local function hash(id)
+	local h = 0
+	for i = 1, #id do
+		h = (h * 31 + id:byte(i)) % 2147483647
+	end
+	return h
 end
 
+local function month(t)
+	return date("!%Y-%m", t)
+end
+
+-- month -> { n = rows, h = sum of id hashes }
+function Sync:Digest()
+	local out = {}
+	for id, row in pairs(ns.db.entries) do
+		local m = month(row.t)
+		local d = out[m]
+		if not d then
+			d = { n = 0, h = 0 }
+			out[m] = d
+		end
+		d.n = d.n + 1
+		d.h = (d.h + hash(id)) % 2147483647
+	end
+	return out
+end
+
+local function differs(a, b)
+	return not a or not b or a.n ~= b.n or a.h ~= b.h
+end
+
+local myQuery -- the id of our last Q
+
+function Sync:Query()
+	local since = math.max(0, ns.Ledger:LatestTime() - QUERY_OVERLAP)
+	myQuery = ns.PlayerName() .. ":" .. GetServerTime()
+	self:Send({ k = "Q", since = since, q = myQuery, b = self:Digest() })
+end
+
+local VALUE_LISTS = { boss = "bossValues", item = "itemValues", alt = "alts" }
+
 local function mergeValue(kind, key, entry)
-	local list = kind == "boss" and ns.db.bossValues or ns.db.itemValues
+	local list = ns.db[VALUE_LISTS[kind] or "itemValues"]
 	local current = list[key]
 	if type(entry) == "table" and (not current or (entry.t or 0) > (current.t or 0)) then
 		list[key] = entry
@@ -101,24 +151,69 @@ local function mergeSettings(incoming, sender)
 	ns.Changed()
 end
 
+-- The rows a query asks for: since its time, plus every month whose
+-- digest differs from ours (a query with a digest).
+function Sync:RowsFor(query)
+	local since = query.since or 0
+	local theirs = type(query.b) == "table" and query.b or nil
+	local mine = theirs and self:Digest()
+	local rows = {}
+	for _, row in pairs(ns.db.entries) do
+		if row.t >= since or (theirs and differs(mine[month(row.t)], theirs[month(row.t)])) then
+			rows[#rows + 1] = row
+		end
+	end
+	table.sort(rows, function(a, b)
+		return a.id < b.id
+	end)
+	return rows
+end
+
 local function answer(query)
 	if answered[query.q] then
 		return
 	end
+	local rows = Sync:RowsFor(query)
+	local parts = math.max(1, math.ceil(#rows / CHUNK))
+	for part = 1, parts do
+		local chunk = {}
+		for i = (part - 1) * CHUNK + 1, math.min(part * CHUNK, #rows) do
+			chunk[#chunk + 1] = rows[i]
+		end
+		local message = { k = "R", q = query.q, rows = chunk, part = part, parts = parts }
+		if part == parts then
+			-- Values, alts, settings and our digest ride on the last part.
+			message.bossValues = ns.db.bossValues
+			message.itemValues = ns.db.itemValues
+			message.alts = ns.db.alts
+			message.settings = ns.Settings()
+			message.b = Sync:Digest()
+		end
+		Sync:Send(message)
+	end
+end
+
+-- After the whole answer: our rows of months where we still differ from
+-- the answerer are rows it lacks - send them (ids keep them unique).
+local function pushBack(theirs)
+	local mine = Sync:Digest()
 	local rows = {}
-	for _, row in pairs(ns.db.entries) do
-		if row.t >= (query.since or 0) then
+	for id, row in pairs(ns.db.entries) do
+		local m = month(row.t)
+		if differs(mine[m], theirs[m]) then
 			rows[#rows + 1] = row
 		end
 	end
-	Sync:Send({
-		k = "R",
-		q = query.q,
-		rows = rows,
-		bossValues = ns.db.bossValues,
-		itemValues = ns.db.itemValues,
-		settings = ns.Settings(),
-	})
+	if #rows > 0 then
+		for i = 1, #rows, CHUNK do
+			local chunk = {}
+			for j = i, math.min(i + CHUNK - 1, #rows) do
+				chunk[#chunk + 1] = rows[j]
+			end
+			Sync:SendEntries(chunk)
+		end
+	end
+	return #rows
 end
 
 function Sync:OnMessage(text, sender)
@@ -153,7 +248,12 @@ function Sync:OnMessage(text, sender)
 	elseif message.k == "S" then
 		mergeSettings(message.settings, sender)
 	elseif message.k == "R" then
-		answered[message.q or ""] = true
+		-- One officer's answer is taken (all its parts); others stop theirs.
+		local q = message.q or ""
+		if answered[q] and answered[q] ~= sender then
+			return
+		end
+		answered[q] = sender
 		if type(message.rows) == "table" then
 			ns.Ledger:Add(message.rows)
 		end
@@ -163,8 +263,14 @@ function Sync:OnMessage(text, sender)
 		for key, entry in pairs(message.itemValues or {}) do
 			mergeValue("item", key, entry)
 		end
+		for key, entry in pairs(message.alts or {}) do
+			mergeValue("alt", key, entry)
+		end
 		mergeSettings(message.settings, sender)
 		ns.Changed()
+		if q == myQuery and type(message.b) == "table" and ns.IsOfficer() then
+			pushBack(message.b)
+		end
 	end
 end
 

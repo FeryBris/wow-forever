@@ -23,7 +23,7 @@ local function addLines(tooltip)
 	if not name then
 		return
 	end
-	name = ns.CanonicalName(name)
+	name = ns.MainOf(name)
 	local s = ns.Ledger:Standings()[name]
 	if not s and not ns.IsGuildMember(name) then
 		return

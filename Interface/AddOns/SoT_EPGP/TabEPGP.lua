@@ -81,13 +81,18 @@ function Tab:Data()
 		-- Only max level: the level comes from the roster, so players outside
 		-- the guild aren't shown then.
 		if (not inRaid or inRaid[name]) and (not maxLevel or (member and member.level == maxLevel)) then
-			local s = standings[name] or zero
+			-- A linked alt shows its main's standing, the main in brackets.
+			local main = ns.MainOf(name)
+			local s = standings[main] or zero
 			local empty = s.ep == 0 and s.gp == 0
 			rows[#rows + 1] = {
 				name = name,
 				rankName = member and member.rankName or "",
 				cols = {
-					{ value = name, color = ns.ClassColor(member and member.classFile) or ns.GREY },
+					{
+						value = main ~= name and (name .. " (" .. main .. ")") or name,
+						color = ns.ClassColor(member and member.classFile) or ns.GREY,
+					},
 					{ value = member and member.rankIndex or 99 },
 					{ value = s.ep, color = color(s.ep, empty, EP_COLOR) },
 					{ value = s.gp, color = color(s.gp, empty, GP_COLOR) },

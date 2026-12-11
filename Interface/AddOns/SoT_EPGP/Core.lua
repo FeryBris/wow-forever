@@ -43,6 +43,9 @@ function ns.InitDB()
 	db.entries = db.entries or {}
 	db.bossValues = db.bossValues or {} -- [boss name] = { value, by, t }
 	db.itemValues = db.itemValues or {} -- [itemID] = { value, by, t }
+	-- [alt] = { main, by, t }; main false = the link was removed. Synced like
+	-- the values (Sync.lua); newest t wins.
+	db.alts = db.alts or {}
 	db.prefs = db.prefs or {} -- this account's own choices (Announce.lua), not synced
 	db.settings = db.settings or {}
 	for key, value in pairs(ns.DEFAULTS) do
@@ -56,6 +59,30 @@ end
 
 function ns.Settings()
 	return ns.db.settings
+end
+
+-- Main / alt sharing: an alt's EP and GP are written under its main's name
+-- (the row keeps the alt in `char`), so they share one standing. Only from
+-- the link on - older rows stay where they were.
+function ns.MainOf(name)
+	name = ns.CanonicalName(name)
+	local link = name and ns.db and ns.db.alts[name]
+	if link and link.main then
+		return link.main
+	end
+	return name
+end
+
+-- The alts linked to a main, sorted.
+function ns.AltsOf(main)
+	local out = {}
+	for alt, link in pairs(ns.db.alts) do
+		if link.main == main then
+			out[#out + 1] = alt
+		end
+	end
+	table.sort(out)
+	return out
 end
 
 function ns.PlayerName()

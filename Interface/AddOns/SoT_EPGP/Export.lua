@@ -6,7 +6,9 @@
 -- {
 --   format = 1, guild, exportedAt, exportedBy,
 --   settings = { baseGp, minEp, decayPercent, bossEp, benchPercent },
---   entries = [ { id, at, character, ep, gp, kind, reason, boss, encounterId, difficulty, itemId, by } ],
+--   entries = [ { id, at, character, alt, ep, gp, kind, reason, boss, encounterId, difficulty, itemId, by } ],
+--     (character = the main when an alt got it; alt = that alt, else absent)
+--   alts = [ { alt, main, by, at } ],
 --   bossValues = [ { boss, value, by, at } ],
 --   itemValues = [ { itemId, value, by, at } ],
 -- }
@@ -24,6 +26,7 @@ function Export:Build()
 			id = row.id,
 			at = row.t,
 			character = row.name,
+			alt = row.char,
 			ep = row.ep,
 			gp = row.gp,
 			kind = row.kind,
@@ -48,6 +51,15 @@ function Export:Build()
 			itemValues[#itemValues + 1] = { itemId = tonumber(itemID), value = entry.value, by = entry.by, at = entry.t }
 		end
 	end
+	local alts = {}
+	for alt, link in pairs(ns.db.alts) do
+		if link.main then
+			alts[#alts + 1] = { alt = alt, main = link.main, by = link.by, at = link.t }
+		end
+	end
+	table.sort(alts, function(a, b)
+		return a.alt < b.alt
+	end)
 	return ns.EncodeJSON({
 		format = 1,
 		guild = GetGuildInfo("player"),
@@ -63,6 +75,7 @@ function Export:Build()
 		entries = entries,
 		bossValues = bossValues,
 		itemValues = itemValues,
+		alts = alts,
 	})
 end
 
