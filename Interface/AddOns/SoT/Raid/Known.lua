@@ -117,6 +117,10 @@ end
 --   2. by instance ID: EJ_GetInstanceInfo(id) for ids 1..SCAN_IDS - name and,
 --      12th value, isRaid (doc) - no tier needed. The journal shows raids
 --      the tier list doesn't give (owner, 2026-12-11).
+-- Both read nothing until the journal is "open": the real journal window
+-- calls C_EncounterJournal.OnOpen() (and InitalizeSelectedTier - Blizzard's
+-- spelling) when shown; we do the same and OnClose() after (2026-12-11: by
+-- ID found 0 instances, 0 errors - every EJ_GetInstanceInfo was empty).
 -- Bosses: EJ_GetEncounterInfoByIndex(index, instanceID) -> name,
 -- description, encounterID (takes the instance, no selection needed).
 local SCAN_IDS = 3000
@@ -207,7 +211,12 @@ function Known:Journal()
 			pcall(load, "Blizzard_EncounterJournal")
 		end
 	end
-	local result = { t = GetServerTime(), tiers = {}, numTiers = EJ_GetNumTiers() or 0, errors = {} }
+	local CEJ = C_EncounterJournal
+	local opened = CEJ and CEJ.OnOpen and pcall(CEJ.OnOpen)
+	if CEJ and CEJ.InitalizeSelectedTier then
+		pcall(CEJ.InitalizeSelectedTier)
+	end
+	local result = { t = GetServerTime(), tiers = {}, numTiers = EJ_GetNumTiers() or 0, errors = {}, opened = opened and true or false }
 	local current = EJ_GetCurrentTier and EJ_GetCurrentTier()
 	result.currentTier = current
 
@@ -246,6 +255,33 @@ function Known:Journal()
 		end
 	end
 
+	if opened and CEJ.OnClose then
+		pcall(CEJ.OnClose)
+	end
+
+	-- Nothing at all: what Forever's own journal (/dj, the built-in
+	-- ForeverDungeonJournal) leaves in _G, to find where its data lives.
+	if countRaids(result.tiers) == 0 then
+		result.globals = {}
+		for key, value in pairs(_G) do
+			if type(key) == "string" and (key:find("DungeonJournal") or key:find("^FDJ") or key:find("ForeverJournal")) then
+				local info = key .. ":" .. type(value)
+				if type(value) == "table" then
+					local keys = {}
+					for k in pairs(value) do
+						if #keys >= 12 then
+							break
+						end
+						keys[#keys + 1] = tostring(k)
+					end
+					info = info .. "{" .. table.concat(keys, ",") .. "}"
+				end
+				result.globals[#result.globals + 1] = info
+			end
+		end
+		table.sort(result.globals)
+	end
+
 	-- What the journal says about where we stand (a raid or dungeon we're in).
 	local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
 	if EJ_GetInstanceForMap and mapID then
@@ -276,6 +312,10 @@ function Known:Journal()
 			print("  first instances: " .. table.concat(byId.sample, ", "))
 		end
 	end
+	if result.globals and #result.globals > 0 then
+		print("  journal globals: " .. table.concat(result.globals, "  "))
+	end
+	print(string.format("  journal opened (C_EncounterJournal.OnOpen): %s", tostring(result.opened)))
 	if result.here then
 		print(string.format("  here: map %s -> journal instance %s %s (%s bosses)", tostring(result.here.mapID),
 			tostring(result.here.instanceID), tostring(result.here.name), tostring(result.here.bosses)))
