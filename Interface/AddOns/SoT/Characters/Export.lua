@@ -533,6 +533,7 @@ end
 
 ---------------------------------------------------------------------------
 local lastSaveAt = 0 -- GetTime() of the last save
+local unsaved -- a noisy event's save left out (ScheduleSave)
 
 local function InTargetGuild()
 	local guildName = GetGuildInfo("player")
@@ -630,27 +631,71 @@ local function Save(trigger)
 	character.trigger = trigger
 	character.quests = ns.QuestsForExport and ns.QuestsForExport(character.name) or nil
 	lastSaveAt = GetTime()
+	unsaved = nil
 	SoTDB.chars.characters = SoTDB.chars.characters or {}
 	KeepHiddenStats(character, SoTDB.chars.characters[character.name])
 	SoTDB.chars.characters[character.name] = character
-	SoTDB.chars.json = ns.EncodeJSON(SoTDB.chars.characters)
+	-- The JSON for the Companion is built at logout / reload (below): the
+	-- file reaches the disk only then, and encoding every character took
+	-- ~15 ms (2 characters, measured) - a hitch on every save.
 	return true, character
 end
 ns.SaveCharacter = Save
 
+-- Events that come all the time while questing or farming (each kill, each
+-- loot): a save at most every NOISY_EVERY seconds; one left out is taken
+-- at logout.
+local NOISY = { PLAYER_XP_UPDATE = true, PLAYER_MONEY = true, CURRENCY_DISPLAY_UPDATE = true }
+local NOISY_EVERY = 60
+
 local pending = false
+local afterCombat -- a save asked for in combat, taken when it ends
 local function ScheduleSave(trigger)
 	-- Events caused by our own save (e.g. UPDATE_FACTION after expanding
 	-- reputation headers) must not schedule the next one.
 	if pending or GetTime() - lastSaveAt < 2 then
 		return
 	end
+	if NOISY[trigger] and GetTime() - lastSaveAt < NOISY_EVERY then
+		unsaved = unsaved or trigger
+		return
+	end
+	-- Never in combat: a save reads gear, talents and stats in one go.
+	if InCombatLockdown() then
+		afterCombat = afterCombat or trigger
+		return
+	end
 	pending = true
 	C_Timer.After(DEBOUNCE, function()
 		pending = false
+		if InCombatLockdown() then
+			afterCombat = afterCombat or trigger
+			return
+		end
 		Save(trigger)
 	end)
 end
+
+ns.On("PLAYER_REGEN_ENABLED", function()
+	if afterCombat then
+		local trigger = afterCombat
+		afterCombat = nil
+		ScheduleSave(trigger)
+	end
+end)
+
+-- The file is written now: the last changes, then the Companion's JSON.
+ns.On("PLAYER_LOGOUT", function()
+	if unsaved or afterCombat then
+		Save("PLAYER_LOGOUT")
+	end
+	if SoTDB.chars and SoTDB.chars.characters then
+		local ok, json = pcall(ns.EncodeJSON, SoTDB.chars.characters)
+		if ok then
+			SoTDB.chars.json = json
+		end
+	end
+end)
 ns.ScheduleSave = ScheduleSave -- Quests.lua: after the scan and each hand-in
 
 ---------------------------------------------------------------------------

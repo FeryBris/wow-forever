@@ -212,11 +212,17 @@ SlashCmdList.SOTEPGP = function(input)
 			return
 		end
 		local pct = ns.Settings().decayPct
-		if rest ~= "confirm" then
+		local done = ns.Ledger:DecayThisWeek()
+		if done and rest ~= "force" then
+			ns.Print("%s already decayed this week (%s, %d players). Again on purpose: /sotepgp decay force",
+				tostring(done.by or "?"), date("%a %H:%M", done.t), done.rows)
+			return
+		end
+		if rest ~= "confirm" and rest ~= "force" then
 			ns.Print("this takes %d %% of everyone's EP and GP. /sotepgp decay confirm", pct)
 			return
 		end
-		local rows = ns.Ledger:Decay(pct)
+		local rows = ns.Ledger:Decay(pct, rest == "force")
 		ns.Announce("action", "%d %% decay: %d players.", pct, #rows)
 	else
 		local name = (command .. " " .. rest):gsub("%s+$", "")

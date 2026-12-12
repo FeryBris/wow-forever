@@ -169,6 +169,31 @@ function Sync:RowsFor(query)
 	return rows
 end
 
+-- Who answers a query: the online officer first by name (not the asker).
+-- Everyone works it out the same way from the roster, so one answers at
+-- once and the rest stand by - before, each officer online answered after
+-- 2-6 s, and a long answer takes longer than that to arrive, so several
+-- full answers went to the whole guild.
+function Sync:Answerer(asker)
+	local officerRank = ns.Settings().officerRank or 1
+	local best
+	for i = 1, GetNumGuildMembers() or 0 do
+		local name, _, rankIndex, _, _, _, _, _, online = GetGuildRosterInfo(i)
+		if name and online and not ns.IsSecret(name, rankIndex, online) and rankIndex <= officerRank then
+			name = ns.CanonicalName(name)
+			if name ~= asker and (not best or name < best) then
+				best = name
+			end
+		end
+	end
+	return best
+end
+
+local FIRST_DELAY = 1
+-- The others answer only if nobody has by then (the first one offline,
+-- with an empty ledger, or its answer lost).
+local STANDBY_DELAY = 30
+
 local function answer(query)
 	if answered[query.q] then
 		return
@@ -228,9 +253,10 @@ function Sync:OnMessage(text, sender)
 	local fromOfficer = ns.IsOfficer(sender)
 
 	if message.k == "Q" then
-		-- One officer answers: wait a moment, unless someone else did.
+		-- One officer answers (Answerer); the others only if it doesn't.
 		if ns.IsOfficer() and next(ns.db.entries) then
-			C_Timer.After(2 + math.random() * 4, function()
+			local first = Sync:Answerer(sender) == ns.PlayerName()
+			C_Timer.After(first and FIRST_DELAY or (STANDBY_DELAY + math.random() * 10), function()
 				answer(message)
 			end)
 		end

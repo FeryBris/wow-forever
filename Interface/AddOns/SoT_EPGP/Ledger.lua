@@ -21,15 +21,46 @@ function Ledger:NewId(prefix)
 	return string.format("%s:%d:%s:%d", prefix, GetServerTime(), ns.PlayerName() or "?", counter)
 end
 
+-- A number the ledger can add up: not nil, NaN or infinite.
+local function finite(v)
+	v = tonumber(v)
+	return v and v == v and v > -1e9 and v < 1e9 and v or nil
+end
+
+-- A server time (seconds since 1970), up to the year 2100.
+local function timestamp(v)
+	v = tonumber(v)
+	return v and v == v and v > 0 and v < 4102444800 and v or nil
+end
+
+-- A row every client can sum, sort and show. One without a time or with
+-- a broken amount (a bug, an old version) would be kept for good and break
+-- the ledger on every client that stored it - it is never stored.
+function Ledger:Valid(row)
+	return type(row) == "table"
+		and type(row.id) == "string" and row.id ~= ""
+		and type(row.name) == "string" and row.name ~= ""
+		and (row.kind == nil or type(row.kind) == "string")
+		and timestamp(row.t) ~= nil
+		and (row.ep == nil or finite(row.ep) ~= nil)
+		and (row.gp == nil or finite(row.gp) ~= nil)
+end
+
 -- Stores rows not seen yet. Returns the rows that were new.
 function Ledger:Add(rows)
 	local added = {}
+	if type(rows) ~= "table" then
+		return added
+	end
 	for _, row in ipairs(rows) do
-		if type(row) == "table" and row.id and row.name and not ns.db.entries[row.id] then
-			row.ep = tonumber(row.ep) or 0
-			row.gp = tonumber(row.gp) or 0
+		if self:Valid(row) and not ns.db.entries[row.id] then
+			row.t = timestamp(row.t)
+			row.ep = finite(row.ep) or 0
+			row.gp = finite(row.gp) or 0
 			ns.db.entries[row.id] = row
 			added[#added + 1] = row
+		elseif type(row) == "table" and not ns.db.entries[row.id or ""] then
+			ns.droppedRows = (ns.droppedRows or 0) + 1
 		end
 	end
 	if #added > 0 then
@@ -138,9 +169,30 @@ function Ledger:Adjust(name, ep, gp, reason, fields)
 	return self:Write({ row })[1]
 end
 
+-- The week a decay belongs to (UTC, weeks from Monday).
+function Ledger:DecayWeek(t)
+	return date("!%Y-W%W", t or GetServerTime())
+end
+
+-- The decay already done this week, if any: { by, t, rows }.
+function Ledger:DecayThisWeek()
+	local prefix = "decay:" .. self:DecayWeek() .. ":"
+	local found
+	for id, row in pairs(ns.db.entries) do
+		if id:sub(1, #prefix) == prefix then
+			found = found or { by = row.by, t = row.t, rows = 0 }
+			found.rows = found.rows + 1
+		end
+	end
+	return found
+end
+
 -- Decay: everyone with a standing loses pct % of EP and GP, as rows.
-function Ledger:Decay(pct)
-	local prefix = self:NewId("decay")
+-- One decay a week: its ids are the week's, so a second click, or two
+-- officers deciding at once, write the same rows once. extra: a further
+-- decay in the same week, on purpose (/sotepgp decay force).
+function Ledger:Decay(pct, extra)
+	local prefix = extra and self:NewId("decay") or ("decay:" .. self:DecayWeek())
 	local rows = {}
 	for name, s in pairs(self:Standings()) do
 		local ep = -math.floor(s.ep * pct / 100)

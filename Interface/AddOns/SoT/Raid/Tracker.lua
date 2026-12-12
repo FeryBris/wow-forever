@@ -712,7 +712,7 @@ frame:RegisterEvent("ENCOUNTER_END")
 frame:RegisterEvent("CHAT_MSG_LOOT")
 frame:RegisterEvent("PLAYER_LOGOUT")
 
-frame:SetScript("OnEvent", function(_, event, ...)
+local function onEvent(event, ...)
 	if event == "ADDON_LOADED" then
 		if ... ~= "SoT" then
 			return
@@ -744,6 +744,29 @@ frame:SetScript("OnEvent", function(_, event, ...)
 		-- RCLootCouncil's history can arrive after a raid finished (late
 		-- awards, a council member's sync): rebuild the recent loot exports.
 		ns.Export:RefreshRecent()
+	end
+end
+
+-- One event's error doesn't stop the recording: it is reported once per
+-- session in chat and kept in the debug log (/sotraid debug), and the next
+-- events are handled as usual.
+local reported = {}
+frame:SetScript("OnEvent", function(_, event, ...)
+	local ok, err = pcall(onEvent, event, ...)
+	if ok then
+		return
+	end
+	err = tostring(err)
+	local log = SoTDB and SoTDB.raid and SoTDB.raid.debugLog
+	if log then
+		log[#log + 1] = date("%Y-%m-%d %H:%M:%S") .. " ERROR " .. event .. " | " .. err
+		while #log > 200 do
+			table.remove(log, 1)
+		end
+	end
+	if not reported[err] then
+		reported[err] = true
+		ns.Print("raid tracking hit an error on %s (kept recording): %s", event, err)
 	end
 end)
 

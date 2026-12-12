@@ -55,6 +55,13 @@ function ns.InitDB()
 	end
 	db.settings.t = db.settings.t or 0
 	ns.db = db
+	-- Rows stored before Ledger:Valid existed that it would refuse.
+	for id, row in pairs(db.entries) do
+		if not ns.Ledger:Valid(row) then
+			db.entries[id] = nil
+			ns.droppedRows = (ns.droppedRows or 0) + 1
+		end
+	end
 end
 
 function ns.Settings()
