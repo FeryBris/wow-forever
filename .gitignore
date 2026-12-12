@@ -23,3 +23,7 @@
 
 # Python cache (tools/)
 __pycache__/
+
+# Written by SoT Companion from the website on every refresh (GET
+# /addon-data) - local data, never committed. The addon copes without it.
+/Interface/AddOns/SoT/WebData.lua
