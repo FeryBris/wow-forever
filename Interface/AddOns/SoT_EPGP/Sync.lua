@@ -39,6 +39,11 @@ ns.Sync = Sync
 local queue = {}
 local answered = {} -- query id -> the officer whose answer we take
 
+-- What the window's status line shows (Sync:StatusText): our last query,
+-- the officer whose answer we took and when, rows that came in.
+local state = {}
+Sync.state = state
+
 local function locked()
 	return C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()
 end
@@ -65,6 +70,48 @@ local function flush()
 	while #queue > 0 do
 		comm:SendCommMessage(PREFIX, table.remove(queue, 1), "GUILD", nil, "BULK")
 	end
+end
+
+-- Messages waiting to be sent (chat messaging lockdown, or not in a guild).
+function Sync:Waiting()
+	return #queue
+end
+
+local function ago(t)
+	local s = math.max(0, GetServerTime() - t)
+	if s < 60 then
+		return "just now"
+	elseif s < 3600 then
+		return string.format("%d min ago", math.floor(s / 60))
+	elseif s < 86400 then
+		return string.format("%d h ago", math.floor(s / 3600))
+	end
+	return string.format("%d d ago", math.floor(s / 86400))
+end
+
+-- One line for the window: synced with whom and when, or why not yet.
+function Sync:StatusText()
+	local parts = {}
+	if state.answerFrom then
+		parts[#parts + 1] = string.format("synced with %s %s (%d rows)", state.answerFrom, ago(state.answerAt),
+			state.answerRows or 0)
+	elseif state.queryAt then
+		if GetServerTime() - state.queryAt < 60 then
+			parts[#parts + 1] = "asking officers for the standings..."
+		else
+			parts[#parts + 1] = "no officer answered - nobody online with the ledger"
+		end
+	else
+		parts[#parts + 1] = "not synced yet"
+	end
+	if state.lastFrom and state.lastAt > (state.answerAt or 0) then
+		parts[#parts + 1] = string.format("last change from %s %s", state.lastFrom, ago(state.lastAt))
+	end
+	if #queue > 0 then
+		parts[#parts + 1] = string.format("%d message%s waiting%s", #queue, #queue == 1 and "" or "s",
+			locked() and " (chat lockdown)" or "")
+	end
+	return table.concat(parts, "   ")
 end
 
 function Sync:Send(message)
@@ -122,6 +169,7 @@ local myQuery -- the id of our last Q
 function Sync:Query()
 	local since = math.max(0, ns.Ledger:LatestTime() - QUERY_OVERLAP)
 	myQuery = ns.PlayerName() .. ":" .. GetServerTime()
+	state.queryAt = GetServerTime()
 	self:Send({ k = "Q", since = since, q = myQuery, b = self:Digest() })
 end
 
@@ -265,6 +313,9 @@ function Sync:OnMessage(text, sender)
 	if not fromOfficer then
 		return
 	end
+	if message.k ~= "R" then
+		state.lastFrom, state.lastAt = sender, GetServerTime()
+	end
 	if message.k == "E" and type(message.rows) == "table" then
 		ns.Ledger:Add(message.rows)
 	elseif message.k == "V" then
@@ -282,6 +333,13 @@ function Sync:OnMessage(text, sender)
 		answered[q] = sender
 		if type(message.rows) == "table" then
 			ns.Ledger:Add(message.rows)
+		end
+		if q == myQuery then
+			if (message.part or 1) == 1 then
+				state.answerRows = 0
+			end
+			state.answerFrom, state.answerAt = sender, GetServerTime()
+			state.answerRows = (state.answerRows or 0) + (type(message.rows) == "table" and #message.rows or 0)
 		end
 		for key, entry in pairs(message.bossValues or {}) do
 			mergeValue("boss", key, entry)
@@ -304,7 +362,10 @@ function Sync:Init()
 	comm:RegisterComm(PREFIX, function(_, text, _, sender)
 		Sync:OnMessage(text, sender)
 	end)
-	C_Timer.NewTicker(10, flush)
+	C_Timer.NewTicker(10, function()
+		flush()
+		ns.Window:UpdateStatus() -- "5 min ago", the queue
+	end)
 	-- After login the guild roster (officer ranks) needs a moment.
 	C_Timer.After(15, function()
 		if IsInGuild() then

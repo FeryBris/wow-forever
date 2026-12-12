@@ -114,8 +114,40 @@ end
 
 function Tab:Status()
 	local settings = ns.Settings()
-	return string.format("PR = EP / (GP + %d)   min EP %d   decay %d %%   boss EP %d   bench %d %%",
-		settings.baseGP, settings.minEP, settings.decayPct, settings.bossEP, settings.benchPct)
+	return string.format("PR = EP / (GP + %d)   min EP %d   decay %d %%   boss EP %d   bench %d %%   |   %s",
+		settings.baseGP, settings.minEP, settings.decayPct, settings.bossEP, settings.benchPct, ns.Sync:StatusText())
+end
+
+local HISTORY = 10
+
+-- Hover on a row: the main's last rows (what /sotepgp show prints).
+function Tab:HistoryTooltip(owner, name)
+	local main = ns.MainOf(name)
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:AddLine(main ~= name and (name .. " - alt of " .. main) or name)
+	local rows = ns.Ledger:Recent(main, HISTORY + 1)
+	for i = 1, math.min(#rows, HISTORY) do
+		local row = rows[i]
+		local what = row.link or row.reason or row.boss or row.kind or ""
+		if row.char and row.char ~= main then
+			what = what .. " (" .. row.char .. ")"
+		end
+		local amounts = {}
+		if row.ep ~= 0 then
+			amounts[#amounts + 1] = string.format("|cff4de64d%+d EP|r", row.ep)
+		end
+		if row.gp ~= 0 then
+			amounts[#amounts + 1] = string.format("|cffff8c33%+d GP|r", row.gp)
+		end
+		GameTooltip:AddDoubleLine(date("%m-%d %H:%M", row.t) .. "  " .. what, table.concat(amounts, " "),
+			0.85, 0.85, 0.85, 1, 1, 1)
+	end
+	if #rows == 0 then
+		GameTooltip:AddLine("No EPGP yet", 0.55, 0.55, 0.55)
+	elseif #rows > HISTORY then
+		GameTooltip:AddLine("Older: Logs tab, or /sotepgp " .. main, 0.55, 0.55, 0.55)
+	end
+	GameTooltip:Show()
 end
 
 -- Officer controls: a row click fills in the player.
@@ -197,6 +229,16 @@ function Tab:CreateControls(holder, st)
 				player:SetText(data[realrow].name)
 			end
 			return false -- let the table select / sort as usual
+		end,
+		OnEnter = function(rowFrame, _, data, _, _, realrow)
+			if realrow and data[realrow] then
+				Tab:HistoryTooltip(rowFrame, data[realrow].name)
+			end
+			return false
+		end,
+		OnLeave = function()
+			GameTooltip:Hide()
+			return false
 		end,
 	})
 	return c

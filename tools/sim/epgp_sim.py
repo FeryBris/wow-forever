@@ -1,6 +1,6 @@
 import sys, os
 from lupa import lua51
-D = sys.argv[1]
+DIR = sys.argv[1]
 FILES = ['Util.lua', 'Core.lua', 'Ledger.lua', 'Sync.lua', 'Export.lua']
 sent_kinds = []
 bus = []  # (sender, text)
@@ -46,7 +46,7 @@ ns = {}
 ''' % (player, 'true' if officer else 'false'))
     load = lua.eval('function(src, name) local f = assert(loadstring(src, name)); f("SoT_EPGP", ns) end')
     for f in FILES:
-        load(open(os.path.join(D, f)).read(), f)
+        load(open(os.path.join(DIR, f)).read(), f)
     lua.execute('ns.InitDB(); ns.Sync:Init()')
     return lua
 
@@ -206,4 +206,24 @@ del allc["Officer A"]
 for c in allc.values(): c.execute('clock = clock + 60')
 D.execute('ns.Sync:Query()'); deliver(allc)
 got = {p for p, t in sent_kinds if '"R"' in t}; print('A offline ->', got); assert got == {"Officer B"}
+
+# --- 4. sync status line (the window's status bar)
+st = D.eval('ns.Sync:StatusText()')
+print('status D:', st)
+assert st.startswith('synced with Officer B just now ('), st
+assert 'waiting' not in st
+D.execute('C_ChatInfo = { InChatMessagingLockdown = function() return true end }; ns.Sync:SendSettings()')
+st = D.eval('ns.Sync:StatusText()'); print('locked D:', st)
+assert '1 message waiting (chat lockdown)' in st
+D.execute('C_ChatInfo = nil; clock = clock + 7200')
+assert 'synced with Officer B 2 h ago' in D.eval('ns.Sync:StatusText()')
+B.execute('ns.Ledger:Adjust("Alpha One", 1, 0, "after")'); deliver(allc)
+st = D.eval('ns.Sync:StatusText()'); print('after a change:', st)
+assert 'last change from Officer B just now' in st
+E = client("Officer E")
+assert E.eval('ns.Sync:StatusText()') == 'not synced yet'
+E.execute('ns.Sync:Query()')
+assert E.eval('ns.Sync:StatusText()').startswith('asking officers')
+E.execute('clock = clock + 120')
+assert E.eval('ns.Sync:StatusText()').startswith('no officer answered')
 print('all ok')

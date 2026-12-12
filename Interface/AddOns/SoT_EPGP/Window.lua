@@ -75,6 +75,15 @@ function Window:Refresh()
 	local tab = ns.Tabs[self.current]
 	self:Fit()
 	tab:Refresh()
+	self:UpdateStatus()
+end
+
+-- Only the status line (the sync ticker: "5 min ago", waiting messages).
+function Window:UpdateStatus()
+	if not self.frame or not self.current then
+		return
+	end
+	local tab = ns.Tabs[self.current]
 	self.frame:SetStatusText(tab.Status and tab:Status() or "")
 end
 
