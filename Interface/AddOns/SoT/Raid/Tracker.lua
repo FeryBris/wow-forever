@@ -646,9 +646,11 @@ local function parseLoot(message)
 	return nil
 end
 
+-- Loot is recorded in raids only (owner, 2026-12-12): a dungeon run keeps
+-- its pulls and players, not its drops.
 function Tracker:OnChatLoot(message)
 	local raid = self:Current()
-	if not raid or type(message) ~= "string" or ns.IsSecret(message) then
+	if not raid or raid.kind == "dungeon" or type(message) ~= "string" or ns.IsSecret(message) then
 		return
 	end
 	local looter, link = parseLoot(message)
