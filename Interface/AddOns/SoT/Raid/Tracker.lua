@@ -37,10 +37,6 @@ local TRASH = "Trash mob" -- HeadCount's source for loot without a boss
 local Tracker = {}
 ns.Tracker = Tracker
 
--- The lowest item quality a dungeon run records (3: rare), whatever
--- /sotraid quality says for raids.
-local DUNGEON_MIN_QUALITY = 3
-
 local function now()
 	return GetServerTime()
 end
@@ -665,13 +661,7 @@ function Tracker:OnChatLoot(message)
 		local _, _, q = C_Item.GetItemInfo(link)
 		quality = q
 	end
-	-- Dungeons drop few epics: a dungeon run keeps rare (blue) and up too,
-	-- for its log on the website and in SoT Companion.
-	local minQuality = SoTDB.raid.settings.minQuality or 4
-	if raid.kind == "dungeon" then
-		minQuality = math.min(minQuality, DUNGEON_MIN_QUALITY)
-	end
-	if (quality or 0) < minQuality then
+	if (quality or 0) < (SoTDB.raid.settings.minQuality or 4) then
 		return
 	end
 
