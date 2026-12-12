@@ -1,0 +1,168 @@
+import sys, os, json
+from lupa import lua51
+lua = lua51.LuaRuntime(unpack_returned_tuples=True)
+A = sys.argv[1]
+lua.execute(r'''
+T = 1000000
+inst = { name = "Tanaris", type = "none", id = 1 }
+printed = {}
+handlers = {}
+function GetServerTime() return T end
+function GetTime() return T end
+function time() return T end
+function date(fmt, t) return os.date(fmt, t or T) end
+function GetInstanceInfo() return inst.name, inst.type, 1, "Normal", inst.type == "party" and 5 or 0, 0, false, inst.id end
+function IsInRaid() return false end
+function IsInGroup() return true end
+function GetNumGroupMembers() return 2 end
+function GetNumSubgroupMembers() return 1 end
+function GetRaidRosterInfo() return nil end
+local units = { player = "Blue", party1 = "Kelna" }
+function UnitName(u) return units[u], nil end
+function UnitFullName(u) return units[u], "PvP-EU" end
+function UnitClass(u) return "Warrior", "WARRIOR" end
+function UnitIsConnected() return true end
+function UnitLevel() return 60 end
+function UnitRace() return "Orc", "Orc" end
+function UnitSex() return 2 end
+function GetGuildInfo() return "Stalkers of Time" end
+function UnitIsGroupLeader() return true end
+function GetRealmName() return "" end
+function GetNormalizedRealmName() return "" end
+function GetRealZoneText() return inst.name end
+function issecretvalue() return false end
+SoTEPGP_Announce = function(kind, text) printed[#printed+1] = "GUILD: " .. text end
+print = function(s) printed[#printed+1] = "PRINT: " .. s end
+C_Timer = { NewTicker = function() end, After = function(d, f) timers = timers or {}; table.insert(timers, f) end }
+combat = false
+function InCombatLockdown() return combat end
+function GetTime() return T end
+C_AddOns = { GetAddOnMetadata = function() return "0.8.0" end }
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, s) printed[#printed+1] = "CHAT: " .. s end }
+C_Item = { GetItemInfo = function() return nil end }
+C_GuildInfo = {}
+GetNumGuildMembers = function() return 0 end
+GetGuildRosterInfo = function() return nil end
+function CreateFrame()
+  local f = {}
+  function f:RegisterEvent(e) end
+  function f:UnregisterEvent(e) end
+  function f:SetScript(name, fn) handlers[#handlers+1] = fn end
+  return f
+end
+function fire(event, ...) for _, h in ipairs(handlers) do h(nil, event, ...) end end
+ns = {}
+logging = false; cvars = {}
+function LoggingCombat(v) if v ~= nil then logging = v end return logging end
+function GetCVar(k) return cvars[k] end
+function SetCVar(k, v) cvars[k] = tostring(v) end
+SlashCmdList = {}
+''')
+loader = lua.eval('function(src, name) local f, err = loadstring(src, name); if not f then error(err) end; f("SoT", ns) end')
+for line in open(os.path.join(A, 'SoT.toc')):
+    line = line.strip().replace('\\', '/')
+    if line.endswith('.lua'):
+        loader(open(os.path.join(A, line), encoding='utf-8').read(), '@' + line)
+lua.execute(r'''
+-- The game loads the saved data after the files: the old SoTRaid stub's, no SoT file yet.
+SoTRaidDB = { raids = { old1 = { raidJson = '{"zone":"Old raid"}' } }, records = {}, settings = { minQuality = 3, benchGroups = { 8 } } }
+SoTCharacterSyncDB = { json = "[]", characters = { Blue = { level = 60 } } }
+fire("ADDON_LOADED", "SoT")
+print("adopted: old raid kept=" .. tostring(SoTDB.raid.raids.old1 ~= nil) .. " minQuality=" .. tostring(SoTDB.raid.settings.minQuality)
+  .. " chars json=" .. tostring(SoTDB.chars.json) .. " old raid global=" .. tostring(SoTRaidDB.movedToSoT ~= nil)
+  .. " old chars global=" .. tostring(SoTCharacterSyncDB.movedToSoT ~= nil) .. " global SoT=" .. tostring(SoT == ns))
+inst = { name = "Zul'Farrak", type = "party", id = 209 }
+T = T + 10; fire("PLAYER_ENTERING_WORLD")
+T = T + 60; fire("ENCOUNTER_START", 596, "Theka the Martyr", 1, 5)
+T = T + 16; fire("ENCOUNTER_END", 596, "Theka the Martyr", 1, 5, 0)
+T = T + 300; fire("ENCOUNTER_START", 596, "Theka the Martyr", 1, 5)
+T = T + 74; fire("ENCOUNTER_END", 596, "Theka the Martyr", 1, 5, 1)
+T = T + 600; fire("ENCOUNTER_START", 598, "Nekrum Gutchewer", 1, 5); fire("ENCOUNTER_START", 599, "Shadowpriest Sezz'ziz", 1, 5)
+T = T + 35; fire("ENCOUNTER_END", 599, "Shadowpriest Sezz'ziz", 1, 5, 1)
+T = T + 29; fire("ENCOUNTER_END", 598, "Nekrum Gutchewer", 1, 5, 1)
+inst = { name = "Tanaris", type = "none", id = 1 }
+T = T + 60; fire("ZONE_CHANGED_NEW_AREA")
+T = T + 31*60; fire("ZONE_CHANGED_NEW_AREA")
+''')
+for p in lua.eval('printed').values(): print(p)
+raids = lua.eval('SoTDB.raid.raids')
+for k in raids.keys():
+    if k == 'old1': continue
+    data = json.loads(raids[k]['raidJson'])
+    print('kind', data['kind'], 'instanceId', data['instanceId'], 'zone', data['zone'], 'kills', [b['name'] for b in data['bossKills']])
+    for p in data['pulls']:
+        print('  pull', p['name'], p['encounterId'], 'success', p['success'], 'secs', p['endUnix'] - p['startUnix'], 'players', p['players'])
+print('current', lua.eval('SoTDB.raid.current'), 'logging', lua.eval('logging'), 'advanced', lua.eval('cvars.advancedCombatLogging'))
+lua.execute(r'''
+local t = SoT.raid.Options:Table()
+local a = t.args
+a.autoLog.set(nil, false); a.quality.set(nil, 3)
+a.bench.set(nil, 8, false); a.bench.set(nil, 6, true)
+print(string.format("autolog=%s quality=%s bench6=%s bench7=%s bench8=%s groups=%s",
+  tostring(a.autoLog.get()), tostring(a.quality.get()), tostring(a.bench.get(nil, 6)), tostring(a.bench.get(nil, 7)),
+  tostring(a.bench.get(nil, 8)), table.concat(SoTDB.raid.settings.benchGroups, ",")))
+logging = false
+inst = { name = "Zul'Farrak", type = "party", id = 209 }
+fire("PLAYER_ENTERING_WORLD")
+print("logging after re-enter with autolog off: " .. tostring(logging))
+''')
+for p in list(lua.eval('printed').values())[-4:]: print(p)
+lua.execute(r'''
+printed = {}
+SlashCmdList.SOT("")
+SlashCmdList.SOT("raid")
+SoT.OpenWindow = function(tab) printed[#printed+1] = "WINDOW " .. tostring(tab); return tab == nil or tab == "loot" end
+SlashCmdList.SOT("loot")
+SlashCmdList.SOT("")
+SlashCmdList.SOT("nonsense")
+print("raid export version: " .. tostring(SoT.VERSION) .. " chars ns VERSION " .. tostring(SoT.chars.VERSION) .. " raid has EncodeJSON " .. tostring(SoT.raid.EncodeJSON ~= nil))
+''')
+for p in lua.eval('printed').values(): print(p)
+# The tracker's error guard: a failing handler is reported once, recording goes on.
+lua.execute(r'''
+printed = {}
+local real = SoT.raid.Tracker.OnChatLoot
+SoT.raid.Tracker.OnChatLoot = function() error("boom 50%") end
+fire("CHAT_MSG_LOOT", "x"); fire("CHAT_MSG_LOOT", "y")
+SoT.raid.Tracker.OnChatLoot = real
+fire("ENCOUNTER_START", 596, "Theka the Martyr", 1, 5)
+''')
+errs = [p for p in lua.eval('printed').values() if 'kept recording' in p]
+log = [l for l in lua.eval('SoTDB.raid.debugLog').values() if 'ERROR CHAT_MSG_LOOT' in l]
+print('guard:', len(errs), 'chat line,', len(log), 'log lines')
+assert len(errs) == 1 and len(log) == 2
+print('guard ok')
+
+# Character saves: noisy events throttled, none in combat, JSON only at logout.
+lua.execute(r'''
+local ns = SoT.chars
+simSaves = 0
+local last
+local function count() local c = SoTDB.chars.characters and SoTDB.chars.characters.Simmed; if c and c ~= last then last = c; simSaves = simSaves + 1 end end
+ns.CollectCharacter = function() return { name = "Simmed", level = 60 } end
+SoTDB.chars.json = nil
+local function run() local l = timers or {}; timers = {}; for _, f in ipairs(l) do pcall(f) end end
+T = T + 100; run()
+local function fire2(e) T = T + 3; fire(e); run(); count() end
+count(); simSaves = 0
+fire2("PLAYER_EQUIPMENT_CHANGED")          -- a real change: saved
+s1 = simSaves
+fire2("PLAYER_XP_UPDATE"); fire2("PLAYER_MONEY"); fire2("PLAYER_XP_UPDATE")  -- noisy, within 60 s
+s2 = simSaves
+T = T + 61; fire2("PLAYER_MONEY")          -- a minute later: saved
+s3 = simSaves
+combat = true; fire2("PLAYER_EQUIPMENT_CHANGED")  -- in combat: waits
+s4 = simSaves
+combat = false; fire2("PLAYER_REGEN_ENABLED")     -- combat over: saved
+s5 = simSaves
+jsonBefore = SoTDB.chars.json
+T = T + 5; fire2("PLAYER_XP_UPDATE")       -- noisy, left out ...
+s6 = simSaves
+fire("PLAYER_LOGOUT"); count()             -- ... taken at logout, JSON built
+s7 = simSaves
+''')
+g = lua.globals()
+print('saves', g.s1, g.s2, g.s3, g.s4, g.s5, g.s6, g.s7, 'json before logout', g.jsonBefore, 'after', (lua.eval('SoTDB.chars.json') or '')[:40])
+assert (g.s1, g.s2, g.s3, g.s4, g.s5, g.s6, g.s7) == (1, 1, 2, 2, 3, 3, 4)
+assert g.jsonBefore is None and 'Simmed' in lua.eval('SoTDB.chars.json')
+print('saves ok')
