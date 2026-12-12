@@ -16,6 +16,7 @@ local function help()
 	print("  /sotraid boss <name> - a kill that wasn't caught")
 	print("  /sotraid end - finish the raid now")
 	print("  /sotraid list - recorded raids waiting for SoT Companion")
+	print("  /sotraid invite [all|list] - invite the website's signups for the raid on now or next (all: tentative too)")
 	print("  /sotraid quality 2-5 - lowest item quality recorded (now " .. tostring(SoTDB.raid.settings.minQuality) .. ")")
 	print("  /sotraid config (or /sot config) - settings (also in the game's options, AddOns > SoT)")
 	print("  /sotraid autolog on|off - combat log on in raids and dungeons, for SoT Companion (now "
@@ -118,6 +119,8 @@ SlashCmdList.SOTRAID = function(input)
 		end
 	elseif command == "list" then
 		list()
+	elseif command == "invite" then
+		ns.Invite:Run(rest:lower())
 	elseif command == "show" then
 		-- The SoT window lives in SoT_EPGP (officers; it needs RCLootCouncil).
 		if SoTEPGP_Open then

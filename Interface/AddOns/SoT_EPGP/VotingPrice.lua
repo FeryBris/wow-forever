@@ -172,6 +172,7 @@ function VotingPrice:Refresh()
 	local link = self:CurrentItem()
 	if not link then
 		b:Hide()
+		ns.Wants:Refresh()
 		return
 	end
 	b:SetText((priceText(link)))
@@ -179,6 +180,7 @@ function VotingPrice:Refresh()
 	if self.editor and self.editor:IsShown() and self.editor.link ~= link then
 		self.editor:Hide()
 	end
+	ns.Wants:Refresh()
 end
 
 function VotingPrice:Init()

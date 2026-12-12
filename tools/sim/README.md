@@ -15,3 +15,9 @@ The addons run in Lua 5.1 with the WoW API stubbed, no game needed.
 
 They don't prove the in-game API answers as stubbed; they catch logic
 regressions before a release.
+
+## web_data_sim.py
+
+`SoT_WebData` (WebData.lua, written by SoT Companion): `/sotraid invite` (who is invited, skipped, offline; spacing; leader check) and SoT_EPGP's Wants (wishlist + the WoW Forever BiS addon's real `WFBIS_DATA`, voting-frame lines, item tooltip line). Needs WoWForeverBiS in Interface/AddOns.
+
+    PYTHONPATH=<lupa> python3 tools/sim/web_data_sim.py

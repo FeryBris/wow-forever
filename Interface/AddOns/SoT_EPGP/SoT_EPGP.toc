@@ -3,9 +3,9 @@
 ## Notes: SoT for officers: EPGP for RCLootCouncil (EP for boss kills, GP when an item is awarded, PR in the voting frame, standings synced between officers and uploaded to the SoT website) and the SoT window (raids, loot, EPGP, attendance, logs). /sot, /sotepgp
 ## Author: FeryWork
 ## IconTexture: Interface\AddOns\SoT\Media\Logo
-## Version: 1.1.2
+## Version: 1.1.3
 ## Dependencies: SoT, RCLootCouncil
-## OptionalDeps: SoTEPGP
+## OptionalDeps: SoTEPGP, WoWForeverBiS
 ## SavedVariables: SoT_EPGPDB
 
 Util.lua
@@ -16,6 +16,7 @@ Pricing.lua
 Sync.lua
 LootCouncil.lua
 VotingPrice.lua
+Wants.lua
 Window.lua
 TabEPGP.lua
 TabRaids.lua
