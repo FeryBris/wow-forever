@@ -17,7 +17,7 @@ local function help()
 	print("  /sotraid end - finish the raid now")
 	print("  /sotraid list - recorded raids waiting for SoT Companion")
 	print("  /sotraid invite [all|list] - invite the website's signups for the raid on now or next (all: tentative too)")
-	print("  /sotraid quality 2-5 - lowest item quality recorded (now " .. tostring(SoTDB.raid.settings.minQuality) .. ")")
+	print("  /sotraid quality 2-5 - lowest item quality recorded in raids (now " .. tostring(SoTDB.raid.settings.minQuality) .. "; dungeons: rare and up)")
 	print("  /sotraid config (or /sot config) - settings (also in the game's options, AddOns > SoT)")
 	print("  /sotraid autolog on|off - combat log on in raids and dungeons, for SoT Companion (now "
 		.. (SoTDB.raid.settings.autoLog == false and "off" or "on") .. ")")

@@ -104,6 +104,9 @@ function Export:RaidJson(raid)
 			source = item.source,
 			zone = item.zone,
 			time = ns.HeadCountDate(item.t),
+			-- Server time, as the pulls' startUnix (the website matches a
+			-- dungeon drop to its run by it).
+			unix = item.t,
 			rarity = item.quality,
 			quantity = 1,
 		}
