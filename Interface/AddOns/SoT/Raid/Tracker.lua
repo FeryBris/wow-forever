@@ -9,7 +9,11 @@
 -- A dungeon run is recorded the same way (raid.kind = "dungeon"): inside a
 -- 5-player instance, with or without a group. The website lists dungeon
 -- runs apart from raids; SoTEPGP gives no EP for them (it only awards in a
--- raid instance).
+-- raid instance). One run is one group in one wing (owner, 2026-12-13: a
+-- whole afternoon in Dire Maul was one run): a boss of another wing
+-- (Wings.lua) ends the run at its last pull, a new group with none of the
+-- old members ends it when the old group was last seen, and a run without
+-- a single pull isn't saved.
 --
 -- Every pull is kept (raid.pulls): ENCOUNTER_START to ENCOUNTER_END, a kill
 -- or a wipe, with who was in the group. SoT Companion matches them to the
@@ -244,6 +248,55 @@ function Tracker:Snapshot()
 		end
 	end
 	raid.lastSeen = t
+	-- A dungeon run's group besides you: the last one seen, and when.
+	if raid.kind == "dungeon" then
+		local crew = Tracker:Others(members)
+		if crew then
+			raid.crew, raid.crewSeen = crew, t
+		end
+	end
+end
+
+-- The group's other members (name -> true), nil when you're alone.
+function Tracker:Others(members)
+	local me = ns.UnitFullName("player")
+	me = me and ns.CanonicalName(me)
+	local others, any = {}, false
+	for name in pairs(members or self:GroupMembers()) do
+		if name ~= me then
+			others[name], any = true, true
+		end
+	end
+	return any and others or nil
+end
+
+-- A new group: others with you, none of whom were in the run's last group.
+local function newGroup(raid)
+	if raid.kind ~= "dungeon" or raid.manual or not raid.crew then
+		return false
+	end
+	local others = Tracker:Others()
+	if not others then
+		return false
+	end
+	for name in pairs(others) do
+		if raid.crew[name] then
+			return false
+		end
+	end
+	return true
+end
+
+-- When the run's last pull ended (or began, if still open).
+local function lastPullTime(raid)
+	local last
+	for _, pull in ipairs(raid.pulls or {}) do
+		local t = pull.e or pull.s
+		if t and (not last or t > last) then
+			last = t
+		end
+	end
+	return last
 end
 
 function Tracker:Start(info, manual)
@@ -275,20 +328,37 @@ end
 
 -- Finishes the raid: closes every segment at the last time we saw it and
 -- hands it to Export.
-function Tracker:Finish(reason)
+function Tracker:Finish(reason, at)
 	local raid = self:Current()
 	if not raid then
 		return
 	end
-	raid.finish = raid.lastSeen or now()
-	for _, player in pairs(raid.players) do
-		local open = player.segments[#player.segments]
-		if open and not open.closed then
-			open.e = math.min(open.e, raid.finish)
-			open.closed = true
+	raid.finish = math.min(at or raid.lastSeen or now(), raid.lastSeen or now())
+	if raid.finish < raid.start then
+		raid.finish = raid.start
+	end
+	-- Every segment ends by the finish; whoever only came after it (the next
+	-- group, when a dungeon run is split) isn't part of this run.
+	for name, player in pairs(raid.players) do
+		local kept = {}
+		for _, segment in ipairs(player.segments) do
+			if segment.s <= raid.finish then
+				segment.e = math.min(segment.e, raid.finish)
+				segment.closed = true
+				kept[#kept + 1] = segment
+			end
+		end
+		player.segments = kept
+		if #kept == 0 then
+			raid.players[name] = nil
+			raid.bench[name] = nil
 		end
 	end
 	SoTDB.raid.current = nil
+	if raid.kind == "dungeon" and #(raid.pulls or {}) == 0 then
+		ns.Print("%s: no boss pulled, the run isn't saved.", tostring(raid.zone))
+		return
+	end
 	ns.Export:Save(raid)
 	local wipes = 0
 	for _, pull in ipairs(raid.pulls or {}) do
@@ -354,6 +424,10 @@ function Tracker:Check()
 		self:Finish("another raid")
 		raid = nil
 	end
+	if raid and inside and newGroup(raid) then
+		self:Finish("a new group", raid.crewSeen)
+		raid = nil
+	end
 	if raid and not inside and t - (raid.lastSeen or raid.start) > GRACE then
 		self:Finish(raid.kind == "dungeon" and "left the dungeon" or "left the raid")
 		raid = nil
@@ -386,6 +460,20 @@ function Tracker:OnEncounterStart(encounterID, encounterName, difficultyID, grou
 	local raid = self:Current()
 	if not raid or ns.IsSecret(encounterID, encounterName) then
 		return
+	end
+	-- A split dungeon (Dire Maul, Stratholme, Blackrock Spire, Scarlet
+	-- Monastery): a boss of another wing starts a new run.
+	local wing = raid.kind == "dungeon" and ns.Wings[encounterID] or nil
+	if wing then
+		if raid.wing and raid.wing ~= wing and not raid.manual then
+			self:Finish("another wing", lastPullTime(raid))
+			local _, info = insideRaid()
+			self:Start(info)
+			raid = self:Current()
+		end
+		if not raid.wing then
+			raid.wing, raid.zone = wing, wing
+		end
 	end
 	raid.pulls = raid.pulls or {}
 	raid.pulls[#raid.pulls + 1] = {
