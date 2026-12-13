@@ -1033,14 +1033,33 @@ end
 
 -- changes = { zone, removed } - a stored raid only can be removed (End raid
 -- first); removing drops its export too, so SoT Companion won't offer it.
+-- Every dungeon run (records from before 1.0.9 recorded guild raids only),
+-- the one still recording too. Returns how many went.
+function SoTRaid_RemoveDungeonRuns()
+	local db, count = SoTDB.raid, 0
+	if db.current and db.current.kind == "dungeon" then
+		db.current = nil
+		count = count + 1
+	end
+	for id, raid in pairs(db.records or {}) do
+		if raid.kind == "dungeon" then
+			db.records[id] = nil
+			db.raids[id] = nil
+			count = count + 1
+		end
+	end
+	return count
+end
+
 function SoTRaid_EditRaid(id, changes)
 	local raid, recording = findRaid(id)
 	if not raid then
 		return nil, "no raid"
 	end
 	if changes.removed then
+		-- The recording too: stopped without saving anything of it.
 		if recording then
-			return nil, "end it first"
+			SoTDB.raid.current = nil
 		end
 		SoTDB.raid.records[id] = nil
 		SoTDB.raid.raids[id] = nil

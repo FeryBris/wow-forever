@@ -676,16 +676,34 @@ function Tab:RaidMenu(owner, raid)
 				end
 			end)
 		end)
-		if not recording then
-			root:CreateDivider()
-			root:CreateButton("|cffff5050Delete raid|r", function()
-				ns.Confirm(string.format("Delete %s (%s) from SoTRaid?\nSoT Companion won't offer it any more; EP / GP stay.",
-					tostring(raid.zone), date("%Y-%m-%d %H:%M", raid.start)), function()
-					if Tab.selected == raid then
-						Tab.selected = nil
-					end
-					result(SoTRaid_EditRaid(raid.id, { removed = true }), nil, tostring(raid.zone) .. " deleted.")
-				end)
+		root:CreateDivider()
+		root:CreateButton(recording and "|cffff5050Stop and delete|r" or "|cffff5050Delete raid|r", function()
+			local text = recording
+					and string.format("Stop recording %s and delete it?\nNothing of it is saved; EP / GP stay.", tostring(raid.zone))
+				or string.format("Delete %s (%s) from SoTRaid?\nSoT Companion won't offer it any more; EP / GP stay.",
+					tostring(raid.zone), date("%Y-%m-%d %H:%M", raid.start))
+			ns.Confirm(text, function()
+				if Tab.selected == raid then
+					Tab.selected = nil
+				end
+				result(SoTRaid_EditRaid(raid.id, { removed = true }), nil, tostring(raid.zone) .. " deleted.")
+			end)
+		end)
+		if raid.kind == "dungeon" and SoTRaid_RemoveDungeonRuns then
+			local count = 0
+			for _, other in ipairs(raids() or {}) do
+				if other.kind == "dungeon" then
+					count = count + 1
+				end
+			end
+			root:CreateButton(string.format("|cffff5050Delete all dungeon runs (%d)|r", count), function()
+				ns.Confirm(string.format("Delete all %d dungeon runs from SoTRaid?\nSoTRaid records guild raids only now.", count),
+					function()
+						if Tab.selected and Tab.selected.kind == "dungeon" then
+							Tab.selected = nil
+						end
+						result(true, nil, SoTRaid_RemoveDungeonRuns() .. " dungeon runs deleted.")
+					end)
 			end)
 		end
 	end)
