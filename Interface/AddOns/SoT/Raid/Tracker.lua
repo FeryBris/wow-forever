@@ -6,10 +6,13 @@
 -- /sotraid end finishes it: Export.lua turns it into the JSON SoT
 -- Companion uploads.
 --
--- A dungeon run is recorded the same way (raid.kind = "dungeon"): inside a
--- 5-player instance, with or without a group. The website lists dungeon
--- runs apart from raids; SoTEPGP gives no EP for them (it only awards in a
--- raid instance).
+-- Only guild raids are recorded (owner, 2026-12-13): a raid group in a raid
+-- instance with at least GUILD_SHARE of it in the guild. Dungeon runs and
+-- pug raids aren't (SoT Companion logs those from the combat log, which
+-- this addon still turns on in dungeons). A recording that started keeps
+-- going when the guild share drops. Older dungeon recordings (raid.kind =
+-- "dungeon") still finish and export as before; /sotraid start still
+-- records anything by hand.
 --
 -- Every pull is kept (raid.pulls): ENCOUNTER_START to ENCOUNTER_END, a kill
 -- or a wipe, with who was in the group. SoT Companion matches them to the
@@ -31,6 +34,7 @@ local ns = SoT.raid
 
 local TICK = 60
 local GRACE = 30 * 60 -- seconds outside the instance before the raid ends
+local GUILD_SHARE = 0.5 -- part of the raid group in the guild for a guild raid
 local BOSS_LOOT_WINDOW = 10 * 60 -- loot this soon after a kill came from that boss
 local TRASH = "Trash mob" -- HeadCount's source for loot without a boss
 
@@ -328,6 +332,19 @@ local function ensureCombatLogging()
 	end
 end
 
+-- A guild raid: at least GUILD_SHARE of the group in the guild roster
+-- (empty until the roster has loaded after login: the next tick retries).
+local function guildRaid()
+	local total, guild = 0, 0
+	for name in pairs(Tracker:GroupMembers()) do
+		total = total + 1
+		if ns.IsGuildMember(name) then
+			guild = guild + 1
+		end
+	end
+	return total > 0 and guild >= total * GUILD_SHARE
+end
+
 -- Called on zone changes, roster changes, login and every tick.
 function Tracker:Check()
 	local raid = self:Current()
@@ -336,6 +353,9 @@ function Tracker:Check()
 	if inside then
 		ensureCombatLogging()
 	end
+	-- Only a raid instance counts from here on (a dungeon just gets the
+	-- combat log), except for a recording started by hand.
+	local inRaid = inside and info.kind == "raid"
 
 	-- A raid started by hand (/sotraid start, the SoT window) ends only by
 	-- hand; it takes the first raid instance it is carried into.
@@ -350,20 +370,19 @@ function Tracker:Check()
 		self:Snapshot()
 		return
 	end
-	if raid and raid.instanceID ~= info.instanceID and inside then
+	if raid and raid.instanceID ~= info.instanceID and inRaid then
 		self:Finish("another raid")
 		raid = nil
 	end
-	if raid and not inside and t - (raid.lastSeen or raid.start) > GRACE then
+	local here = raid and raid.instanceID == info.instanceID and inside
+	if raid and not here and t - (raid.lastSeen or raid.start) > GRACE then
 		self:Finish(raid.kind == "dungeon" and "left the dungeon" or "left the raid")
 		raid = nil
 	end
-	if inside then
-		if not raid then
-			self:Start(info)
-		else
-			self:Snapshot()
-		end
+	if raid and here then
+		self:Snapshot()
+	elseif not raid and inRaid and guildRaid() then
+		self:Start(info)
 	end
 end
 

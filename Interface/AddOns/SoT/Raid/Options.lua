@@ -46,7 +46,7 @@ function Options:Table()
 			intro = {
 				type = "description",
 				order = 1,
-				name = "Records raids and dungeon runs for the SoT website: who was there, every pull; loot in raids. /sotraid",
+				name = "Records guild raids for the SoT website: who was there, every pull, loot. Dungeon runs and pug raids are left to SoT Companion. /sotraid",
 			},
 			autoLog = {
 				type = "toggle",
