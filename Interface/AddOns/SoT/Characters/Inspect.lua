@@ -133,6 +133,53 @@ local function UnitForGuid(guid)
 	return nil
 end
 
+-- The inspected player's spec and talents, in the shape of the wearer's own
+-- export (Export.lua CollectTalents): GetInspectSpecialization and the
+-- inspect trait config (Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID).
+-- Whatever doesn't answer on Forever is left out (probe 5 measures it).
+local function InspectTalents(unit)
+	local talents = { active_group = 1 }
+	local okSpec, specId = pcall(GetInspectSpecialization, unit)
+	specId = okSpec and S(specId) or nil
+	if type(specId) == "number" and specId > 0 then
+		local _, specName, _, _, role = GetSpecializationInfoByID(specId)
+		talents.specId, talents.first_tree, talents.role = specId, S(specName), S(role)
+	end
+	local configId = Constants and Constants.TraitConsts and Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID or -1
+	local info = C_Traits.GetConfigInfo(configId)
+	local treeId = info and info.treeIDs and info.treeIDs[1]
+	local selected = {}
+	for _, nodeId in ipairs(treeId and C_Traits.GetTreeNodes(treeId) or {}) do
+		local node = C_Traits.GetNodeInfo(configId, nodeId)
+		if node and (node.ranksPurchased or 0) > 0 and node.activeEntry then
+			local entry = C_Traits.GetEntryInfo(configId, node.activeEntry.entryID)
+			local definition = entry and entry.definitionID and C_Traits.GetDefinitionInfo(entry.definitionID)
+			selected[#selected + 1] = {
+				nodeId = nodeId,
+				entryId = node.activeEntry.entryID,
+				rank = node.activeEntry.rank,
+				maxRanks = node.maxRanks,
+				spellId = definition and definition.spellID or nil,
+			}
+		end
+	end
+	local okImport, importString = pcall(C_Traits.GenerateInspectImportString, unit)
+	importString = okImport and S(importString) or nil
+	if #selected > 0 or importString then
+		talents.first_points = {
+			format = "trait",
+			configId = configId,
+			treeId = treeId,
+			importString = type(importString) == "string" and importString ~= "" and importString or nil,
+			selected = selected,
+		}
+	end
+	if not talents.specId and not talents.first_points then
+		return nil
+	end
+	return talents
+end
+
 local function ReadGear(unit, guid)
 	if S(UnitGUID(unit)) ~= guid or not IsOtherMember(unit) then
 		return
@@ -157,7 +204,9 @@ local function ReadGear(unit, guid)
 		return
 	end
 	local _, classFile, classId = UnitClass(unit)
+	local okTalents, talents = pcall(InspectTalents, unit)
 	Saved()[name] = {
+		talents = okTalents and talents or nil,
 		name = name,
 		guid = guid,
 		class = S(classFile),
