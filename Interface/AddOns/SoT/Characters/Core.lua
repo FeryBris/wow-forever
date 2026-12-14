@@ -217,7 +217,7 @@ SlashCmdList.SOTCHARSYNC = function(msg)
 	if fn then
 		fn(msg)
 	else
-		ns.Print("commands: /sotchar (or /sot chars) status, export (save now), quests, quest <id>; probe, probe2, probe3, probe4 with SoT_Probe (diagnostics)")
+		ns.Print("commands: /sotchar (or /sot chars) status, export (save now), quests, quest <id>; probe, probe2, probe3, probe4, probe5 with SoT_Probe (diagnostics)")
 	end
 end
 
