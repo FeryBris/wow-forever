@@ -17,7 +17,16 @@ local ns = SoT.chars
 local EVERY = 4 -- seconds between two of our inspects
 local AGAIN_AFTER = 24 * 60 * 60 -- a member's gear is read again after a day
 local RETRY_AFTER = 120 -- a member whose inspect didn't answer, again after this
-local READ_DELAY = 1.5 -- item links arrive a moment after INSPECT_READY
+-- Item links arrive slot by slot after INSPECT_READY - in a 20-player raid
+-- not all by 1.5 s (owner, 2026-12-14: most members saved with 5-13 slots).
+-- Read a few times and keep the read with the most slots; no new inspect
+-- of our own meanwhile, so the links stay this member's.
+local READ_DELAYS = { 1.5, 3, 5 }
+local READING_FOR = 5.5
+-- Fewer slots than this (shirt and tabard not counted): the read is
+-- partial and the member is inspected again soon, not after a day.
+local FULL_SLOTS = 15
+local PARTIAL_AGAIN_AFTER = 15 * 60
 local KEEP_FOR = 30 * 24 * 60 * 60 -- entries older than this are dropped at logout
 
 local function S(v)
@@ -68,7 +77,21 @@ end
 
 local function Due(name)
 	local entry = Saved()[name]
-	return not entry or not entry.inspectedAt or time() - entry.inspectedAt > AGAIN_AFTER
+	if not entry or not entry.inspectedAt then
+		return true
+	end
+	local age = time() - entry.inspectedAt
+	if age > AGAIN_AFTER then
+		return true
+	end
+	-- Partial: flagged, or (saved before the flag) counted from its slots.
+	local worn = 0
+	for _, item in ipairs(type(entry.items) == "table" and entry.items or {}) do
+		if item.slot ~= 4 and item.slot ~= 19 then
+			worn = worn + 1
+		end
+	end
+	return worn < FULL_SLOTS and age > PARTIAL_AGAIN_AFTER
 end
 
 -- Units worth a look: the group, then target and mouseover (in town).
@@ -96,9 +119,11 @@ end
 
 local lastAsked = {} -- name -> GetTime() of our last NotifyInspect
 local asked -- { name, guid } our own inspect, until INSPECT_READY
+local readingUntil = 0 -- GetTime() until which an inspect is still being read
+local bestRead = {} -- guid -> slots of the best read of the current inspect
 
 local function Busy()
-	return InCombatLockdown() or (InspectFrame and InspectFrame:IsShown())
+	return InCombatLockdown() or (InspectFrame and InspectFrame:IsShown()) or GetTime() < readingUntil
 end
 
 local function InspectNext()
@@ -185,7 +210,7 @@ local function ReadGear(unit, guid)
 		return
 	end
 	local name = UnitFullName(unit)
-	local items, sum, count = {}, 0, 0
+	local items, sum, count, worn = {}, 0, 0, 0
 	for slot = 1, 19 do
 		local link = S(GetInventoryItemLink(unit, slot))
 		local ok, item = pcall(function()
@@ -197,12 +222,25 @@ local function ReadGear(unit, guid)
 			if slot ~= 4 and slot ~= 19 and type(item.level) == "number" then
 				sum, count = sum + item.level, count + 1
 			end
+			if slot ~= 4 and slot ~= 19 then
+				worn = worn + 1
+			end
 		end
 	end
 	-- Nothing read (out of range by now, links not there): try again later.
-	if #items == 0 then
+	-- Fewer slots than an earlier read of this inspect: that one stays.
+	if #items == 0 or #items < (bestRead[guid] or 0) then
 		return
 	end
+	-- A fuller read of the same member from today stays too (a retry of a
+	-- partial inspect that came back with less).
+	local previous = Saved()[name]
+	if previous and previous.inspectedAt and time() - previous.inspectedAt < AGAIN_AFTER
+		and type(previous.items) == "table" and #previous.items > #items
+	then
+		return
+	end
+	bestRead[guid] = #items
 	local _, classFile, classId = UnitClass(unit)
 	local okTalents, talents = pcall(InspectTalents, unit)
 	Saved()[name] = {
@@ -215,6 +253,7 @@ local function ReadGear(unit, guid)
 		items = items,
 		averageItemLevel = count > 0 and math.floor(sum / count * 100 + 0.5) / 100 or nil,
 		inspectedAt = time(),
+		partial = worn < FULL_SLOTS or nil,
 		by = MyName(),
 		realm = GetRealmName(),
 	}
@@ -238,15 +277,19 @@ ns.On("INSPECT_READY", function(_, guid)
 	if not ours and not Due(UnitFullName(unit)) then
 		return
 	end
-	C_Timer.After(READ_DELAY, function()
-		if InCombatLockdown() then
-			return
-		end
-		local now = UnitForGuid(guid)
-		if now then
-			pcall(ReadGear, now, guid)
-		end
-	end)
+	bestRead[guid] = 0
+	readingUntil = GetTime() + READING_FOR
+	for _, delay in ipairs(READ_DELAYS) do
+		C_Timer.After(delay, function()
+			if InCombatLockdown() then
+				return
+			end
+			local now = UnitForGuid(guid)
+			if now then
+				pcall(ReadGear, now, guid)
+			end
+		end)
+	end
 end)
 
 C_Timer.NewTicker(EVERY, function()
