@@ -12,6 +12,7 @@ local _, SoT = ...
 local ns = SoT.chars
 
 local TARGET_GUILD = "Stalkers of Time"
+ns.TARGET_GUILD = TARGET_GUILD
 local DEBOUNCE = 5 -- seconds: many events fire together (login, gear swap)
 local MAJOR_FACTION_PVP_RANK = 2800 -- "PvP Rank Points": renown level = honor rank 0-14
 local MAJOR_FACTION_LEGACY = 2802 -- "Legacy Track": level 1-90
@@ -164,6 +165,10 @@ local function ItemFromLink(link, slot)
 		sellPrice = S(sellPrice), -- copper
 		tooltip = TooltipLines(tonumber(itemId)),
 	}
+end
+
+ns.ItemFromLink = function(link, slot)
+	return ItemFromLink(link, slot)
 end
 
 local function CollectEquipment()
