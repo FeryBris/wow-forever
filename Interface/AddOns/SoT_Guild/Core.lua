@@ -8,7 +8,7 @@ ns.EncodeJSON = SoT.EncodeJSON
 
 -- Hardcoded, not read from the TOC: the client caches TOC metadata until a
 -- full restart, so after /reload it would report a stale version.
-ns.VERSION = "1.0.0"
+ns.VERSION = "1.0.1"
 
 local PREFIX = "|cff69ccf0SoT Guild|r: "
 
@@ -26,7 +26,7 @@ function ns.IsSecret(v)
 end
 
 -- Resolves "C_GuildInfo.GetMOTD" or "GetGuildInfo" to the function, or nil.
--- Looking APIs up by name lets the probe record a missing one instead of erroring.
+-- Looking APIs up by name lets a missing one be recorded instead of erroring.
 function ns.Resolve(path)
 	local obj = _G
 	for part in string.gmatch(path, "[^.]+") do
@@ -219,7 +219,7 @@ SlashCmdList.SOTGUILDSYNC = function(msg)
 	if fn then
 		fn(msg)
 	else
-		ns.Print("commands: /sotguild (or /sot guild) status, export (save now), probe (diagnostics)")
+		ns.Print("commands: /sotguild (or /sot guild) status, export (save now)")
 	end
 end
 
@@ -233,18 +233,11 @@ ns.commands.status = function()
 	else
 		ns.Print("no export yet (guild master only; saves on login, updates and logout)")
 	end
-	local p = db.probe
-	if p and p.meta then
-		ns.Print(("last probe: %s by %s, bank %s"):format(
-			date("%Y-%m-%d %H:%M", p.meta.startedAt), tostring(p.meta.character),
-			p.bank and "captured" or "not captured (open the guild bank after probing)"))
-	else
-		ns.Print("no probe yet: /sotguild probe")
-	end
 end
 
 ns.On("PLAYER_LOGIN", function()
 	SoT_GuildDB = SoT.Adopt("SoTGuildSyncDB", SoT_GuildDB, "export") or {}
+	SoT_GuildDB.probe = nil -- /sotguild probe's samples, gone with Probe.lua in 1.0.1
 end)
 
 SoT.commands.guild = function(rest)
