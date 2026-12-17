@@ -1,12 +1,12 @@
--- SoTGuildSync export: the guild snapshot the launcher uploads.
+-- SoTGuildSync export: the guild snapshot SoT Companion uploads.
 --
 -- Guild master only. Saved on login (once the roster and event log answer),
 -- on roster/event-log updates while playing (throttled), every 10 minutes,
 -- and on logout or /reload. WoW writes SavedVariables on logout/reload, and
--- the launcher reads SoT_GuildDB.json after the game closes.
+-- SoT Companion reads SoT_GuildDB.json after the game closes.
 --
 -- Field shapes are from probe runs 1-2 (web/docs/FOREVER_PLAN.md,
--- "Probe results"). Member fields keep the WotLK names so the launcher's
+-- "Probe results"). Member fields keep the WotLK names so SoT Companion's
 -- existing GuildRosterMember parser still reads them; new fields are extra.
 
 local _, ns = ...
@@ -103,7 +103,7 @@ local function CollectMembers()
 				lastOnline = lastOnline or Ago(GetGuildRosterLastOnline(i))
 			end
 			members[#members + 1] = {
-				-- WotLK-compatible fields (launcher GuildRosterMember)
+				-- WotLK-compatible fields (SoT Companion's GuildRosterMember)
 				name = name, -- Forever names are "First Last"
 				class = S(classFile),
 				level = S(level),

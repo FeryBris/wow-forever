@@ -1,4 +1,4 @@
--- SoT_EPGPDB.json: what SoT Companion uploads (POST /api/launcher/epgp/sync).
+-- SoT_EPGPDB.json: what SoT Companion uploads (POST /api/companion/epgp/sync).
 -- Written at logout / reload (SavedVariables are only written then anyway).
 -- The website stores rows by id (guild_epgp_entries.external_id), so the
 -- whole ledger can be sent every time.

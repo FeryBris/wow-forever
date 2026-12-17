@@ -1,6 +1,6 @@
 -- SoTCharacterSync export: one entry per guild character on this account,
 -- in SoTDB.chars.characters (keyed by full name "First Last") plus
--- SoTDB.chars.json for the launcher.
+-- SoTDB.chars.json for SoT Companion.
 --
 -- Scope (decided 2026-11-09): gear, talents, professions, stats,
 -- reputations, currencies, collections, Legacy, PvP. No bags, no bank.

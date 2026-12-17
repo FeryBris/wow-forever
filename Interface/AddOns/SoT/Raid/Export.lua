@@ -1,4 +1,4 @@
--- What SoT Companion uploads (POST /api/launcher/raids/sync):
+-- What SoT Companion uploads (POST /api/companion/raids/sync):
 --
 --   SoTDB.raid.raids["<start>"] = { capturedAt, raidJson, lootJson }
 --
