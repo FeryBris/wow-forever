@@ -319,6 +319,11 @@ end
 -- records while the log says it's inside an instance).
 -- LoggingCombat / SetCVar: doc, used the same way by EllesmereUIQoL's
 -- AutoLogging on Forever.
+-- Said once per instance visit: right after LoggingCombat(true) the game can
+-- still answer false, so the login, zone and tick checks each turned it on
+-- again and printed it three times on entering a dungeon.
+local loggingAnnounced = false
+
 local function ensureCombatLogging()
 	if SoTDB.raid.settings.autoLog == false then
 		return
@@ -328,7 +333,10 @@ local function ensureCombatLogging()
 	end
 	if LoggingCombat and not LoggingCombat() then
 		LoggingCombat(true)
-		ns.Print("combat log on (for SoT Companion).")
+		if not loggingAnnounced then
+			loggingAnnounced = true
+			ns.Print("combat log on (for SoT Companion).")
+		end
 	end
 end
 
@@ -352,6 +360,8 @@ function Tracker:Check()
 	local t = now()
 	if inside then
 		ensureCombatLogging()
+	else
+		loggingAnnounced = false
 	end
 	-- Only a raid instance counts from here on (a dungeon just gets the
 	-- combat log), except for a recording started by hand.
