@@ -242,7 +242,7 @@ assert(#tip(7) == 0)
 local W = SoT.window
 for _, key in ipairs({ "me", "bis", "raids", "settings" }) do W:Show(key) assert(W.panels[key].visible) end
 assert(W.footer.text:find("Nothing from the website"))
-assert(W.tabs.me.standing.text:find("not from the website yet") and W.tabs.raids.coming[1][2].text == "Not from the website yet.")
+assert(W.tabs.me.standing.text:find("Not from the website yet") and W.tabs.raids.coming[1][2].text == "Not from the website yet.")
 local T, Me, R, S = W.tabs.bis, W.tabs.me, W.tabs.raids, W.tabs.settings
 SlashCmdList.SOTBIS("")
 assert(W.current == "bis" and W.frame:IsShown() and T.empty.visible and not W.panels.me.visible)

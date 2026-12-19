@@ -86,33 +86,35 @@ function Me:Create(panel)
 
 	self.name = Window.Text(panel, "GameFontNormalLarge")
 	self.name:SetPoint("TOPLEFT", 0, 0)
-	self.standing = Window.Text(panel, "GameFontHighlight")
-	self.standing:SetPoint("TOPLEFT", 0, -24)
 
-	self.bisTitle = heading(panel, "", 0, -54)
+	self.bisTitle = heading(panel, "", 0, -30)
 	local bar = CreateFrame("StatusBar", nil, panel)
 	bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
 	bar:SetStatusBarColor(0.41, 0.8, 0.94)
 	bar:SetSize(LEFT - 10, 10)
-	bar:SetPoint("TOPLEFT", 0, -74)
+	bar:SetPoint("TOPLEFT", 0, -50)
 	local back = bar:CreateTexture(nil, "BACKGROUND")
 	back:SetAllPoints()
 	back:SetColorTexture(1, 1, 1, 0.08)
 	self.bar = bar
-	self.slots = rows(panel, SLOTS, 0, -92, LEFT - 10, 240)
+	self.slots = rows(panel, SLOTS, 0, -68, LEFT - 10, 240)
 	for _, row in ipairs(self.slots) do
 		addEnchantMark(row, ROW + 244)
 	end
 	self.bisText = Window.Text(panel, "GameFontDisable", LEFT - 10)
-	self.bisText:SetPoint("TOPLEFT", 0, -94)
+	self.bisText:SetPoint("TOPLEFT", 0, -70)
 	self.bisText:SetWordWrap(true)
 	self.more = Window.Text(panel, "GameFontDisableSmall")
-	self.more:SetPoint("TOPRIGHT", panel, "TOPLEFT", LEFT - 10, -56)
+	self.more:SetPoint("TOPRIGHT", panel, "TOPLEFT", LEFT - 10, -32)
 
-	heading(panel, "My recent loot", RIGHT, -54)
-	self.loot = rows(panel, LOOT, RIGHT, -76, 510, 260)
+	heading(panel, "EP / GP", RIGHT, -2)
+	self.standing = Window.Text(panel, "GameFontHighlight")
+	self.standing:SetPoint("TOPLEFT", RIGHT, -24)
+
+	heading(panel, "My recent loot", RIGHT, -58)
+	self.loot = rows(panel, LOOT, RIGHT, -80, 510, 260)
 	self.lootText = Window.Text(panel, "GameFontDisable")
-	self.lootText:SetPoint("TOPLEFT", RIGHT, -78)
+	self.lootText:SetPoint("TOPLEFT", RIGHT, -82)
 
 	heading(panel, "Your character on the website", RIGHT, -336)
 	self.saved = Window.Text(panel, "GameFontHighlightSmall", 510)
@@ -221,8 +223,8 @@ function Me:Refresh()
 	local s = epgp and epgp[name]
 	self.standing:SetText(type(s) == "table" and string.format("EP |cffffffff%d|r   GP |cffffffff%d|r   PR |cffffffff%s|r",
 		s.ep or 0, s.gp or 0, s.pr and string.format("%.2f", s.pr) or "-")
-		or epgp and "|cff888888EP / GP: link this character to your account on the website.|r"
-		or "|cff888888EP / GP: not from the website yet.|r")
+		or epgp and "|cff888888Link this character to your account on the website.|r"
+		or "|cff888888Not from the website yet.|r")
 
 	self:RefreshBis()
 
