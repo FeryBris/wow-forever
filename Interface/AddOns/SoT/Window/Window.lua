@@ -163,6 +163,34 @@ function Window.ItemName(item)
 	return (color and color.hex or "|cffffffff") .. (name or item.name or "?") .. "|r"
 end
 
+-- What you wear beside an item's tooltip only while Shift is down. The game
+-- shows it at once with its "alwaysCompareItems" setting on (the default), and
+-- again whenever the tooltip refreshes, hence every frame. Call after Show().
+local compare = CreateFrame("Frame")
+compare:Hide()
+
+local function updateCompare()
+	if not GameTooltip:IsShown() or GameTooltip:GetOwner() ~= compare.owner then
+		compare:Hide() -- another tooltip by now: not ours to change
+		return
+	end
+	local shift = IsShiftKeyDown()
+	if shift and not compare.shift then
+		GameTooltip_ShowCompareItem(GameTooltip)
+	elseif not shift then
+		ShoppingTooltip1:Hide()
+		ShoppingTooltip2:Hide()
+	end
+	compare.shift = shift
+end
+compare:SetScript("OnUpdate", updateCompare)
+
+function Window.CompareOnShift(owner)
+	compare.owner, compare.shift = owner, false
+	compare:Show()
+	updateCompare()
+end
+
 local MAX_ALTS = 25
 
 local function showTooltip(row)
@@ -212,6 +240,7 @@ local function showTooltip(row)
 		GameTooltip:AddLine("Right-click: add it to your list", 0.53, 0.53, 0.53)
 	end
 	GameTooltip:Show()
+	Window.CompareOnShift(row)
 end
 
 -- Right-click on an item: which own list it goes on, and what it replaces there.

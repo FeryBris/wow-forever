@@ -198,6 +198,9 @@ function CreateFrame() return widget() end
 UIParent = widget(); UISpecialFrames = {}
 GameTooltip = widget(); function GameTooltip:AddLine(t) self.lines = self.lines or {} table.insert(self.lines, t) end
 C_Item.GetItemInfo = function(id) if id == 5 then return "Client Ring", "|Hitem:5|h", 4 end end
+function GameTooltip:SetOwner(o) self.owner = o end function GameTooltip:GetOwner() return self.owner end
+ShoppingTooltip1, ShoppingTooltip2 = widget(), widget(); function GameTooltip_ShowCompareItem() ShoppingTooltip1:Show() end
+function IsShiftKeyDown() return shiftDown end
 C_Item.GetItemIconByID = function() end
 asked = {}; C_Item.RequestLoadItemDataByID = function(id) asked[#asked+1] = id end
 ITEM_QUALITY_COLORS = { [4] = { hex = "|cffa335ee" } }
@@ -288,6 +291,11 @@ W:Refresh(); D.frame:Hide()
 local shown; GameTooltip.SetItemByID = function(_, id) shown = id end
 D:Toggle({ id = 4242, name = "Helm", token = "Tok" }); assert(D.lines[1].label.text == "Token" and D.lines[1].data.item == 6); D.lines[1].scripts.OnEnter(D.lines[1]); assert(shown == 6)
 D:Toggle({ id = 4243, name = "Other", token = "Tok" }); assert(D.lines[1].text.text == "Tok" and not D.lines[1].data.item)
+-- what you wear: only with Shift, also when the game shows it by itself
+GameTooltip:Show(); ShoppingTooltip1:Show(); T.rows[1].scripts.OnEnter(T.rows[1]); assert(not ShoppingTooltip1.visible)
+shiftDown = true; W.CompareOnShift(T.rows[1]); assert(ShoppingTooltip1.visible)
+shiftDown = false; W.CompareOnShift(T.rows[1]); assert(not ShoppingTooltip1.visible)
+GameTooltip:SetOwner(D); ShoppingTooltip1:Show(); W.CompareOnShift(T.rows[1]); assert(ShoppingTooltip1.visible)  -- someone else's tooltip
 D.frame:Hide(); GameTooltip.SetItemByID = nil; IsModifiedClick = shift
 
 SoT.commands.bis("hun")

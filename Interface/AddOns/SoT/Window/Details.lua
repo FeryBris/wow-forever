@@ -222,6 +222,9 @@ function Details:Line(i)
 			end
 		end
 		GameTooltip:Show()
+		if data.item then
+			Window.CompareOnShift(self)
+		end
 	end)
 	line:SetScript("OnLeave", function()
 		GameTooltip:Hide()
