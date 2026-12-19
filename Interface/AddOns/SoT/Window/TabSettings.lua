@@ -9,6 +9,16 @@ Window.tabs.settings = Settings
 
 local OPTIONS = {
 	{
+		label = "Minimap icon",
+		hint = "Opens this window. Drag it around the minimap; /sot minimap brings it back.",
+		get = function()
+			return SoT.minimap:Shown()
+		end,
+		set = function(on)
+			SoT.minimap:SetShown(on)
+		end,
+	},
+	{
 		label = "BiS lists on item tooltips",
 		hint = "Whether an item is on your list, and for which specs it's BiS.",
 		get = function()

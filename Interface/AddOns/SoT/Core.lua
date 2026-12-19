@@ -14,7 +14,7 @@ _G.SoT = SoT
 
 -- Hardcoded, not read from the TOC: the client caches TOC metadata until a
 -- full restart, so after /reload it would report a stale version.
-SoT.VERSION = "1.4.1"
+SoT.VERSION = "1.5.0"
 
 -- The parts see the shared helpers (EncodeJSON...) through their namespace.
 local shared = { __index = SoT }
@@ -83,6 +83,7 @@ local function help()
 		print("  /sot - the SoT window: your character, BiS lists, raid signups, settings")
 	end
 	print("  /sot signups | settings - that tab")
+	print("  /sot minimap - the minimap icon on or off")
 	print("  /sot config - settings")
 	print("  /sot raid ... - raid and dungeon recording (same as /sotraid)")
 	print("  /sot chars ... - character sync (same as /sotchar)")

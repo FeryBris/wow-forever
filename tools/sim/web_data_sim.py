@@ -194,7 +194,7 @@ ITEM_QUALITY_COLORS = { [4] = { hex = "|cffa335ee" } }
 function IsModifiedClick() return true end
 ChatFrameUtil = { InsertLink = function(l) linked = l end }
 ''')
-for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings')]:
+for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings', 'Minimap')]:
     load(open(A + f).read(), f)
 L.execute(r'''
 local function tip(id) local t = {} tooltipHook({ AddLine = function(_, x) t[#t+1] = x end }, { id = id }) return t end
@@ -269,11 +269,30 @@ assert(R.columns[3].names[1].text:find("here") and R.columns[4].names[1].text:fi
 assert(R.invite.visible)
 -- settings
 SoT.commands.settings()
-assert(S.checks[1].checked and S.checks[2].checked and S.checks[3].checked)
-S.checks[1].checked = false; S.checks[1].scripts.OnClick(S.checks[1]); assert(SoTDB.bisTooltip == false)
-S.checks[2].checked = false; S.checks[2].scripts.OnClick(S.checks[2]); assert(SoTDB.chars.inspectOff == true)
-S.checks[3].checked = false; S.checks[3].scripts.OnClick(S.checks[3]); assert(SoTDB.raid.settings.autoLog == false)
-W:Refresh(); assert(not S.checks[1].checked)
+assert(S.checks[2].checked and S.checks[3].checked and S.checks[4].checked)
+S.checks[2].checked = false; S.checks[2].scripts.OnClick(S.checks[2]); assert(SoTDB.bisTooltip == false)
+S.checks[3].checked = false; S.checks[3].scripts.OnClick(S.checks[3]); assert(SoTDB.chars.inspectOff == true)
+S.checks[4].checked = false; S.checks[4].scripts.OnClick(S.checks[4]); assert(SoTDB.raid.settings.autoLog == false)
+W:Refresh(); assert(not S.checks[2].checked)
 SoT_OnAddonCompartmentClick(); assert(not W.frame:IsShown())
+-- the minimap icon
+SoTDB.minimap = nil
+local icon = { reg = {} }
+function icon:IsRegistered(n) return self.reg[n] ~= nil end
+function icon:Register(n, o, db) self.reg[n] = { o, db } end
+function icon:Show() self.shown = true end
+function icon:Hide() self.shown = false end
+function LibStub(n) return n == "LibDBIcon-1.0" and icon or { NewDataObject = function(_, _, o) return o end } end
+SoT.minimap:Create(); SoT.minimap:Create()
+local o, db = icon.reg.SoT[1], icon.reg.SoT[2]
+assert(db == SoTDB.minimap and SoT.minimap:Shown())
+o.OnClick(nil, "LeftButton"); assert(W.frame:IsShown()); o.OnClick(nil, "LeftButton"); assert(not W.frame:IsShown())
+o.OnClick(nil, "RightButton"); assert(W.current == "settings" and S.checks[1].checked)
+S.checks[1].checked = false; S.checks[1].scripts.OnClick(S.checks[1])
+assert(db.hide == true and icon.shown == false and not SoT.minimap:Shown())
+SoT.commands.minimap(); assert(icon.shown == true and db.hide == false)
+SoT.OpenWindow = function() council = true end
+o.OnClick(nil, "RightButton"); assert(council)
+o.OnTooltipShow(GameTooltip)
 ''')
 print('bis tooltip and member window ok')
