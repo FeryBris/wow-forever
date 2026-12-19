@@ -29,9 +29,12 @@ Window.CROSS = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:16:16|t"
 
 local WHERE = { equipped = "Equipped", bags = "In bags", bank = "In bank" }
 
--- The border of an item's icon when the character has it: worn, or only in
--- the bags or the bank.
-Window.HAVE = { equipped = { 0.12, 1, 0.12, hex = "|cff1eff1e" }, bags = { 0.1, 0.8, 1, hex = "|cff1accff" } }
+-- The mark on an item's icon when the character has it: worn, or only in the
+-- bags or the bank (a border was too loud: owner, 2026-12-19).
+Window.HAVE = {
+	equipped = { texture = "Interface\\RaidFrame\\ReadyCheck-Ready", hex = "|cff1eff1e" },
+	bags = { texture = "Interface\\Icons\\INV_Misc_Bag_08", hex = "|cff1accff" },
+}
 Window.HAVE.bank = Window.HAVE.bags
 
 -- The check, and where the item is.
@@ -200,7 +203,7 @@ local function showTooltip(row)
 	end
 	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 	GameTooltip:SetItemByID(item.id)
-	local where = SoT.bis.Owned(item.id) and SoT.bis.Where(item.id)
+	local where = row.have or SoT.bis.Owned(item.id) and SoT.bis.Where(item.id)
 	if where then
 		GameTooltip:AddLine(Window.HAVE[where].hex .. WHERE[where] .. "|r")
 	end
@@ -300,19 +303,12 @@ function Window.ItemRow(parent, width, height, iconX)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(height - 4, height - 4)
 	row.icon:SetPoint("LEFT", iconX, 0)
-	row.edges = {}
-	for i, e in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
-		local edge = row:CreateTexture(nil, "OVERLAY")
-		edge:SetPoint(e[1], row.icon, e[1])
-		edge:SetPoint(e[2], row.icon, e[2])
-		if i <= 2 then
-			edge:SetHeight(2)
-		else
-			edge:SetWidth(2)
-		end
-		edge:Hide()
-		row.edges[i] = edge
-	end
+	-- MarkHave's, in the icon's corner.
+	local size = math.floor((height - 4) * 0.6)
+	row.badge = row:CreateTexture(nil, "OVERLAY")
+	row.badge:SetSize(size, size)
+	row.badge:SetPoint("BOTTOMRIGHT", row.icon, 3, -2)
+	row.badge:Hide()
 	row:SetScript("OnEnter", showTooltip)
 	row:SetScript("OnLeave", function()
 		GameTooltip:Hide()
@@ -358,19 +354,17 @@ function Window.Heading(parent, label, x, y)
 	return fs
 end
 
--- The icon's border: where the character has the item (`known`: already looked
--- up); nil: no border.
-function Window.MarkHave(row, itemID, known)
+-- The small mark in the icon's corner: where the character has the item; none
+-- when it doesn't.
+function Window.MarkHave(row, itemID)
 	-- Where() goes through the bags: only for what the character has.
-	local where = known or itemID and SoT.bis.Owned(itemID) and SoT.bis.Where(itemID)
-	local color = where and Window.HAVE[where]
-	row.have = where or nil
-	for _, edge in ipairs(row.edges) do
-		if color then
-			edge:SetColorTexture(color[1], color[2], color[3], 1)
-		end
-		edge:SetShown(color ~= nil and color ~= false)
+	local where = itemID and SoT.bis.Owned(itemID) and SoT.bis.Where(itemID) or nil
+	local have = Window.HAVE[where or ""]
+	row.have = where
+	if have then
+		row.badge:SetTexture(have.texture)
 	end
+	row.badge:SetShown(have ~= nil)
 end
 
 -- The client's own name and quality once it knows the item; asked for here,
@@ -463,7 +457,7 @@ function Window:Create()
 	-- On the tabs with items.
 	self.legend = Window.Text(frame, "GameFontDisableSmall")
 	self.legend:SetPoint("BOTTOMRIGHT", -self.PAD, 12)
-	self.legend:SetText("Icon border: " .. self.HAVE.equipped.hex .. "equipped|r, " .. self.HAVE.bags.hex .. "in bags or bank|r")
+	self.legend:SetText(string.format("|T%s:14:14|t equipped   |T%s:12:12|t in bags or bank", self.HAVE.equipped.texture, self.HAVE.bags.texture))
 
 	-- Item names and icons that arrive later, bags and gear ("Have"), the
 	-- guild roster (who is online): one refresh for all that come together.
