@@ -1,10 +1,11 @@
 ## Interface: 16001
 ## Title: |cff69ccf0SoT|r
-## Notes: Stalkers of Time: reports your characters and records raids (every pull, kill or wipe, who was there, loot) and dungeon runs (pulls and who was there) for the SoT website and SoT Companion; turns the combat log on inside instances; shows the guild's BiS lists, in a window (/sotbis) and on item tooltips. /sot
+## Notes: Stalkers of Time: reports your characters and records raids (every pull, kill or wipe, who was there, loot) and dungeon runs (pulls and who was there) for the SoT website and SoT Companion; turns the combat log on inside instances; a window with your character, the guild's BiS lists and raid signups; BiS on item tooltips. /sot
 ## Author: FeryWork
 ## IconTexture: Interface\AddOns\SoT\Media\Logo
-## Version: 1.3.0
+## Version: 1.4.0
 ## OptionalDeps: SoTCharacterSync, SoTRaid, RCLootCouncil, ForeverDungeonJournal
+## AddonCompartmentFunc: SoT_OnAddonCompartmentClick
 ## SavedVariables: SoTDB
 
 Libs\embeds.xml
@@ -27,4 +28,9 @@ Raid\Invite.lua
 Raid\Commands.lua
 
 Bis.lua
-BisWindow.lua
+
+Window\Window.lua
+Window\TabMe.lua
+Window\TabBis.lua
+Window\TabRaids.lua
+Window\TabSettings.lua

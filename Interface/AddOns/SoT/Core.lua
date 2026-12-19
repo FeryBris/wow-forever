@@ -14,7 +14,7 @@ _G.SoT = SoT
 
 -- Hardcoded, not read from the TOC: the client caches TOC metadata until a
 -- full restart, so after /reload it would report a stale version.
-SoT.VERSION = "1.3.0"
+SoT.VERSION = "1.4.0"
 
 -- The parts see the shared helpers (EncodeJSON...) through their namespace.
 local shared = { __index = SoT }
@@ -68,16 +68,21 @@ end)
 
 ---------------------------------------------------------------------------
 -- /sot: one command for every part. SoT.commands[word] = fn(rest) - the
--- parts add theirs (raid, chars, epgp, guild); SoT.OpenWindow(tab) comes with
--- SoT_EPGP and returns false for a tab it doesn't have.
+-- parts add theirs (raid, chars, epgp, guild); SoT.OpenWindow(tab) (the
+-- council's window) comes with SoT_EPGP; without it /sot is the members'
+-- (Window\Window.lua). It returns false for a tab it doesn't have.
 ---------------------------------------------------------------------------
 SoT.commands = {}
 
 local function help()
 	print("version " .. SoT.VERSION)
 	if SoT.OpenWindow then
-		print("  /sot - the SoT window; /sot raids | loot | epgp | attendance | logs - that tab")
+		print("  /sot - the council's window; /sot raids | loot | epgp | attendance | logs - that tab")
+		print("  /sot me - your own window: your character, BiS lists, raid signups, settings")
+	else
+		print("  /sot - the SoT window: your character, BiS lists, raid signups, settings")
 	end
+	print("  /sot signups | settings - that tab")
 	print("  /sot config - settings")
 	print("  /sot raid ... - raid and dungeon recording (same as /sotraid)")
 	print("  /sot chars ... - character sync (same as /sotchar)")
@@ -100,6 +105,8 @@ SlashCmdList.SOT = function(input)
 	local fn = SoT.commands[command]
 	if fn then
 		fn(rest)
+	elseif command == "" and not SoT.OpenWindow then
+		SoT.window:Toggle()
 	elseif SoT.OpenWindow and SoT.OpenWindow(command ~= "" and command or nil) then
 		return
 	else

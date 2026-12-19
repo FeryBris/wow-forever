@@ -7,7 +7,7 @@
 --                  | "missing" } } - the player's own characters
 --
 -- First this character's own line, then the lists by class, its own class
--- first. /sot bis on | off. The window is BisWindow.lua. Hooked as SoT_EPGP's Wants: TooltipDataProcessor
+-- first. /sot bis on | off. The lists: Window\TabBis.lua. Hooked as SoT_EPGP's Wants: TooltipDataProcessor
 -- Item post call, data.id.
 
 local _, SoT = ...
@@ -73,6 +73,17 @@ end
 function Bis:MySpec()
 	local list = myList()
 	return list and list.spec
+end
+
+-- The whole list this character is on ({ class, spec, items }); nil: none.
+function Bis:MyList()
+	local spec, class = self:MySpec(), Bis.PlayerClass()
+	for _, list in ipairs(spec and webTable("bisLists") or {}) do
+		if list.spec == spec and classFile(list.class) == class and type(list.items) == "table" then
+			return list
+		end
+	end
+	return nil
 end
 
 -- "has" | "token" | "missing" and the list's name; nil when the item isn't

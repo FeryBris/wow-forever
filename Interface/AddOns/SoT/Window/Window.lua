@@ -1,0 +1,270 @@
+-- The members' SoT window: tabs My character | BiS | Raids | Settings
+-- (TabMe.lua, TabBis.lua, TabRaids.lua, TabSettings.lua). What it shows of
+-- the website comes in SoT_WebData (WebData.lua, written by SoT Companion).
+--
+-- /sot opens it; with SoT_EPGP (council) /sot is the council's window and
+-- this one is /sot me. Also in the minimap's addon list
+-- (AddonCompartmentFunc in the .toc).
+--
+-- A tab: { title, Create = fn(self, panel), Refresh = fn(self), Open = fn(self) }
+-- - Create once, Refresh when shown and when items / gear change, Open
+-- (optional) each time the player goes to the tab.
+
+local _, SoT = ...
+
+local Window = { tabs = {} }
+SoT.window = Window
+
+Window.WIDTH = 900
+Window.HEIGHT = 600
+Window.PAD = 14
+local TAB_ORDER = { "me", "bis", "raids", "settings" }
+
+-- Shared widgets -------------------------------------------------------------
+
+function Window.Text(parent, font, width)
+	local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
+	fs:SetJustifyH("LEFT")
+	fs:SetWordWrap(false)
+	if width then
+		fs:SetWidth(width)
+	end
+	return fs
+end
+
+function Window.Button(parent, width, label, onClick)
+	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	b:SetSize(width, 22)
+	if label then
+		b:SetText(label)
+	end
+	if onClick then
+		b:SetScript("OnClick", onClick)
+	end
+	return b
+end
+
+local function insertLink(itemID)
+	local _, link = C_Item.GetItemInfo(itemID)
+	if not link then
+		return
+	end
+	if ChatFrameUtil and ChatFrameUtil.InsertLink then
+		ChatFrameUtil.InsertLink(link)
+	elseif ChatEdit_InsertLink then
+		ChatEdit_InsertLink(link)
+	end
+end
+
+-- "Boss - Raid" of a BiS item.
+function Window.From(item)
+	local from = item.source or ""
+	if item.zone and item.zone ~= item.source then
+		from = from .. (from ~= "" and " - " or "") .. item.zone
+	end
+	return from
+end
+
+local function showTooltip(row)
+	local item = row.item
+	if not item or not item.id then
+		return
+	end
+	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+	GameTooltip:SetItemByID(item.id)
+	local function extra(label, value)
+		if value and value ~= "" then
+			GameTooltip:AddLine(label .. value, 0.41, 0.8, 0.94, true)
+		end
+	end
+	extra("From: ", Window.From(item))
+	extra("Token: ", item.token)
+	extra("Enchant: ", item.enchant)
+	extra("", item.note)
+	GameTooltip:Show()
+end
+
+-- A row that is an item: row.item = { id, name, ... }. Hover: its tooltip,
+-- shift-click: its link. `iconX`: where the icon goes; row.name is the
+-- caller's font string.
+function Window.ItemRow(parent, width, height, iconX)
+	local row = CreateFrame("Button", nil, parent)
+	row:SetSize(width, height)
+	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:SetSize(height - 4, height - 4)
+	row.icon:SetPoint("LEFT", iconX, 0)
+	row:SetScript("OnEnter", showTooltip)
+	row:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	row:SetScript("OnClick", function(self)
+		if self.item and self.item.id and IsModifiedClick("CHATLINK") then
+			insertLink(self.item.id)
+		end
+	end)
+	return row
+end
+
+-- The client's own name and quality once it knows the item; asked for here,
+-- ITEM_DATA_LOAD_RESULT refreshes the window.
+local asked = {}
+function Window.FillItem(row, item)
+	row.item = item
+	local name, quality, icon, _
+	if item.id then
+		name, _, quality = C_Item.GetItemInfo(item.id)
+		icon = C_Item.GetItemIconByID(item.id)
+		if not name and not asked[item.id] then
+			asked[item.id] = true
+			pcall(C_Item.RequestLoadItemDataByID, item.id)
+		end
+	end
+	local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+	row.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+	row.name:SetText((color and color.hex or "|cffffffff") .. (name or item.name or "?") .. "|r")
+	row:Show()
+end
+
+-- A table of SoT_WebData; nil when the Companion hasn't brought it.
+function Window.Web(key)
+	local data = SoT_WebData
+	local t = type(data) == "table" and data[key]
+	return type(t) == "table" and t or nil
+end
+
+-- "just now", "5 min ago", "3 h ago", "2 days ago"
+function Window.Ago(t)
+	if type(t) ~= "number" then
+		return "never"
+	end
+	local s = math.max(time() - t, 0)
+	if s < 60 then
+		return "just now"
+	elseif s < 3600 then
+		return math.floor(s / 60) .. " min ago"
+	elseif s < 86400 then
+		return math.floor(s / 3600) .. " h ago"
+	end
+	local days = math.floor(s / 86400)
+	return days .. (days == 1 and " day ago" or " days ago")
+end
+
+-- The window -----------------------------------------------------------------
+
+function Window:Create()
+	local frame = CreateFrame("Frame", "SoTFrame", UIParent, "BasicFrameTemplateWithInset")
+	frame:SetSize(self.WIDTH, self.HEIGHT)
+	frame:SetPoint("CENTER")
+	frame:SetFrameStrata("HIGH")
+	frame:SetClampedToScreen(true)
+	frame:SetMovable(true)
+	frame:EnableMouse(true)
+	frame:RegisterForDrag("LeftButton")
+	frame:SetScript("OnDragStart", frame.StartMoving)
+	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+	frame:Hide()
+	table.insert(UISpecialFrames, "SoTFrame") -- Esc closes it
+
+	local title = frame.TitleText or (frame.TitleContainer and frame.TitleContainer.TitleText)
+	if not title then
+		title = Window.Text(frame)
+		title:SetPoint("TOP", 0, -5)
+	end
+	title:SetText("Stalkers of Time")
+
+	self.frame, self.buttons, self.panels = frame, {}, {}
+	for i, key in ipairs(TAB_ORDER) do
+		local b = Window.Button(frame, 130, self.tabs[key].title, function()
+			Window:Select(key)
+		end)
+		b:SetPoint("TOPLEFT", self.PAD + (i - 1) * 134, -30)
+		self.buttons[key] = b
+	end
+
+	local footer = Window.Text(frame, "GameFontDisableSmall")
+	footer:SetPoint("BOTTOMLEFT", self.PAD, 12)
+	self.footer = footer
+
+	-- Item names and icons that arrive later, bags and gear ("Have"), the
+	-- guild roster (who is online): one refresh for all that come together.
+	local pending = false
+	frame:SetScript("OnEvent", function()
+		if pending or not frame:IsShown() then
+			return
+		end
+		pending = true
+		C_Timer.After(0.2, function()
+			pending = false
+			if frame:IsShown() then
+				Window:Refresh()
+			end
+		end)
+	end)
+	for _, event in ipairs({ "ITEM_DATA_LOAD_RESULT", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
+		"GUILD_ROSTER_UPDATE", "GROUP_ROSTER_UPDATE" }) do
+		pcall(frame.RegisterEvent, frame, event)
+	end
+end
+
+function Window:Select(key)
+	local tab = self.tabs[key]
+	if not self.panels[key] then
+		local panel = CreateFrame("Frame", nil, self.frame)
+		panel:SetPoint("TOPLEFT", self.PAD, -62)
+		panel:SetPoint("BOTTOMRIGHT", -self.PAD, 32)
+		self.panels[key] = panel
+		tab.panel = panel
+		tab:Create(panel)
+	end
+	self.current = key
+	for k, b in pairs(self.buttons) do
+		b:SetAlpha(k == key and 1 or 0.6)
+	end
+	for k, panel in pairs(self.panels) do
+		panel:SetShown(k == key)
+	end
+	if tab.Open then
+		tab:Open()
+	end
+	self:Refresh()
+end
+
+function Window:Refresh()
+	local updated = type(SoT_WebData) == "table" and SoT_WebData.updatedAt
+	self.footer:SetText(updated and ("From the website " .. Window.Ago(updated) .. ". Newer: open SoT Companion, then /reload.")
+		or "Nothing from the website yet: open SoT Companion, then /reload.")
+	self.tabs[self.current]:Refresh()
+end
+
+function Window:Show(key)
+	if not self.frame then
+		self:Create()
+	end
+	self.frame:Show()
+	self:Select(key or self.current or "me")
+end
+
+-- The same tab again closes it.
+function Window:Toggle(key)
+	if self.frame and self.frame:IsShown() and (not key or key == self.current) then
+		self.frame:Hide()
+	else
+		self:Show(key)
+	end
+end
+
+SoT.commands.me = function()
+	Window:Toggle("me")
+end
+SoT.commands.signups = function()
+	Window:Toggle("raids")
+end
+SoT.commands.settings = function()
+	Window:Toggle("settings")
+end
+
+-- The minimap's addon list (## AddonCompartmentFunc).
+function SoT_OnAddonCompartmentClick()
+	Window:Toggle()
+end

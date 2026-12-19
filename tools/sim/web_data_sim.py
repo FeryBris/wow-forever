@@ -162,6 +162,9 @@ Enum = { TooltipDataType = { Item = 0 } }
 bags = {}
 C_Item = { GetItemCount = function(id) return bags[id] or 0 end }
 function UnitClass() return "Warrior", "WARRIOR" end
+time = function() return clock end
+SoT.VERSION = "test"; SoT.Print = function(m) said[#said+1] = m end
+SlashCmdList.SOTCHARSYNC = function(m) saved = m end
 ''')
 load = L.eval('function(src, name) local f = assert(loadstring(src, name)); f("SoT", SoT) end')
 L.execute(r'''
@@ -169,6 +172,9 @@ L.execute(r'''
 shown = {}
 local M = {}
 function M:SetText(t) self.text = t end
+function M:SetChecked(v) self.checked = v end
+function M:GetChecked() return self.checked end
+function M:SetValue(v) self.value = v end
 function M:SetHeight(h) self.height = h end
 function M:Show() self.visible = true end
 function M:Hide() self.visible = false end
@@ -188,7 +194,7 @@ ITEM_QUALITY_COLORS = { [4] = { hex = "|cffa335ee" } }
 function IsModifiedClick() return true end
 ChatFrameUtil = { InsertLink = function(l) linked = l end }
 ''')
-for f in ['SoT/Raid/Util.lua', 'SoT/Bis.lua', 'SoT/BisWindow.lua']:
+for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings')]:
     load(open(A + f).read(), f)
 L.execute(r'''
 local function tip(id) local t = {} tooltipHook({ AddLine = function(_, x) t[#t+1] = x end }, { id = id }) return t end
@@ -209,29 +215,64 @@ assert(tip(5)[1] == "SoT BiS")
 SoT.commands.bis("off"); assert(#tip(5) == 0)
 SoT.commands.bis("on"); assert(#tip(5) == 3)
 assert(#tip(7) == 0)
--- the window
-local W = SoT.bisWindow
-SlashCmdList.SOTBIS("")                               -- no lists yet: the empty text
-assert(W.frame:IsShown() and W.frame.empty.visible)
+-- the window: nothing from the website yet
+local W = SoT.window
+for _, key in ipairs({ "me", "bis", "raids", "settings" }) do W:Show(key) assert(W.panels[key].visible) end
+assert(W.footer.text:find("Nothing from the website"))
+local T, Me, R, S = W.tabs.bis, W.tabs.me, W.tabs.raids, W.tabs.settings
+SlashCmdList.SOTBIS("")
+assert(W.current == "bis" and W.frame:IsShown() and T.empty.visible and not W.panels.me.visible)
 SlashCmdList.SOTBIS(""); assert(not W.frame:IsShown())
+-- with data
+SoT_WebData.updatedAt = clock - 7200
 SoT_WebData.myBis = { ["Me Self"] = { spec = "Fury", items = { [5] = "missing", [6] = "missing" } } }
 SoT_WebData.bisLists = {
   { class = "Warrior", spec = "Arms", items = { { id = 5, slot = "Ring", name = "Ring" } } },
   { class = "Warrior", spec = "Fury", items = { { id = 5, slot = "Ring", name = "Ring", source = "Boss", zone = "Raid" }, { id = 6, slot = "Head", name = "Helm", source = "Vendor", zone = "Vendor", token = "Tok", enchant = "Ench" } } },
   { class = "Hunter", spec = "Melee", items = { { id = 6, slot = "Head", name = "Helm" } } } }
 SlashCmdList.SOTBIS("")
-assert(W.list.spec == "Fury" and W.frame.header.text:find("your list"))
-assert(not W.frame.empty.visible)
-assert(W.rows[1].name.text == "|cffa335eeClient Ring|r" and W.rows[1].source.text == "Boss - Raid")
-assert(W.rows[1].status.text:find("Have") and W.rows[2].status.text:find("Need"))   -- 5 is in the bags
-assert(W.rows[2].source.text == "Vendor" and asked[1] == 6)
-W.rows[2].scripts.OnEnter(W.rows[2])
+assert(W.footer.text:find("2 h ago"), W.footer.text)
+assert(T.list.spec == "Fury" and T.header.text:find("your list") and not T.empty.visible)
+assert(T.rows[1].name.text == "|cffa335eeClient Ring|r" and T.rows[1].source.text == "Boss - Raid")
+assert(T.rows[1].status.text:find("Have") and T.rows[2].status.text:find("Need"))   -- 5 is in the bags
+assert(T.rows[2].source.text == "Vendor" and asked[1] == 6)
+T.rows[2].scripts.OnEnter(T.rows[2])
 assert(table.concat(GameTooltip.lines, "|") == "From: Vendor|Token: Tok|Enchant: Ench")
-W.rows[1].scripts.OnClick(W.rows[1]); assert(linked == "|Hitem:5|h")
+T.rows[1].scripts.OnClick(T.rows[1]); assert(linked == "|Hitem:5|h")
 SoT.commands.bis("hun")
-assert(W.list.class == "Hunter" and not W.rows[2].visible and W.rows[1].status.text == "")
-W.classButtons[2].scripts.OnClick(W.classButtons[2]); assert(W.list.spec == "Arms")
-W.listButtons[2].scripts.OnClick(W.listButtons[2]); assert(W.list.spec == "Fury")
+assert(T.list.class == "Hunter" and not T.rows[2].visible and T.rows[1].status.text == "")
+T.classButtons[2].scripts.OnClick(T.classButtons[2]); assert(T.list.spec == "Arms")
+T.listButtons[2].scripts.OnClick(T.listButtons[2]); assert(T.list.spec == "Fury")
 W.frame.scripts.OnEvent(); runTimers()
+-- my character
+SoT_WebData.myEpgp = { ["Me Self"] = { ep = 640, gp = 180, pr = 2.29 } }
+SoT_WebData.myLoot = { { character = "Me Self", id = 5, name = "Ring", at = clock }, { character = "Alt Self", name = "Old" } }
+SoTDB.chars = { characters = { ["Me Self"] = { updatedAt = clock - 90 } } }
+SoT.commands.me()
+assert(Me.name.text == "|cffc69b6dMe Self|r" and Me.standing.text:find("640") and Me.standing.text:find("2.29"), Me.standing.text)
+assert(Me.bisTitle.text == "BiS - Fury: 1 of 2" and Me.bar.value == 1, Me.bisTitle.text)
+assert(Me.missing[1].name.text:find("Helm") and Me.missing[1].side.text == "Vendor" and not Me.missing[2].visible)
+assert(Me.loot[2].side.text == "  Alt Self" and not Me.loot[3].visible and not Me.lootText.visible)
+assert(Me.saved.text:find("^Saved 1 min ago"), Me.saved.text)
+-- raids
+SoT_WebData.raids = { { title = "Hyjal", instance = "Hyjal Summit", startsAt = clock + 3600, coming = 23, answer = "late", character = "Me Self" }, { title = "Onyxia", startsAt = clock + 9e5 } }
+SoT_WebData.raid = { title = "Hyjal", startsAt = clock + 3600, signups = {
+  { name = "Blue Black", class = "Warrior", role = "Tank", answer = "signed", coming = true }, { name = "Red Off", class = "Priest", role = "Healer", answer = "late", coming = true },
+  { name = "Me Self", role = "Damage", answer = "signed", coming = true }, { name = "Nope One", answer = "absence", coming = false } } }
+SoT.commands.signups()
+assert(R.coming[1][3].text == "23 coming" and R.coming[1][4].text:find("late"))
+assert(R.coming[2][4].text:find("no answer yet") and R.coming[3][1].text == "")
+assert(R.columns[1].title.text == "Tanks (1)" and R.columns[1].names[1].text:find("Blue Black"))
+assert(R.columns[2].names[1].text:find("late") and R.columns[2].names[1].text:find("offline"))
+assert(R.columns[3].names[1].text:find("here") and R.columns[4].names[1].text:find("absence"))
+assert(R.invite.visible)
+-- settings
+SoT.commands.settings()
+assert(S.checks[1].checked and S.checks[2].checked and S.checks[3].checked)
+S.checks[1].checked = false; S.checks[1].scripts.OnClick(S.checks[1]); assert(SoTDB.bisTooltip == false)
+S.checks[2].checked = false; S.checks[2].scripts.OnClick(S.checks[2]); assert(SoTDB.chars.inspectOff == true)
+S.checks[3].checked = false; S.checks[3].scripts.OnClick(S.checks[3]); assert(SoTDB.raid.settings.autoLog == false)
+W:Refresh(); assert(not S.checks[1].checked)
+SoT_OnAddonCompartmentClick(); assert(not W.frame:IsShown())
 ''')
-print('bis tooltip and window ok')
+print('bis tooltip and member window ok')
