@@ -11,6 +11,7 @@
 # on disk, so uncommitted changes are included (the script warns about them).
 #
 # Output: dist/<Addon>-<Version>.zip in the game folder (ignored by git).
+# The addon's zips of other versions are deleted; git can rebuild them.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -52,6 +53,8 @@ for addon in "${addons[@]}"; do
     # -X: no extra file attributes (uid/gid, timestamps), so the zip doesn't
     # carry this machine's details.
     zip -q -X "$zipfile" "${files[@]}"
+    # Only now that the new one is there. "-[0-9]": SoT's don't match SoT_EPGP's.
+    find "$OUT_DIR" -maxdepth 1 -type f -name "$addon-[0-9]*.zip" ! -name "$addon-$version.zip" -delete
 
     echo "$addon $version -> $zipfile ($(du -h "$zipfile" | cut -f1), ${#files[@]} files)"
 done
