@@ -385,6 +385,10 @@ function Window:Create()
 	local footer = Window.Text(frame, "GameFontDisableSmall")
 	footer:SetPoint("BOTTOMLEFT", self.PAD, 12)
 	self.footer = footer
+	-- On the tabs with items.
+	self.legend = Window.Text(frame, "GameFontDisableSmall")
+	self.legend:SetPoint("BOTTOMRIGHT", -self.PAD, 12)
+	self.legend:SetText("Icon border: " .. self.HAVE.equipped.hex .. "equipped|r, " .. self.HAVE.bags.hex .. "in bags or bank|r")
 
 	-- Item names and icons that arrive later, bags and gear ("Have"), the
 	-- guild roster (who is online): one refresh for all that come together.
@@ -418,6 +422,7 @@ function Window:Select(key)
 		tab:Create(panel)
 	end
 	self.current = key
+	self.legend:SetShown(key == "me" or key == "bis")
 	for k, b in pairs(self.buttons) do
 		b:SetActive(k == key)
 	end
