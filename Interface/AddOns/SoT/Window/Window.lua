@@ -18,7 +18,7 @@ SoT.window = Window
 Window.WIDTH = 1080
 Window.HEIGHT = 600
 Window.PAD = 14
-local TAB_ORDER = { "me", "bis", "raids", "settings" }
+local TAB_ORDER = { "raids", "me", "bis", "settings" }
 
 -- The game's green ready check, in a text: the character has the item.
 Window.CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:16:16|t"
@@ -528,7 +528,7 @@ function Window:Show(key)
 		self:Create()
 	end
 	self.frame:Show()
-	self:Select(key or self.current or "me")
+	self:Select(key or self.current or TAB_ORDER[1])
 end
 
 -- The same tab again closes it.
