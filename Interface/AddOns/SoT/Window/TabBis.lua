@@ -234,6 +234,8 @@ function Tab:Row(i)
 			Tab.slot = Tab.slot ~= self.key and self.key or nil
 			Tab.input:SetFocus()
 			Tab:Refresh()
+		elseif Tab.source ~= "mine" and self.item and self.item.id then
+			SoT.details:Toggle(self.item)
 		end
 	end
 	row:SetScript("OnReceiveDrag", function(self)
@@ -277,6 +279,7 @@ function Tab:FillRow(row, item, mine)
 	row.slot:SetText(item.slot or "")
 	row.source:SetText(Window.From(item))
 	row.marksEnchant = mine
+	row.noDetails = self.source == "mine" -- a click picks the slot
 	local mark = mine and Window.EnchantMark(item) or ""
 	row.enchant:SetText(mark .. (mark ~= "" and " " or "") .. (item.enchant or ""))
 	row.status:SetText(mine and statusText(Bis:Status(item.id), item.id) or "")
@@ -633,6 +636,7 @@ function Tab:CreateEntry(panel)
 		row:SetPoint("TOPLEFT", 4, -4 - (i - 1) * ROW_HEIGHT)
 		row.name = Window.Text(row, "GameFontHighlight", 370)
 		row.name:SetPoint("LEFT", 30, 0)
+		row.noDetails = true -- a click adds it
 		row.onPick = function(self)
 			Tab:AddItem(self.item.id)
 		end

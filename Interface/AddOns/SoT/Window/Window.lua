@@ -193,6 +193,9 @@ local function showTooltip(row)
 	if #alts > MAX_ALTS then
 		GameTooltip:AddLine("+" .. (#alts - MAX_ALTS) .. " more", 0.53, 0.53, 0.53)
 	end
+	if not row.noDetails then
+		GameTooltip:AddLine("Click: how to get it", 0.53, 0.53, 0.53)
+	end
 	if #SoT.own:Places(nil, item.id) > 0 then
 		GameTooltip:AddLine("Right-click: add it to your list", 0.53, 0.53, 0.53)
 	end
@@ -217,6 +220,9 @@ local function showMenu(owner, item)
 	end
 	MenuUtil.CreateContextMenu(owner, function(_, root)
 		root:CreateTitle(Window.ItemName(item))
+		root:CreateButton("How to get it", function()
+			SoT.details:Toggle(item)
+		end)
 		local lists = Own:Lists()
 		if #Own:Places(nil, item.id) == 0 then
 			root:CreateButton("Can't be worn in a BiS slot", function() end):SetEnabled(false)
@@ -243,7 +249,8 @@ local function showMenu(owner, item)
 end
 
 -- A row that is an item: row.item = { id, name, ... }. Hover: its tooltip,
--- shift-click: its link, right-click: onto an own list. `iconX`: where the icon goes; row.name is the
+-- shift-click: its link, right-click: onto an own list, click: how to get it
+-- (Details.lua), or the row's own onPick. `iconX`: where the icon goes; row.name is the
 -- caller's font string.
 function Window.ItemRow(parent, width, height, iconX)
 	local row = CreateFrame("Button", nil, parent)
@@ -279,6 +286,8 @@ function Window.ItemRow(parent, width, height, iconX)
 			insertLink(self.item.id)
 		elseif self.onPick then
 			self.onPick(self)
+		elseif self.item and self.item.id then
+			SoT.details:Toggle(self.item)
 		end
 	end)
 	return row
@@ -440,6 +449,7 @@ function Window:Refresh()
 	self.footer:SetText(updated and ("From the website " .. Window.Ago(updated) .. ". Newer: open SoT Companion, then /reload.")
 		or "Nothing from the website yet: open SoT Companion, then /reload.")
 	self.tabs[self.current]:Refresh()
+	SoT.details:Refresh()
 end
 
 function Window:Show(key)

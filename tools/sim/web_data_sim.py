@@ -212,8 +212,9 @@ C_TooltipInfo = { GetInventoryItem = function() return { lines = { { type = 0, l
   GetBagItem = function() return { lines = { { type = 15, leftText = "+30 Spell" } } } end }
 ChatFrameUtil = { InsertLink = function(l) linked = l end }
 ''')
-for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua', 'SoT/Own.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings', 'Minimap')]:
+for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua', 'SoT/Own.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'Details', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings', 'Minimap')]:
     load(open(A + f).read(), f)
+L.globals().loadDetails = lambda: load(open(A + 'SoT/Window/Details.lua').read(), 'SoT/Window/Details.lua')
 L.execute("""LISTS = { Warrior = { "Fury", "Fury 2H", "Arms", "Protection" }, Hunter = { "Weave", "Turret", "Melee", "Survival Weaving", "Survival Melee", "Beast Mastery", "Marksmanship" }, Mage = { "Arcane", "Fire", "Frost" },
   Rogue = { "Mutilate", "Backstab", "Sinister Strike", "Hemorrhage" }, Shaman = { "Elemental", "Enhancement", "Restoration" },
   Paladin = { "Retribution", "Protection", "Holy" }, Warlock = { "Affliction", "Demo Shadow", "Demo Fire", "Destruction" },
@@ -260,8 +261,27 @@ assert(T.rows[1].name.text == "|cffa335eeClient Ring|r" and T.rows[1].source.tex
 assert(T.rows[1].status.text:find("In bank") and T.rows[2].status.text:find("Need"))   -- 5 is in the bags
 assert(T.rows[2].source.text == "Vendor" and asked[1] == 6)
 T.rows[2].scripts.OnEnter(T.rows[2])
-assert(table.concat(GameTooltip.lines, "|") == "From: Vendor|Token: Tok|Enchant: Ench|Right-click: add it to your list")
+assert(table.concat(GameTooltip.lines, "|") == "From: Vendor|Token: Tok|Enchant: Ench|Click: how to get it|Right-click: add it to your list")
 T.rows[1].scripts.OnClick(T.rows[1]); assert(linked == "|Hitem:5|h")
+-- a click: how to get it, without Questie, then with it
+local D, shift = SoT.details, IsModifiedClick; IsModifiedClick = function() return false end
+UnitRace = UnitRace or function() return "Orc", "Orc", 2 end; UnitFactionGroup = UnitFactionGroup or function() return "Horde" end
+C_QuestLog = C_QuestLog or {}; C_QuestLog.IsQuestFlaggedCompleted = function() return false end; C_QuestLog.IsOnQuest = function() return true end
+C_Map = C_Map or {}; C_Map.GetAreaInfo = function() return "Durotar" end
+T.rows[1].scripts.OnClick(T.rows[1]); assert(D.frame.visible and D.lines[1].text.text == "Boss - Raid" and D.hint.text:find("Questie"))
+T.rows[1].scripts.OnClick(T.rows[1]); assert(not D.frame.visible)
+local DB = { Item = { [5] = { questRewards = { 70, 71 }, vendors = { 80 }, npcDrops = {} } },
+  Quest = { [70] = { name = "Ring Quest", requiredRaces = 2, startedBy = { { 80 } }, questLevel = 60, preQuestSingle = { 72 } }, [71] = { name = "Human Quest", requiredRaces = 1 }, [72] = { name = "Before" } },
+  Npc = { [80] = { name = "Gorn", friendlyToFaction = "H", spawns = { [14] = { { 45.2, 12.6 } } } } }, Object = {} }
+GetLibQuestieDB = function(c, n) assert(c == 6 and n == "SoT"); local o = {} for k, rows in pairs(DB) do o[k] = { Get = function(id, f) return rows[id] and rows[id][f] end } end return o end
+QuestieLoader = { ImportModule = function() return { GetUiMapIdByAreaId = function(_, a) return a == 14 and 1411 end } end }
+loadDetails(); D = SoT.details; T.rows[1].scripts.OnClick(T.rows[1])
+local got = {} for i, l in ipairs(D.lines) do got[i] = l.label.text .. ":" .. l.text.text end got = table.concat(got, "~")
+assert(#D.lines == 4 and got:find("Quest:.*Ring Quest.*quest log.*Starts:Gorn.*Durotar.* 45, 12.*Vendor:Gorn") and not got:find("Human"), got)
+GameTooltip.lines = {}; D.lines[2].scripts.OnEnter(D.lines[2]); assert(table.concat(GameTooltip.lines, "|"):find("Ring Quest.*Level 60.*First: Before"))
+local opened; OpenWorldMap = function(m) opened = m end; D.lines[3].scripts.OnClick(D.lines[3]); assert(opened == 1411)
+W:Refresh(); D.frame:Hide(); IsModifiedClick = shift
+
 SoT.commands.bis("hun")
 assert(T.list.class == "Hunter" and not T.rows[2].visible and T.rows[1].status.text == "")
 T.classButtons[2].scripts.OnClick(T.classButtons[2]); assert(T.list.spec == "Arms")
@@ -304,9 +324,9 @@ T.sourceButtons[2].scripts.OnClick()
 assert(T.list == SoT_WebData.guideLists[2] and not T.header.text:find("your list"))
 assert(T.rows[1].enchant.text == "" and T.rows[1].moreAlts.text == "+4" and #T.rows[1].alts == 20 and T.rows[1].alts[20].item.id == 120 and not T.rows[2].visible)
 GameTooltip.lines = {}; T.rows[1].scripts.OnEnter(T.rows[1])
-assert(#GameTooltip.lines == 29 and GameTooltip.lines[5]:find("Alt 1|r.*Good.*Boss") and GameTooltip.lines[28]:find("Alt 24"), table.concat(GameTooltip.lines, "~"))
+assert(#GameTooltip.lines == 30 and GameTooltip.lines[5]:find("Alt 1|r.*Good.*Boss") and GameTooltip.lines[28]:find("Alt 24"), table.concat(GameTooltip.lines, "~"))
 GameTooltip.lines = {}; T.rows[1].alts[2].scripts.OnEnter(T.rows[1].alts[2])
-assert(table.concat(GameTooltip.lines, "~") == "From: Boss~Rank: Good")
+assert(table.concat(GameTooltip.lines, "~") == "From: Boss~Rank: Good~Click: how to get it")
 for i = 1, 3 do many[#many] = nil end; W:Refresh()
 assert(T.rows[1].alts[21].visible and T.rows[1].moreAlts.text == "")
 -- the phase: a menu of what the spec has, kept for the next source
@@ -375,7 +395,7 @@ MenuUtil = { CreateContextMenu = function(_, fill)
   local root = { CreateTitle = function(_, t) menu.title = t end, CreateButton = function(_, t, f)
     local b = { text = t, click = f, on = true, SetEnabled = function(self, v) self.on = v end }; menu[#menu + 1] = b; return b end }
   fill(nil, root) end }
-local function right(id) local r = T.rows[1]; r.item = { id = id, name = "Thing" }; r.scripts.OnClick(r, "RightButton") local t = {} for i, b in ipairs(menu) do t[i] = (b.on and "" or "-") .. b.text end return table.concat(t, "~") end
+local function right(id) local r = T.rows[1]; r.item = { id = id, name = "Thing" }; r.scripts.OnClick(r, "RightButton") assert(table.remove(menu, 1).text == "How to get it") local t = {} for i, b in ipairs(menu) do t[i] = (b.on and "" or "-") .. b.text end return table.concat(t, "~") end
 local count = #Own:Lists(); assert(count == 3)
 local texts = right(6); assert(menu.title:find("Thing") and texts == "-Already on My list~-Already on Fury~Add to Fury (Wowhead)~Add to a new list", texts)
 menu[3].click(); assert(select(2, Own:Slots(Own:Lists()[3].uid)) == 2 and said[#said]:find("is on Fury %(Wowhead%) now"))
