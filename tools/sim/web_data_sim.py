@@ -427,7 +427,7 @@ do
   bankFrame.scripts.OnEvent(bankFrame, "BAG_UPDATE_DELAYED")
   g = Own:Gear(); assert(#g.head == 2 and g.head[1].id == 31 and g.head[1].where == "bank" and g.head[2].where == "bags" and #g.ring == 1)
   W:Refresh(); local head; for _, r in ipairs(Me.slots) do if r.item and r.item.key == "head" then head = r end end
-  assert(head.gear[1].item.id == 31 and head.gear[1].have == "bank" and head.gear[2].have == "bags" and not head.gear[1].badge.visible and head.moreGear.text == "")
+  assert(head.gear[1].item.id == 31 and head.gear[1].have == "bank" and head.gear[2].have == "bags" and head.moreGear.text == "")
   bagsNow = {}; SoTDB.bankGear = nil; W:Refresh(); assert(not head.gear[1].visible)
   C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, LOCS[30], LOCS[31], LOCS[32] = slots, info, nil, nil, nil
 end
@@ -502,8 +502,8 @@ bagLinks = { nil, "|Hitem:6:77|h" }; st, tx, bg = B:WornEnchant("Head", 6); asse
 bagLinks = { nil, "|Hitem:6::|h" }; assert(B:WornEnchant("Head", 6) == "none")
 worn[1] = "|Hitem:6:2543:0|h"; st, tx, bg = B:WornEnchant("Head", 6); assert(tx == "+8 Agility" and not bg)
 local e = W.ItemRow(nil, 20, 22, 1); local function mark() W.FillItem(e, { id = 6 }); GameTooltip.lines = {}; e.scripts.OnEnter(e); return (e.have or "no") .. " " .. GameTooltip.lines[1] end
-assert(mark():find("^equipped .*Equipped") and e.badge.visible)
-assert(B.Where(6) == "equipped" and W.HasText(6):find("Equipped")); worn[1] = nil; assert(B.Where(6) == "bags" and mark():find("^bags .*In bags")); bagLinks = nil; assert(mark():find("^bank .*In bank")); W.FillItem(e, { id = 999 }); assert(not e.have and not e.badge.visible)
+assert(mark():find("^equipped .*Equipped") and e.edges[4].visible)
+assert(B.Where(6) == "equipped" and W.HasText(6):find("Equipped")); worn[1] = nil; assert(B.Where(6) == "bags" and mark():find("^bags .*In bags")); bagLinks = nil; assert(mark():find("^bank .*In bank")); W.FillItem(e, { id = 999 }); assert(not e.have and not e.edges[1].visible)
  assert(B.Where(6) == "bank" and B.Where(999) == nil and W.HasText(999):find("Not on you"))
 -- another spec's list: what the character has of it
 T:Select(SoT_WebData.bisLists[1]); assert(T.list.spec == "Arms" and T.header.text:find("1 of 1|r") and T.rows[1].status.text:find("In bank"), T.header.text)

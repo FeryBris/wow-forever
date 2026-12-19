@@ -71,8 +71,7 @@ local function fillGear(row, gear, itemID)
 				row.gear[shown] = icon
 			end
 			Window.FillItem(icon, item)
-			icon.have = item.where -- for the tooltip; no mark, they all are in the bags or the bank
-			icon.badge:Hide()
+			Window.MarkHave(icon, item.id, item.where)
 		elseif item.id ~= itemID then
 			more = more + 1
 		end
