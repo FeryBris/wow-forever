@@ -222,7 +222,7 @@ C_TooltipInfo = { GetInventoryItem = function() return { lines = { { type = 0, l
   GetBagItem = function() return { lines = { { type = 15, leftText = "+30 Spell" } } } end }
 ChatFrameUtil = { InsertLink = function(l) linked = l end }
 ''')
-for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua', 'SoT/Own.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'Details', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings', 'Help', 'Minimap')]:
+for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua', 'SoT/Own.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'Details', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings', 'HelpCs', 'Help', 'Minimap')]:
     load(open(A + f).read(), f)
 L.globals().loadDetails = lambda: load(open(A + 'SoT/Window/Details.lua').read(), 'SoT/Window/Details.lua')
 L.execute("""LISTS = { Warrior = { "Fury", "Fury 2H", "Arms", "Protection" }, Hunter = { "Weave", "Turret", "Melee", "Survival Weaving", "Survival Melee", "Beast Mastery", "Marksmanship" }, Mage = { "Arcane", "Fire", "Frost" },
@@ -553,6 +553,18 @@ W:Refresh(); assert(not S.checks[2].checked)
 SoT_OnAddonCompartmentClick(); assert(not W.frame:IsShown())
 -- help: every section fills, a longer one's lines are hidden in a shorter one, no bar in a text
 local H = W.tabs.help; W:Show("help")
+
+local function same(page)
+  SoTDB.helpLanguage = "en"; page:Load(); local en = page.sections; local nav = #page.buttons
+  SoTDB.helpLanguage = "cs"; page:Load(); local cs = page.sections
+  assert(#en == #cs and #page.buttons == nav)
+  for i, s in ipairs(en) do assert(#s.lines == #cs[i].lines, s.title)
+    for j, l in ipairs(s.lines) do local c = cs[i].lines[j]
+      assert(type(l) == type(c) and (type(l) ~= "table" or l[1] == c[1] and (l.head ~= nil) == (c.head ~= nil)), s.title .. j) end end
+  return en, cs
+end
+same(H.page); assert(H.page.title.text == "Začni tady" and H.page.language.text == "Czech")
+local radios = H.page.language:Open(); radios[1].pick(); assert(H.page.title.text == "Start here" and SoTDB.helpLanguage == "en")
 for i, section in ipairs(H.page.sections) do
   H.page.buttons[i].scripts.OnClick()
   local n = 0 for _, l in ipairs(H.page.lines) do if l.left.visible then n = n + 1 end end

@@ -3,7 +3,7 @@
 ## Notes: Stalkers of Time: reports your characters for the SoT website and SoT Companion; a window with your character, the guild's BiS lists and raid signups; BiS on item tooltips. /sot
 ## Author: FeryWork
 ## IconTexture: Interface\AddOns\SoT\Media\Logo
-## Version: 1.24.1
+## Version: 1.25.0
 ## OptionalDeps: SoTCharacterSync, SoTRaid
 ## AddonCompartmentFunc: SoT_OnAddonCompartmentClick
 ## SavedVariables: SoTDB
@@ -32,5 +32,6 @@ Window\TabMe.lua
 Window\TabBis.lua
 Window\TabRaids.lua
 Window\TabSettings.lua
+Window\HelpCs.lua
 Window\Help.lua
 Window\Minimap.lua

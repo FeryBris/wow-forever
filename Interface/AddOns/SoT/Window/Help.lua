@@ -1,6 +1,8 @@
 -- The Help tab: sections on the left, the open one's text on the right. Every
 -- explanation and command is here, not on the tabs (owner, 2026-12-19).
--- The council's window has its own (SoT_EPGP\TabHelp.lua), on the same page.
+-- Each window's help is only about that window (owner, 2026-12-19): the council's
+-- is SoT_EPGP\TabHelp.lua, on the same page. In Czech: HelpCs.lua, with the same
+-- sections and lines.
 --
 -- A section: { title, lines }. A line: a text, { "/sot ...", "what it does" },
 -- or { head = "a heading" }. A bar in a text would start the game's own
@@ -13,26 +15,48 @@ local NAV, GAP = 150, 20 -- the sections' width; from there to the text
 local BAR = 26 -- the scroll bar
 local LEFT = 300 -- a command's width, its text after it
 
+local TOP = 34 -- the open section's title and the language above the text
+
+-- The language of both windows' help is SoTDB.helpLanguage. Czech: the game's
+-- font lacks some of its letters, so it comes with its own (the website's).
+-- These names are in the game's, hence not "Cestina" with its accents.
+local LANGUAGES = { { key = "en", label = "English" }, { key = "cs", label = "Czech" } }
+local FONT = { cs = "Interface\\AddOns\\SoT\\Media\\Nunito.ttf" }
+
+local function language()
+	return SoTDB.helpLanguage or "en"
+end
+
+-- The game's font object, then the language's own font in that size.
+local function setFont(fs, object, size)
+	fs:SetFontObject(object)
+	if FONT[language()] then
+		fs:SetFont(FONT[language()], size, "")
+	end
+end
+
 local Page = {}
 Page.__index = Page
 
-function Window.HelpPage(parent, sections)
-	local page = setmetatable({ sections = sections, buttons = {}, lines = {}, width = 0 }, Page)
-	for i, section in ipairs(sections) do
-		local b = Window.Tab(parent, NAV, section.title, function()
-			page:Select(i)
-		end)
-		b:SetPoint("TOPLEFT", 0, -(i - 1) * 28)
-		-- Below each other: the open one's line is on the right, by its text.
-		b.line:ClearAllPoints()
-		b.line:SetPoint("TOPRIGHT")
-		b.line:SetPoint("BOTTOMRIGHT")
-		b.line:SetWidth(2)
-		page.buttons[i] = b
-	end
+-- texts: a function a language, each returning the sections.
+function Window.HelpPage(parent, texts)
+	local page = setmetatable({ texts = texts, parent = parent, buttons = {}, lines = {}, width = 0, current = 1 }, Page)
+	page.title = Window.Text(parent, "GameFontNormalLarge")
+	page.title:SetPoint("TOPLEFT", NAV + GAP, -6)
+	page.language = Window.Dropdown(parent, 110, function(root)
+		for _, l in ipairs(LANGUAGES) do
+			root:CreateRadio(l.label, function()
+				return language() == l.key
+			end, function()
+				SoTDB.helpLanguage = l.key
+				page:Load()
+			end)
+		end
+	end)
+	page.language:SetPoint("TOPRIGHT", 0, 0)
 	local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
 	scroll.scrollBarHideable = true
-	scroll:SetPoint("TOPLEFT", NAV + GAP, -4)
+	scroll:SetPoint("TOPLEFT", NAV + GAP, -TOP)
 	scroll:SetPoint("BOTTOMRIGHT", -BAR, 0)
 	page.content = CreateFrame("Frame", nil, scroll)
 	page.content:SetSize(1, 1)
@@ -41,11 +65,48 @@ function Window.HelpPage(parent, sections)
 	return page
 end
 
+function Page:Button(i)
+	local b = self.buttons[i]
+	if not b then
+		b = Window.Tab(self.parent, NAV, "", function()
+			self:Select(i)
+		end)
+		b:SetPoint("TOPLEFT", 0, -(i - 1) * 28)
+		-- Below each other: the open one's line is on the right, by its text.
+		b.line:ClearAllPoints()
+		b.line:SetPoint("TOPRIGHT")
+		b.line:SetPoint("BOTTOMRIGHT")
+		b.line:SetWidth(2)
+		self.buttons[i] = b
+	end
+	return b
+end
+
+-- The sections in the chosen language; every language has the same ones.
+function Page:Load()
+	self.loaded = language()
+	self.sections = (self.texts[self.loaded] or self.texts.en)()
+	for i, section in ipairs(self.sections) do
+		local b = self:Button(i)
+		setFont(b.label, "GameFontNormal", 13)
+		b.label:SetText(section.title)
+	end
+	for _, l in ipairs(LANGUAGES) do
+		if l.key == self.loaded then
+			self.language:OverrideText(l.label)
+		end
+	end
+	self:Select(self.current)
+end
+
 -- The whole page's width: the text wraps in what the sections leave.
 function Page:Fit(width)
 	width = math.max(math.floor(width) - NAV - GAP - BAR, 200)
-	if width ~= self.width then
-		self.width = width
+	local resized = width ~= self.width
+	self.width = width
+	if self.loaded ~= language() then -- also when the other window changed it
+		self:Load()
+	elseif resized then
 		self:Fill()
 	end
 end
@@ -68,7 +129,8 @@ function Page:Line(i)
 end
 
 function Page:Fill()
-	self.current = self.current or 1
+	setFont(self.title, "GameFontNormalLarge", 18)
+	self.title:SetText(self.sections[self.current].title)
 	for i, b in ipairs(self.buttons) do
 		b:SetActive(i == self.current)
 	end
@@ -82,7 +144,7 @@ function Page:Fill()
 		if head and i > 1 then
 			y = y + 8
 		end
-		line.left:SetFontObject(head and "GameFontNormalLarge" or "GameFontHighlight")
+		setFont(line.left, head and "GameFontNormal" or "GameFontHighlight", head and 15 or 13)
 		line.left:SetWidth(command and left - 10 or self.width)
 		line.left:SetText(command and "|cffffd100" .. command .. "|r" or head or data)
 		line.left:ClearAllPoints()
@@ -91,6 +153,7 @@ function Page:Fill()
 		local height = line.left:GetStringHeight() or 12
 		line.right:SetShown(command and true or false)
 		if command then
+			setFont(line.right, "GameFontHighlight", 13)
 			line.right:SetWidth(self.width - left)
 			line.right:SetText(data[2])
 			line.right:ClearAllPoints()
@@ -117,7 +180,6 @@ local function sections()
 		{ "/sot bis, or /bis", "The BiS lists." },
 		{ "/sot bis war", "A class's list, by the start of its name." },
 		{ "/sot settings", "The settings." },
-		{ "/sot help", SoT.OpenWindow and "The council window's help." or "This help." },
 		{ "/sot minimap", "The minimap icon on or off." },
 		{ "/sot export", "Saves your character for the website now." },
 		{ "/sot status", "What is saved, and when." },
@@ -125,8 +187,8 @@ local function sections()
 		{ "/sot quests", "How many quests SoT knows, and what it's still loading." },
 		{ "/sot quest 1234", "What SoT knows about one quest, by its ID." },
 	}
-	if SoT.OpenWindow then
-		table.insert(commands, 1, { "/sot", "The council's window. Its commands are in its own help." })
+	if not SoT.OpenWindow then -- with SoT_EPGP it opens the council's
+		table.insert(commands, 6, { "/sot help", "This help." })
 	end
 	return {
 		{ title = "Start here", lines = {
@@ -173,7 +235,7 @@ local function sections()
 		} },
 		{ title = "Settings", lines = {
 			{ head = "Minimap icon" },
-			"A click opens SoT, a right-click its settings. Drag it around the minimap. If you hid it, /sot minimap brings it back.",
+			"A click opens this window" .. (SoT.OpenWindow and "" or ", a right-click the settings") .. ". Drag it around the minimap. If you hid it, /sot minimap brings it back.",
 			{ head = "BiS lists on item tooltips" },
 			"Every item's tooltip says whether it's on your BiS list, and for which specs it's BiS.",
 		} },
@@ -185,7 +247,7 @@ local Help = { title = "Help" }
 Window.tabs.help = Help
 
 function Help:Create(panel)
-	self.page = Window.HelpPage(panel, sections())
+	self.page = Window.HelpPage(panel, { en = sections, cs = Window.HelpCs })
 end
 
 function Help:Refresh()

@@ -1,5 +1,6 @@
 -- Help tab: what the council's tabs do, and every command. The page itself is
--- SoT's (Window\Help.lua); a section: { title, lines }.
+-- SoT's (Window\Help.lua); a section: { title, lines }. In Czech:
+-- TabHelpCs.lua, change both.
 
 local _, ns = ...
 local SoT = _G.SoT
@@ -12,7 +13,6 @@ local function sections()
 	local all = {
 		{ title = "Start here", lines = {
 			"This is the council's window, from the addon SoT EPGP. It records guild raids for the website and keeps EPGP together with RCLootCouncil.",
-			"Every member has the other window: /sot me opens it, and it has its own help.",
 			{ head = "A raid night" },
 			"1. The raid's leader or an assistant can invite everyone who signed up: /sot raid invite.",
 			"2. The recording starts by itself once you're in a raid group inside a raid instance. If nobody in the raid records, SoT warns the leader, the assistants and the officers.",
@@ -67,7 +67,6 @@ local function sections()
 			{ "/sot raids", "The Raids tab. The same for loot, epgp, attendance and logs." },
 			{ "/sot config", "The Settings tab." },
 			{ "/sot help", "This help." },
-			{ "/sot me", "The members' window." },
 			{ head = "Raid" },
 			{ "/sot raid", "What is being recorded now." },
 			{ "/sot raid start [name]", "Starts recording by hand. It ends only by hand too." },
@@ -102,7 +101,7 @@ local function sections()
 		local commands = all[#all].lines
 		for i, line in ipairs({
 			{ head = "Guild, for the guild master" },
-			{ "/sot export", "Saves the guild's members, ranks and log for the website, and your character." },
+			{ "/sot export", "Saves the guild's members, ranks and log for the website." },
 			{ "/sot status", "When that was last saved." },
 			{ "/sot inspect", "How many members' gear is saved. With on or off: turns reading it on or off." },
 		}) do
@@ -118,7 +117,7 @@ end
 function Tab:Holder()
 	if not self.holder then
 		self.holder = CreateFrame("Frame")
-		self.page = SoT.window.HelpPage(self.holder, sections())
+		self.page = SoT.window.HelpPage(self.holder, { en = sections, cs = ns.HelpCs })
 	end
 	return self.holder
 end
