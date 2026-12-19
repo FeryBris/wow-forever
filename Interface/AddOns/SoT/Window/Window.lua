@@ -269,20 +269,20 @@ local function showMenu(owner, item)
 			root:CreateButton("Can't be worn in a BiS slot", function() end):SetEnabled(false)
 			return
 		end
+		local to = root:CreateButton("Add to") -- opens its own menu
 		for _, list in ipairs(lists) do
-			local label = "Add to " .. list.name
 			local places, there = Own:Places(list.uid, item.id)
 			if there then
-				root:CreateButton("Already on " .. list.name, function() end):SetEnabled(false)
+				to:CreateButton(list.name .. " (already on it)", function() end):SetEnabled(false)
 			end
 			for _, place in ipairs(places) do
-				root:CreateButton(label .. (place.replaces and " |cff888888instead of|r " .. Window.ItemName(place.replaces) or ""), function()
+				to:CreateButton(list.name .. (place.replaces and " |cff888888instead of|r " .. Window.ItemName(place.replaces) or ""), function()
 					add(list.uid, place.key)
 				end)
 			end
 		end
 		if #lists < Own.MAX then
-			root:CreateButton("Add to a new list", function()
+			to:CreateButton("New list", function()
 				add(nil)
 			end)
 		end
