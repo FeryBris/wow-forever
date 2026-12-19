@@ -346,9 +346,9 @@ SoT_WebData.myOwnLists = { ["Me Self"] = { { uid = open(), name = "My list", mad
 T:Refresh(); assert(T.rows[16].item.id == 8 and T.rows[16].status.text:find("Token") and T.rows[1].item.id == 6)
 Own:Set(open(), "offHand"); assert(not Own:Slots(open())[16].id)                                                        -- after the website's, its clock ahead
 -- My character goes by it, with the way back to the guild's
-SoT.commands.me(); assert(Me.ownId == open() and Me.bisTitle.text == "BiS - My list: 2 of 3" and Me.switch.visible and Me.switch.text == "Show: Guild's", Me.bisTitle.text)
-Me.switch.scripts.OnClick(); assert(not Me.ownId and Me.bisTitle.text:find("Fury") and Me.switch.text == "Show: My list")
-Me.switch.scripts.OnClick(); assert(Me.ownId)
+SoT.commands.me(); assert(Me.ownId == open() and Me.bisTitle.text == "BiS - My list: 2 of 3" and Me.listTabs[2].active and Me.listTabs[1].label.text == "Guild" and Me.listTabs[2].label.text == "My list", Me.bisTitle.text)
+Me.listTabs[1].scripts.OnClick(Me.listTabs[1]); assert(not Me.ownId and Me.bisTitle.text:find("Fury") and Me.listTabs[1].active and not Me.listTabs[2].active)
+Me.listTabs[2].scripts.OnClick(Me.listTabs[2]); assert(Me.ownId)
 assert(W.buttons.me.active and not W.buttons.bis.active)
 -- copying makes another list
 T:OpenOwn(); assert(T.source == "bisLists" and T.copy.visible and not T.rows[1].remove.visible and not T.delete.visible and not T.ownButtons[1].visible)
@@ -427,7 +427,7 @@ T:Select(SoT_WebData.bisLists[2]); assert(T.header.text:find("2 of 2, your list"
 bags[7], bags[99] = 1, 1; SoT_WebData.bis[7] = { { class = "Warrior", spec = "Fury", piece = "P" } }; SoT_WebData.bis[99] = { { class = "Hunter" } }
 assert(table.concat(Own:Has("Me Self"), ",") == "5,6,7")
 bags[7], bags[99], bags[6], bagLinks, SoT_WebData.bis[7], SoT_WebData.bis[99] = nil, nil, nil, nil, nil, nil
-W:Show("me"); assert(not Me.switch.visible)
+W:Show("me"); assert(Me.listTabs[1].visible and not Me.listTabs[2].visible)
 W:Show("bis"); T:Select(SoT_WebData.bisLists[2])
 -- icons: every list of the website has a spec icon
 assert(T.classButtons[2].text:find("^|A:classicon%-warrior:14:14|a ") and not T.classButtons[1].text:find("|A"))

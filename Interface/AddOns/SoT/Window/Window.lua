@@ -107,6 +107,22 @@ function Window.Tab(parent, width, label, onClick)
 	return b
 end
 
+-- A smaller one, for a tab's own tabs; Window.SubRule(panel): the line below.
+function Window.SubTab(parent, width, label, onClick)
+	local b = Window.Tab(parent, width, label, onClick)
+	b:SetHeight(22)
+	b.label:SetFontObject("GameFontNormalSmall")
+	return b
+end
+
+function Window.SubRule(panel)
+	local rule = panel:CreateTexture(nil, "ARTWORK")
+	rule:SetPoint("TOPLEFT", 0, -22)
+	rule:SetPoint("TOPRIGHT", 0, -22)
+	rule:SetHeight(1)
+	rule:SetColorTexture(1, 0.82, 0, 0.2)
+end
+
 local function insertLink(itemID)
 	local _, link = C_Item.GetItemInfo(itemID)
 	if not link then

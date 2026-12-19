@@ -9,6 +9,7 @@ Window.tabs.me = Me
 
 local LEFT, RIGHT = 520, 540 -- the left column's width; where the right one starts
 local ROW = 22
+local WHOLE = 110 -- the Whole list button
 local SLOTS, LOOT = 17, 10 -- the longest list has 17 items
 
 local function heading(panel, label, x, y)
@@ -72,6 +73,17 @@ local function rows(panel, count, x, y, width, nameWidth)
 end
 
 function Me:Create(panel)
+	-- Which list: the guild's, or one of the own ones.
+	self.listTabs, self.tabsPanel = {}, panel
+	Window.SubRule(panel)
+	Window.Button(panel, WHOLE, "Whole list", function()
+		Window.tabs.bis:OpenOwn(Me.ownId)
+	end):SetPoint("TOPRIGHT", 0, 3)
+	local body = CreateFrame("Frame", nil, panel)
+	body:SetPoint("TOPLEFT", 0, -30)
+	body:SetPoint("BOTTOMRIGHT")
+	panel = body
+
 	self.name = Window.Text(panel, "GameFontNormalLarge")
 	self.name:SetPoint("TOPLEFT", 0, 0)
 	self.standing = Window.Text(panel, "GameFontHighlight")
@@ -94,16 +106,8 @@ function Me:Create(panel)
 	self.bisText = Window.Text(panel, "GameFontDisable", LEFT - 10)
 	self.bisText:SetPoint("TOPLEFT", 0, -94)
 	self.bisText:SetWordWrap(true)
-	Window.Button(panel, 110, "Whole list", function()
-		Window.tabs.bis:OpenOwn(Me.ownId)
-	end):SetPoint("BOTTOMLEFT", 0, 4)
-	self.switch = Window.Button(panel, 190, nil, function()
-		SoTDB.meList = Me.nextList
-		Window:Refresh()
-	end)
-	self.switch:SetPoint("BOTTOMLEFT", 114, 4)
 	self.more = Window.Text(panel, "GameFontDisableSmall")
-	self.more:SetPoint("BOTTOMLEFT", 312, 9)
+	self.more:SetPoint("TOPRIGHT", panel, "TOPLEFT", LEFT - 10, -56)
 
 	heading(panel, "My recent loot", RIGHT, -54)
 	self.loot = rows(panel, LOOT, RIGHT, -76, 510, 260)
@@ -120,19 +124,45 @@ function Me:Create(panel)
 	end):SetPoint("TOPLEFT", RIGHT, -412)
 end
 
+function Me:RefreshTabs(lists, open)
+	local room = Window.WIDTH - 2 * Window.PAD - WHOLE - 10
+	local width = math.min(130, math.floor(room / math.max(#lists, 1)))
+	for i = 1, math.max(#lists, #self.listTabs) do
+		local b = self.listTabs[i]
+		if not b then
+			b = Window.SubTab(self.tabsPanel, width, "")
+			b:SetScript("OnClick", function(self)
+				SoTDB.meList = self.key
+				Window:Refresh()
+			end)
+			self.listTabs[i] = b
+		end
+		local kind = lists[i]
+		b:SetShown(kind ~= nil)
+		if kind then
+			b.key = kind.key
+			b:SetWidth(width - 2)
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", (i - 1) * width, 0)
+			b.label:SetText(SoT.own.Short(kind.label, math.floor(width / 8)))
+			b:SetActive(kind == open)
+		end
+	end
+end
+
 function Me:RefreshBis()
-	-- The guild's list and the own ones, the button goes round them;
+	-- The guild's list and the own ones that have an item, a tab each;
 	-- SoTDB.meList: the last one picked ("main" or an own list's uid). An own
 	-- one first, until the player picks.
 	local lists, at = {}, nil
 	local main = Bis:MyList()
 	if main then
-		lists[1] = { key = "main", label = "Guild's", list = main }
+		lists[1] = { key = "main", label = "Guild", list = main }
 	end
 	for _, own in ipairs(SoT.own:Lists()) do
 		local list = SoT.own:List(own.uid)
 		if list then
-			lists[#lists + 1] = { key = own.uid, label = SoT.own.Short(own.name, 18), list = list }
+			lists[#lists + 1] = { key = own.uid, label = own.name, list = list }
 		end
 	end
 	for i, kind in ipairs(lists) do
@@ -141,12 +171,10 @@ function Me:RefreshBis()
 		end
 	end
 	at = at or (main and #lists > 1 and 2) or 1
-	local open, following = lists[at], lists[at % math.max(#lists, 1) + 1]
+	local open = lists[at]
 	local list = open and open.list
 	self.ownId = list and list.uid
-	self.nextList = following and following.key
-	self.switch:SetShown(#lists > 1)
-	self.switch:SetText(following and "Show: " .. following.label or "")
+	self:RefreshTabs(lists, open)
 	for _, row in ipairs(self.slots) do
 		row:Hide()
 	end

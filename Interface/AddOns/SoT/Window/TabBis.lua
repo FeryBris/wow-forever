@@ -610,20 +610,14 @@ function Tab:Create(panel)
 	legend:SetText("Icon border: " .. Window.HAVE.equipped.hex .. "equipped|r, " .. Window.HAVE.bags.hex .. "in bags or bank|r")
 	self.sourceButtons = {}
 	for i, source in ipairs(SOURCES) do
-		local b = Window.Tab(panel, 90, source.label, function()
+		local b = Window.SubTab(panel, 90, source.label, function()
 			Tab:SetSource(source.key)
 		end)
-		b:SetHeight(22)
-		b.label:SetFontObject("GameFontNormalSmall")
 		b:SetPoint("TOPLEFT", (i - 1) * 92, 0)
 		b.source = source.key
 		self.sourceButtons[i] = b
 	end
-	local rule = panel:CreateTexture(nil, "ARTWORK")
-	rule:SetPoint("TOPLEFT", 0, -22)
-	rule:SetPoint("TOPRIGHT", 0, -22)
-	rule:SetHeight(1)
-	rule:SetColorTexture(1, 0.82, 0, 0.2)
+	Window.SubRule(panel)
 	self.copy = Window.Button(panel, 110, "Copy to Mine", function()
 		local uid, why = Own:Copy(Tab.list, Tab.list.spec .. (Tab.source == "wowheadLists" and " (Wowhead)" or ""))
 		if not uid then
