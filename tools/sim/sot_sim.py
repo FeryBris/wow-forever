@@ -19,6 +19,7 @@ function GetNumSubgroupMembers() return 1 end
 function GetRaidRosterInfo() return nil end
 local units = { player = "Blue", party1 = "Kelna" }
 function UnitName(u) return units[u], nil end
+realUnitName = UnitName
 function UnitFullName(u) return units[u], "PvP-EU" end
 function UnitClass(u) return "Warrior", "WARRIOR" end
 function UnitIsConnected() return true end
@@ -40,7 +41,9 @@ function GetTime() return T end
 C_AddOns = { GetAddOnMetadata = function() return "0.8.0" end }
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, s) printed[#printed+1] = "CHAT: " .. s end }
 C_Item = { GetItemInfo = function() return nil end }
-C_GuildInfo = {}
+C_GuildInfo = { IsGuildOfficer = function() return officer end }
+sent = {}; C_ChatInfo = { RegisterAddonMessagePrefix = function() end, SendAddonMessage = function(_, t, c) sent[#sent+1] = t .. c end, InChatMessagingLockdown = function() return lockdown end }
+function UnitIsGroupAssistant() return false end
 GetNumGuildMembers = function() return 0 end
 GetGuildRosterInfo = function() return nil end
 function CreateFrame()
@@ -149,6 +152,29 @@ logging = false
 T = T + 10; fire("PLAYER_ENTERING_WORLD")
 raidRecording = SoTDB.raid.current and SoTDB.raid.current.zone
 raidLogging = logging
+-- Is it recorded? We record: we answer, and never ask. Without a recorder: ask, then warn; an answer stops it.
+local R, lead, tracker, current = SoT.raid.Recording, UnitIsGroupLeader, SoT.raid.Tracker, SoTDB.raid.current
+local function warned() local n = 0 for _, p in ipairs(printed) do if p:find("nobody is recording") then n = n + 1 end end return n end
+local function pass(s) T = T + s; R:Check() end
+fire("CHAT_MSG_ADDON", "SoTRec", "?"); fire("CHAT_MSG_ADDON", "Other", "?")
+pass(0); pass(60); pass(20); assert(#sent == 1 and sent[1] == "!RAID" and warned() == 0)
+SoT.raid.Tracker, SoTDB.raid.current, UnitIsGroupLeader = nil, nil, function() return false end
+fire("CHAT_MSG_ADDON", "SoTRec", "?"); pass(60); pass(20); assert(#sent == 1) -- a plain member: no answer, no question
+officer, lockdown = true, true; pass(60); assert(#sent == 1); lockdown = false -- lockdown: waits
+pass(15); assert(sent[2] == "?RAID"); fire("CHAT_MSG_ADDON", "SoTRec", "!"); pass(20); assert(warned() == 0)
+pass(600); assert(#sent == 3); pass(5); assert(warned() == 0); pass(10); assert(warned() == 1); pass(60); assert(#sent == 3 and warned() == 1)
+-- Lockdown between the question and the answer: no warning, asked again after.
+pass(600); assert(#sent == 4); lockdown = true; pass(20); assert(warned() == 1); lockdown = false; pass(15); assert(#sent == 5)
+fire("CHAT_MSG_ADDON", "SoTRec", "!")
+-- A pug: one of three from the guild - never asked; two of three (the roster came late) - asked.
+UnitName = function(u) local i = u:match("^raid(%d)$"); if i then return names[tonumber(i)] end return realUnitName(u) end
+GetGuildRosterInfo = function(i) return i == 1 and "Blue" or nil end
+pass(700); pass(700); assert(#sent == 5 and warned() == 1)
+GetGuildRosterInfo = function(i) return i <= 2 and names[i] or nil end
+pass(0); pass(60); assert(#sent == 6); fire("CHAT_MSG_ADDON", "SoTRec", "!")
+UnitName = realUnitName; GetGuildRosterInfo = function(i) return names[i] end; SoT.raid.RefreshRosterNames()
+SoT.raid.Tracker, SoTDB.raid.current, UnitIsGroupLeader, officer = tracker, current, lead, false
+recordingWatch = true
 T = T + 60; fire("ENCOUNTER_START", 1, "Anara Chillwind", 1, 20)
 T = T + 90; fire("ENCOUNTER_END", 1, "Anara Chillwind", 1, 20, 1)
 inst = { name = "Tanaris", type = "none", id = 1 }
@@ -160,7 +186,8 @@ IsInRaid, GetNumGroupMembers, GetRaidRosterInfo, GetNumGuildMembers, GetGuildRos
 done = json.loads(lua.eval('raidDone') or '{}')
 assert lua.eval('raidRecording') == 'Hyjal Summit' and lua.eval('raidLogging') and lua.eval('SoTDB.raid.current') is None
 assert [b['name'] for b in done['bossKills']] == ['Anara Chillwind'] and len(done['players']) == 3, done
-print('guild raid ok')
+assert lua.eval('recordingWatch')
+print('guild raid and recording watch ok')
 
 # The tracker's error guard: a failing handler is reported once, recording goes on.
 lua.execute(r'''

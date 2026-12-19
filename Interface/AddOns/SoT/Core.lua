@@ -1,7 +1,8 @@
 -- SoT: the guild addon every member runs. Its parts keep their own private
 -- namespace, so their helpers (Print, IsSecret...) don't clash:
 --   SoT.chars - character sync (Characters\, was SoTCharacterSync)
---   SoT.raid  - names and secret values, inviting the signups (Raid\)
+--   SoT.raid  - names and secret values, inviting the signups, a warning when
+--               nobody records the raid (Raid\)
 -- Officer and guild master parts are separate addons that need this one:
 -- SoT_EPGP (raid recording into SoT.raid, EPGP, loot, the SoT window) and
 -- SoT_Guild (the guild export, gear of members near you). The only thing a
@@ -17,7 +18,7 @@ _G.SoT = SoT
 
 -- Hardcoded, not read from the TOC: the client caches TOC metadata until a
 -- full restart, so after /reload it would report a stale version.
-SoT.VERSION = "1.22.4"
+SoT.VERSION = "1.23.0"
 
 -- The parts see the shared helpers (EncodeJSON...) through their namespace.
 local shared = { __index = SoT }
