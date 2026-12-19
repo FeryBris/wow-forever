@@ -9,7 +9,7 @@ The addons run in Lua 5.1 with the WoW API stubbed, no game needed.
 - `epgp_sim.py`: two or three officer clients exchanging SoT_EPGP sync
   messages: digests, missed months, alts, broken rows refused, one decay a
   week, one officer answering a query. Prints `all ok`.
-- `sot_sim.py`: SoT loading (old data adopted), raid recording through
+- `sot_sim.py`: SoT loading (old data adopted), raid recording (SoT_EPGP\Raid) through
   events, options, slash commands, the tracker's error guard, character
   save timing (combat, noisy events, JSON at logout). Prints `saves ok`.
 

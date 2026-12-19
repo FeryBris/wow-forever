@@ -1,12 +1,18 @@
 ## Interface: 16001
 ## Title: |cff69ccf0SoT|r EPGP
-## Notes: SoT for officers: EPGP for RCLootCouncil (EP for boss kills, GP when an item is awarded, PR in the voting frame, standings synced between officers and uploaded to the SoT website) and the SoT window (raids, loot, EPGP, attendance, logs). /sot, /sotepgp
+## Notes: SoT for officers: records guild raids (every pull, kill or wipe, who was there, loot), EPGP for RCLootCouncil (EP for boss kills, GP when an item is awarded, PR in the voting frame, standings synced between officers and uploaded to the SoT website) and the SoT window (raids, loot, EPGP, attendance, logs). /sot, /sotepgp
 ## Author: FeryWork
 ## IconTexture: Interface\AddOns\SoT\Media\Logo
-## Version: 1.5.0
+## Version: 1.6.0
 ## Dependencies: SoT, RCLootCouncil
-## OptionalDeps: SoTEPGP, WoWForeverBiS
+## OptionalDeps: SoTEPGP, WoWForeverBiS, ForeverDungeonJournal
 ## SavedVariables: SoT_EPGPDB
+
+Raid\Tracker.lua
+Raid\Known.lua
+Raid\Export.lua
+Raid\Options.lua
+Raid\Commands.lua
 
 Util.lua
 Core.lua

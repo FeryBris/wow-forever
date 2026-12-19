@@ -1,5 +1,6 @@
--- SoT inspect: the gear of guild members near you, for the website, so it
--- also knows the gear of members who don't run SoT themselves. The way MRT
+-- Inspect: the gear of guild members near you, for the website, so it also
+-- knows the gear of members who don't run SoT themselves. Here, not in SoT,
+-- so only the guild master reads it (owner, 2026-12-19). The way MRT
 -- does it (MRT\Inspect.lua): one NotifyInspect at a time, out of combat and
 -- in range, then GetInventoryItemLink(unit, slot) after INSPECT_READY.
 --
@@ -11,7 +12,10 @@
 --
 -- /sot inspect - on / off and how many members are saved.
 
-local _, SoT = ...
+local SoT = _G.SoT
+if SoT.commands.inspect then
+	return -- SoT before 1.22.0 does it itself
+end
 local ns = SoT.chars
 
 local EVERY = 4 -- seconds between two of our inspects
@@ -316,6 +320,16 @@ ns.On("PLAYER_LOGOUT", function()
 		SoTDB.chars.inspectedJson = json
 	end
 end)
+
+table.insert(SoT.window.tabs.settings.options, {
+	label = "Read the gear of guild members near you",
+	hint = "For the website, so it also knows the gear of members without SoT. Never in combat. From SoT Guild.",
+	get = Enabled,
+	set = function(on)
+		SoTDB.chars = SoTDB.chars or {}
+		SoTDB.chars.inspectOff = not on
+	end,
+})
 
 SoT.commands.inspect = function(rest)
 	rest = (rest or ""):lower()

@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: |cff69ccf0SoT|r Logs
+## Notes: Turns the combat log on in raids and dungeons, so SoT Companion can send the fights to the SoT website. Nothing to set up: install it to record logs, disable it to stop. Works without SoT.
+## Author: FeryWork
+## IconTexture: Interface\Icons\INV_Scroll_03
+## Version: 1.0.0
+
+Core.lua

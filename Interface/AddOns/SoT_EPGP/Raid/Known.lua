@@ -11,8 +11,11 @@
 --     /sotraid journal is gone (owner: "just use data from addon dungeon
 --     journal").
 
-local _, SoT = ...
+local SoT = _G.SoT
 local ns = SoT.raid
+if ns.Known then
+	return -- SoT before 1.22.0 brings its own
+end
 
 local Known = {}
 ns.Known = Known

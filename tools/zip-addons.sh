@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Zips SoT addons for upload in Admin > Companion > Addons.
 #
-#   tools/zip-addons.sh                 SoT, SoT_EPGP and SoT_Guild
+#   tools/zip-addons.sh                 SoT, SoT_Logs, SoT_EPGP and SoT_Guild
 #   tools/zip-addons.sh SoT SoT_EPGP    only these
 #
 # Each zip holds the addon's own folder (SoT/SoT.toc, SoT/Core.lua...), as
@@ -17,7 +17,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ADDONS_DIR="$ROOT/Interface/AddOns"
 OUT_DIR="$ROOT/dist"
-DEFAULT_ADDONS=(SoT SoT_EPGP SoT_Guild)
+DEFAULT_ADDONS=(SoT SoT_Logs SoT_EPGP SoT_Guild)
 
 command -v zip >/dev/null || { echo "zip is not installed" >&2; exit 1; }
 

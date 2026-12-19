@@ -7,8 +7,11 @@
 -- lootJson RCLootCouncil's (LootImport). The raid itself stays in
 -- SoTDB.raid.records, so both can be rebuilt (RefreshRecent).
 
-local _, SoT = ...
+local SoT = _G.SoT
 local ns = SoT.raid
+if ns.Export then
+	return -- SoT before 1.22.0 brings its own
+end
 
 local KEEP_DAYS = 14
 local REFRESH_DAYS = 2

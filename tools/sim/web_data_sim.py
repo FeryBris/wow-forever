@@ -543,10 +543,8 @@ assert(R.lines[1].item.id == 5 and R.lines[1].icon.visible and not R.lines[2].it
 R.buttons.loot.scripts.OnClick(); assert(side("b") == "Me Self~Alt Self" and not R.lines[3].visible and R.lines[2].text.text == "Old")
 -- settings
 SoT.commands.settings()
-assert(S.checks[2].checked and S.checks[3].checked and S.checks[4].checked)
+assert(S.checks[2].checked and not S.checks[3])
 S.checks[2].checked = false; S.checks[2].scripts.OnClick(S.checks[2]); assert(SoTDB.bisTooltip == false)
-S.checks[3].checked = false; S.checks[3].scripts.OnClick(S.checks[3]); assert(SoTDB.chars.inspectOff == true)
-S.checks[4].checked = false; S.checks[4].scripts.OnClick(S.checks[4]); assert(SoTDB.raid.settings.autoLog == false)
 W:Refresh(); assert(not S.checks[2].checked)
 SoT_OnAddonCompartmentClick(); assert(not W.frame:IsShown())
 -- the minimap icon

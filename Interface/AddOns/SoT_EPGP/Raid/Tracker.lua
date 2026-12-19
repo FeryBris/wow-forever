@@ -1,4 +1,6 @@
--- The raid being recorded: SoTDB.raid.current.
+-- The raid being recorded: SoTDB.raid.current (SoT's saved table, where SoT
+-- Companion reads it). The council's part: until SoT 1.21 every member's SoT
+-- recorded, though the website takes raids from officers only.
 --
 -- A raid starts when you're in a raid group inside a raid instance, and it
 -- lasts while you come back within GRACE (wipes, run-backs, a disconnect,
@@ -9,7 +11,7 @@
 -- Only guild raids are recorded (owner, 2026-12-13): a raid group in a raid
 -- instance with at least GUILD_SHARE of it in the guild. Dungeon runs and
 -- pug raids aren't (SoT Companion logs those from the combat log, which
--- this addon still turns on in dungeons). A recording that started keeps
+-- SoT_Logs turns on). A recording that started keeps
 -- going when the guild share drops. Older dungeon recordings (raid.kind =
 -- "dungeon") still finish and export as before; /sotraid start still
 -- records anything by hand.
@@ -29,8 +31,11 @@
 -- someone outside the group on it. SoTEPGP gives the bench its bench % of
 -- boss EP.
 
-local _, SoT = ...
+local SoT = _G.SoT
 local ns = SoT.raid
+if ns.Tracker then
+	return -- SoT before 1.22.0 brings its own
+end
 
 local TICK = 60
 local GRACE = 30 * 60 -- seconds outside the instance before the raid ends
@@ -312,34 +317,6 @@ function ns.Count(t)
 	return n
 end
 
--- Combat logging on inside a raid or dungeon, so SoT Companion can record
--- the fights from WoWCombatLog (ENCOUNTER_START / ENCOUNTER_END). Advanced
--- logging too: the Companion and the website read that format. Never turned
--- off here - another addon or /combatlog may want it on (Companion only
--- records while the log says it's inside an instance).
--- LoggingCombat / SetCVar: doc, used the same way by EllesmereUIQoL's
--- AutoLogging on Forever.
--- Said once per instance visit: right after LoggingCombat(true) the game can
--- still answer false, so the login, zone and tick checks each turned it on
--- again and printed it three times on entering a dungeon.
-local loggingAnnounced = false
-
-local function ensureCombatLogging()
-	if SoTDB.raid.settings.autoLog == false then
-		return
-	end
-	if GetCVar and GetCVar("advancedCombatLogging") ~= "1" and SetCVar then
-		SetCVar("advancedCombatLogging", 1)
-	end
-	if LoggingCombat and not LoggingCombat() then
-		LoggingCombat(true)
-		if not loggingAnnounced then
-			loggingAnnounced = true
-			ns.Print("combat log on (for SoT Companion).")
-		end
-	end
-end
-
 -- A guild raid: at least GUILD_SHARE of the group in the guild roster
 -- (empty until the roster has loaded after login: the next tick retries).
 local function guildRaid()
@@ -358,13 +335,7 @@ function Tracker:Check()
 	local raid = self:Current()
 	local inside, info = insideRaid()
 	local t = now()
-	if inside then
-		ensureCombatLogging()
-	else
-		loggingAnnounced = false
-	end
-	-- Only a raid instance counts from here on (a dungeon just gets the
-	-- combat log), except for a recording started by hand.
+	-- Only a raid instance counts, except for a recording started by hand.
 	local inRaid = inside and info.kind == "raid"
 
 	-- A raid started by hand (/sotraid start, the SoT window) ends only by
@@ -745,7 +716,7 @@ frame:RegisterEvent("PLAYER_LOGOUT")
 
 local function onEvent(event, ...)
 	if event == "ADDON_LOADED" then
-		if ... ~= "SoT" then
+		if ... ~= "SoT_EPGP" then
 			return
 		end
 		SoTDB.raid = SoTDB.raid or {}

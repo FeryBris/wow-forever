@@ -1,7 +1,10 @@
 -- /sotraid: status, bench list, finishing a raid, settings.
 
-local _, SoT = ...
+local SoT = _G.SoT
 local ns = SoT.raid
+if SLASH_SOTRAID1 then
+	return -- SoT before 1.22.0 brings its own
+end
 
 local QUALITY_NAMES = { [2] = "uncommon", [3] = "rare", [4] = "epic", [5] = "legendary" }
 
@@ -19,8 +22,6 @@ local function help()
 	print("  /sotraid invite [all|list] - invite the website's signups for the raid on now or next (all: tentative too)")
 	print("  /sotraid quality 2-5 - lowest item quality recorded (now " .. tostring(SoTDB.raid.settings.minQuality) .. ")")
 	print("  /sotraid config (or /sot config) - settings (also in the game's options, AddOns > SoT)")
-	print("  /sotraid autolog on|off - combat log on in raids and dungeons, for SoT Companion (now "
-		.. (SoTDB.raid.settings.autoLog == false and "off" or "on") .. ")")
 	print("  /sotraid debug on|off - log raw event data to SavedVariables")
 end
 
@@ -156,11 +157,6 @@ SlashCmdList.SOTRAID = function(input)
 		if not ns.Options:Open() then
 			ns.Print("settings didn't load (AceConfig); use the /sotraid commands.")
 		end
-	elseif command == "autolog" then
-		if rest == "on" or rest == "off" then
-			SoTDB.raid.settings.autoLog = rest == "on"
-		end
-		ns.Print("combat log on in raids and dungeons: %s.", SoTDB.raid.settings.autoLog == false and "off" or "on")
 	elseif command == "debug" then
 		SoTDB.raid.settings.debug = rest == "on"
 		ns.Print("debug log %s.", SoTDB.raid.settings.debug and "on" or "off")

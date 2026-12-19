@@ -1,9 +1,12 @@
 -- SoT: the guild addon every member runs. Its parts keep their own private
 -- namespace, so their helpers (Print, IsSecret...) don't clash:
 --   SoT.chars - character sync (Characters\, was SoTCharacterSync)
---   SoT.raid  - raid and dungeon recording (Raid\, was SoTRaid)
+--   SoT.raid  - names and secret values, inviting the signups (Raid\)
 -- Officer and guild master parts are separate addons that need this one:
--- SoT_EPGP (EPGP, loot, the SoT window) and SoT_Guild (the guild export).
+-- SoT_EPGP (raid recording into SoT.raid, EPGP, loot, the SoT window) and
+-- SoT_Guild (the guild export, gear of members near you). The only thing a
+-- member's SoT sends to the website is their own characters (owner,
+-- 2026-12-19). SoT_Logs turns the combat log on, by itself.
 --
 -- Saved data: SoTDB = { chars = {...}, raid = {...} }. The old addons'
 -- folders stay as empty stubs that only load their saved data, which SoT
@@ -14,7 +17,7 @@ _G.SoT = SoT
 
 -- Hardcoded, not read from the TOC: the client caches TOC metadata until a
 -- full restart, so after /reload it would report a stale version.
-SoT.VERSION = "1.21.1"
+SoT.VERSION = "1.22.0"
 
 -- The parts see the shared helpers (EncodeJSON...) through their namespace.
 local shared = { __index = SoT }
@@ -84,16 +87,19 @@ local function help()
 	end
 	print("  /sot signups | settings - that tab")
 	print("  /sot minimap - the minimap icon on or off")
-	print("  /sot config - settings")
-	print("  /sot raid ... - raid and dungeon recording (same as /sotraid)")
+	if SoT.commands.raid then
+		print("  /sot raid ... - raid recording (same as /sotraid); /sot config - its settings")
+	end
 	print("  /sot chars ... - character sync (same as /sotchar)")
 	print("  /sot bis - the guild's BiS lists (also /sotbis, /bis); /sot bis on | off - on item tooltips")
-	print("  /sot inspect [on | off] - read the gear of guild members near you, for the website")
 	if SoT.commands.epgp then
 		print("  /sot epgp ... - EPGP (same as /sotepgp)")
 	end
 	if SoT.commands.guild then
 		print("  /sot guild ... - guild export (same as /sotguild)")
+	end
+	if SoT.commands.inspect then
+		print("  /sot inspect [on | off] - read the gear of guild members near you, for the website")
 	end
 end
 

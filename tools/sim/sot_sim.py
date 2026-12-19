@@ -72,11 +72,17 @@ for line in open(os.path.join(A, 'SoT.toc')):
     # WebData.lua is this PC's live data: web_data_sim.py has its own for that
     if line.endswith('.lua') and line != 'WebData.lua':
         loader(open(os.path.join(A, line), encoding='utf-8').read(), '@' + line)
+# The council's raid recording (SoT_EPGP\\Raid), SoT_Guild's inspecting and SoT_Logs, as the game loads them after SoT.
+alone = not lua.eval('SoT.commands.raid or SoT.commands.config or SoT.commands.inspect or SoT.raid.Tracker')
+assert alone, 'SoT by itself records or inspects'
+for line in ['SoT_EPGP/Raid/%s.lua' % f for f in ('Tracker', 'Known', 'Export', 'Options', 'Commands')] + ['SoT_Guild/Inspect.lua', 'SoT_Logs/Core.lua']:
+    loader(open(os.path.join(A, '..', line), encoding='utf-8').read(), '@' + line)
+assert lua.eval('SoT.commands.inspect ~= nil and #SoT.window.tabs.settings.options == 3')
 lua.execute(r'''
 -- The game loads the saved data after the files: the old SoTRaid stub's, no SoT file yet.
 SoTRaidDB = { raids = { old1 = { raidJson = '{"zone":"Old raid"}' } }, records = {}, settings = { minQuality = 3, benchGroups = { 8 } } }
 SoTCharacterSyncDB = { json = "[]", characters = { Blue = { level = 60 } } }
-fire("ADDON_LOADED", "SoT")
+fire("ADDON_LOADED", "SoT"); fire("ADDON_LOADED", "SoT_EPGP")
 print("adopted: old raid kept=" .. tostring(SoTDB.raid.raids.old1 ~= nil) .. " minQuality=" .. tostring(SoTDB.raid.settings.minQuality)
   .. " chars json=" .. tostring(SoTDB.chars.json) .. " old raid global=" .. tostring(SoTRaidDB.movedToSoT ~= nil)
   .. " old chars global=" .. tostring(SoTCharacterSyncDB.movedToSoT ~= nil) .. " global SoT=" .. tostring(SoT == ns))
@@ -105,15 +111,15 @@ print('current', lua.eval('SoTDB.raid.current'), 'logging', lua.eval('logging'),
 lua.execute(r'''
 local t = SoT.raid.Options:Table()
 local a = t.args
-a.autoLog.set(nil, false); a.quality.set(nil, 3)
+a.quality.set(nil, 3)
 a.bench.set(nil, 8, false); a.bench.set(nil, 6, true)
-print(string.format("autolog=%s quality=%s bench6=%s bench7=%s bench8=%s groups=%s",
-  tostring(a.autoLog.get()), tostring(a.quality.get()), tostring(a.bench.get(nil, 6)), tostring(a.bench.get(nil, 7)),
+print(string.format("quality=%s bench6=%s bench7=%s bench8=%s groups=%s",
+  tostring(a.quality.get()), tostring(a.bench.get(nil, 6)), tostring(a.bench.get(nil, 7)),
   tostring(a.bench.get(nil, 8)), table.concat(SoTDB.raid.settings.benchGroups, ",")))
 logging = false
 inst = { name = "Zul'Farrak", type = "party", id = 209 }
 fire("PLAYER_ENTERING_WORLD")
-print("logging after re-enter with autolog off: " .. tostring(logging))
+print("logging after re-enter: " .. tostring(logging))
 ''')
 for p in list(lua.eval('printed').values())[-4:]: print(p)
 lua.execute(r'''
@@ -127,6 +133,35 @@ SlashCmdList.SOT("nonsense")
 print("raid export version: " .. tostring(SoT.VERSION) .. " chars ns VERSION " .. tostring(SoT.chars.VERSION) .. " raid has EncodeJSON " .. tostring(SoT.raid.EncodeJSON ~= nil))
 ''')
 for p in lua.eval('printed').values(): print(p)
+# A guild raid, recorded by SoT_EPGP's part and exported into SoT's saved table.
+lua.execute(r'''
+local oldRaid, oldCount, oldRoster, oldGuild, oldInfo = IsInRaid, GetNumGroupMembers, GetRaidRosterInfo, GetNumGuildMembers, GetGuildRosterInfo
+local names = { "Blue", "Kelna", "Third" }
+IsInRaid = function() return true end
+GetNumGroupMembers = function() return 3 end
+GetRaidRosterInfo = function(i) if names[i] then return names[i], 0, 1, 60, "Warrior", "WARRIOR", "Hyjal Summit", true end end
+GetNumGuildMembers = function() return 3 end
+GetGuildRosterInfo = function(i) return names[i] end
+fire("GUILD_ROSTER_UPDATE")
+before = {}; for id in pairs(SoTDB.raid.raids) do before[id] = true end
+inst = { name = "Hyjal Summit", type = "raid", id = 9001 }
+logging = false
+T = T + 10; fire("PLAYER_ENTERING_WORLD")
+raidRecording = SoTDB.raid.current and SoTDB.raid.current.zone
+raidLogging = logging
+T = T + 60; fire("ENCOUNTER_START", 1, "Anara Chillwind", 1, 20)
+T = T + 90; fire("ENCOUNTER_END", 1, "Anara Chillwind", 1, 20, 1)
+inst = { name = "Tanaris", type = "none", id = 1 }
+T = T + 60; fire("ZONE_CHANGED_NEW_AREA")
+T = T + 31 * 60; fire("ZONE_CHANGED_NEW_AREA")
+for id, raid in pairs(SoTDB.raid.raids) do if not before[id] then raidDone = raid.raidJson end end
+IsInRaid, GetNumGroupMembers, GetRaidRosterInfo, GetNumGuildMembers, GetGuildRosterInfo = oldRaid, oldCount, oldRoster, oldGuild, oldInfo
+''')
+done = json.loads(lua.eval('raidDone') or '{}')
+assert lua.eval('raidRecording') == 'Hyjal Summit' and lua.eval('raidLogging') and lua.eval('SoTDB.raid.current') is None
+assert [b['name'] for b in done['bossKills']] == ['Anara Chillwind'] and len(done['players']) == 3, done
+print('guild raid ok')
+
 # The tracker's error guard: a failing handler is reported once, recording goes on.
 lua.execute(r'''
 printed = {}

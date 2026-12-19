@@ -237,6 +237,11 @@ end
 
 ns.On("PLAYER_LOGIN", function()
 	SoTDB.chars = SoTDB.chars or {}
+	-- Other members' gear is read by SoT_Guild only (since 1.22.0): what an
+	-- earlier version saved here would still be uploaded by the Companion.
+	if not SoT.commands.inspect then
+		SoTDB.chars.inspected, SoTDB.chars.inspectedJson, SoTDB.chars.inspectOff = nil, nil, nil
+	end
 end)
 
 SoT.commands.chars = function(rest)

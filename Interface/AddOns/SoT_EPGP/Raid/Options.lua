@@ -4,8 +4,11 @@
 -- AceConfig-3.0 comes with RCLootCouncil (an optional dependency, loaded
 -- first); without it the settings are only the /sotraid commands.
 
-local _, SoT = ...
+local SoT = _G.SoT
 local ns = SoT.raid
+if ns.Options then
+	return -- SoT before 1.22.0 brings its own
+end
 
 local Options = {}
 ns.Options = Options
@@ -47,20 +50,6 @@ function Options:Table()
 				type = "description",
 				order = 1,
 				name = "Records guild raids for the SoT website: who was there, every pull, loot. Dungeon runs and pug raids are left to SoT Companion. /sotraid",
-			},
-			autoLog = {
-				type = "toggle",
-				order = 10,
-				width = "full",
-				name = "Combat log on in raids and dungeons",
-				desc = "Turns the combat log (advanced) on when you enter a raid or dungeon, so SoT Companion can record "
-					.. "every fight for the website. It's never turned off by this.",
-				get = function()
-					return settings().autoLog ~= false
-				end,
-				set = function(_, value)
-					settings().autoLog = value
-				end,
 			},
 			quality = {
 				type = "select",
