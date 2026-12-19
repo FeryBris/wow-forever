@@ -47,10 +47,18 @@ function CreateFrame()
   local f = {}
   function f:RegisterEvent(e) end
   function f:UnregisterEvent(e) end
-  function f:SetScript(name, fn) handlers[#handlers+1] = fn end
-  return f
+  -- Events only: a button's OnClick isn't one.
+  function f:SetScript(name, fn) if name == "OnEvent" then handlers[#handlers+1] = { f, fn } end end
+  -- The members' window (its own simulation: web_data_sim.py): any widget call.
+  function f:CreateTexture() return CreateFrame() end
+  function f:CreateFontString() return CreateFrame() end
+  function f:GetText() return "" end
+  function f:IsShown() return false end
+  return setmetatable(f, { __index = function(_, k) return type(k) == "string" and k:match("^%u%l+%u") and k ~= "TitleText" and k ~= "TitleContainer" and function() end
+    or (k == "Show" or k == "Hide") and function() end or nil end })
 end
-function fire(event, ...) for _, h in ipairs(handlers) do h(nil, event, ...) end end
+UIParent, UISpecialFrames, GameTooltip = CreateFrame(), {}, CreateFrame()
+function fire(event, ...) for _, h in ipairs(handlers) do h[2](h[1], event, ...) end end
 ns = {}
 logging = false; cvars = {}
 function LoggingCombat(v) if v ~= nil then logging = v end return logging end
