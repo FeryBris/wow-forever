@@ -5,7 +5,7 @@
 -- A raid starts when you're in a raid group inside a raid instance, and it
 -- lasts while you come back within GRACE (wipes, run-backs, a disconnect,
 -- a /reload). Leaving for longer, joining another raid instance, or
--- /sotraid end finishes it: Export.lua turns it into the JSON SoT
+-- /sot raid end finishes it: Export.lua turns it into the JSON SoT
 -- Companion uploads.
 --
 -- Only guild raids are recorded (owner, 2026-12-13): a raid group in a raid
@@ -13,7 +13,7 @@
 -- pug raids aren't (SoT Companion logs those from the combat log, which
 -- SoT_Logs turns on). A recording that started keeps
 -- going when the guild share drops. Older dungeon recordings (raid.kind =
--- "dungeon") still finish and export as before; /sotraid start still
+-- "dungeon") still finish and export as before; /sot raid start still
 -- records anything by hand.
 --
 -- Every pull is kept (raid.pulls): ENCOUNTER_START to ENCOUNTER_END, a kill
@@ -27,7 +27,7 @@
 --
 -- The bench: everyone in a bench group (settings.benchGroups, 7 and 8 by
 -- default) goes on raid.bench and stays there after leaving the group;
--- moving into another group takes them off. /sotraid bench add puts
+-- moving into another group takes them off. /sot raid bench add puts
 -- someone outside the group on it. SoTEPGP gives the bench its bench % of
 -- boss EP.
 
@@ -338,7 +338,7 @@ function Tracker:Check()
 	-- Only a raid instance counts, except for a recording started by hand.
 	local inRaid = inside and info.kind == "raid"
 
-	-- A raid started by hand (/sotraid start, the SoT window) ends only by
+	-- A raid started by hand (/sot raid start, the SoT window) ends only by
 	-- hand; it takes the first raid instance it is carried into.
 	if raid and raid.manual then
 		if inside and not raid.instanceID then
@@ -686,7 +686,7 @@ function Tracker:OnChatLoot(message)
 end
 
 -- Debug trail of raw event payloads (the first raids are the probe:
--- FOREVER_PLAN.md > Ground rules). /sotraid debug on|off.
+-- FOREVER_PLAN.md > Ground rules). /sot raid debug on|off.
 function ns.Debug(...)
 	if not SoTDB.raid.settings.debug then
 		return
@@ -750,7 +750,7 @@ local function onEvent(event, ...)
 end
 
 -- One event's error doesn't stop the recording: it is reported once per
--- session in chat and kept in the debug log (/sotraid debug), and the next
+-- session in chat and kept in the debug log (/sot raid debug), and the next
 -- events are handled as usual.
 local reported = {}
 frame:SetScript("OnEvent", function(_, event, ...)

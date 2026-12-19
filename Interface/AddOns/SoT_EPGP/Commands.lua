@@ -1,28 +1,6 @@
--- /sotepgp
+-- /sot epgp: TabHelp.lua says what each does.
 
 local _, ns = ...
-
-local function help()
-	ns.Print("commands:")
-	print("  /sot - the SoT window (last tab); /sot raids | loot | epgp | attendance | logs - that tab")
-	print("  /sotepgp - the SoT window (EPGP tab); /sotepgp raids | loot - the other tabs")
-	print("  /sotepgp me | <First Last> - EP, GP, PR and the last rows")
-	print("  /sotepgp config - settings (officers)")
-	print("  officers:")
-	print("  /sotepgp boss - EP for the last boss kill (if nobody gave it)")
-	print("  /sotepgp raidep <amount> [reason] - EP to the raid and bench")
-	print("  /sotepgp ep <amount> <First Last> - EP to one player (negative takes)")
-	print("  /sotepgp gp <amount> <First Last> - GP to one player")
-	print("  /sotepgp undo <row id> - reverse a row")
-	print("  /sotepgp bossep <amount> <boss name> - a boss's own EP")
-	print("  /sotepgp price - the item prices tab")
-	print("  /sotepgp price <amount> <item link> - an item's own GP (0 = free)")
-	print("  /sotepgp price clear <item link> - back to the formula")
-	print("  /sotepgp decay confirm - decay everyone by the decay %")
-	print("  /sotepgp alt <Alt Name> to <Main Name> - the alt's EP / GP go to the main from now on")
-	print("  /sotepgp alt <Alt Name> - - remove the link; /sotepgp alts - every link")
-	print("  /sotepgp sync - ask officers for rows")
-end
 
 local function officerOnly()
 	if ns.IsOfficer() then
@@ -73,19 +51,14 @@ SoT.OpenWindow = function(tab)
 	return false
 end
 
-SLASH_SOTEPGP1 = "/sotepgp"
-SlashCmdList.SOTEPGP = function(input)
+SoT.commands.epgp = function(input)
 	local command, rest = (input or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	command = command:lower()
 
-	if command == "" or command == "show" or command == "epgp" then
+	if command == "" then
 		ns.Window:Toggle("epgp")
-	elseif command == "raids" or command == "loot" or command == "attendance" or command == "logs" then
-		ns.Window:Toggle(command)
 	elseif command == "me" then
 		show(ns.PlayerName())
-	elseif command == "config" then
-		ns.Options:Open()
 	elseif command == "sync" then
 		ns.Sync:Query()
 		ns.Print("asked the officers for rows.")
@@ -105,7 +78,7 @@ SlashCmdList.SOTEPGP = function(input)
 		end
 		local amount, reason = splitAmount(rest)
 		if not amount or not IsInRaid() then
-			ns.Print("/sotepgp raidep <amount> [reason], in a raid.")
+			ns.Print("/sot epgp raidep <amount> [reason], in a raid.")
 			return
 		end
 		reason = reason ~= "" and reason or "Raid EP"
@@ -122,7 +95,7 @@ SlashCmdList.SOTEPGP = function(input)
 		local amount, name = splitAmount(rest)
 		name = ns.CanonicalName(name or "")
 		if not amount or not name then
-			ns.Print("/sotepgp %s <amount> <First Last>", command)
+			ns.Print("/sot epgp %s <amount> <First Last>", command)
 			return
 		end
 		local row = ns.Ledger:Adjust(name, command == "ep" and amount or 0, command == "gp" and amount or 0, "Manual")
@@ -143,7 +116,7 @@ SlashCmdList.SOTEPGP = function(input)
 		end
 		local amount, boss = splitAmount(rest)
 		if not amount or boss == "" then
-			ns.Print("/sotepgp bossep <amount> <boss name>")
+			ns.Print("/sot epgp bossep <amount> <boss name>")
 			return
 		end
 		ns.Pricing:SetBossEP(boss, amount)
@@ -159,19 +132,14 @@ SlashCmdList.SOTEPGP = function(input)
 				ns.Pricing:ClearItemGP(itemID)
 				ns.Print("%s uses the formula again.", clear)
 			else
-				ns.Print("/sotepgp price clear <item link>")
+				ns.Print("/sot epgp price clear <item link>")
 			end
-			return
-		end
-		if rest == "" then
-			ns.Options:Open()
-			LibStub("AceConfigDialog-3.0"):SelectGroup("SoTEPGP", "prices")
 			return
 		end
 		local amount, link = splitAmount(rest)
 		local itemID = ns.ItemIdFromLink(link) or tonumber(link)
 		if not amount or not itemID then
-			ns.Print("/sotepgp price <amount> <item link>")
+			ns.Print("/sot epgp price <amount> <item link>")
 			return
 		end
 		ns.Pricing:SetItemGP(itemID, amount)
@@ -196,7 +164,7 @@ SlashCmdList.SOTEPGP = function(input)
 			removing = alt ~= nil
 		end
 		if not alt or alt == "" then
-			ns.Print("/sotepgp alt <Alt Name> to <Main Name>, or /sotepgp alt <Alt Name> -")
+			ns.Print("/sot epgp alt <Alt Name> to <Main Name>, or /sot epgp alt <Alt Name> -")
 			return
 		end
 		local link, err = ns.Ledger:SetAlt(alt, not removing and main or nil)
@@ -214,12 +182,12 @@ SlashCmdList.SOTEPGP = function(input)
 		local pct = ns.Settings().decayPct
 		local done = ns.Ledger:DecayThisWeek()
 		if done and rest ~= "force" then
-			ns.Print("%s already decayed this week (%s, %d players). Again on purpose: /sotepgp decay force",
+			ns.Print("%s already decayed this week (%s, %d players). Again on purpose: /sot epgp decay force",
 				tostring(done.by or "?"), date("%a %H:%M", done.t), done.rows)
 			return
 		end
 		if rest ~= "confirm" and rest ~= "force" then
-			ns.Print("this takes %d %% of everyone's EP and GP. /sotepgp decay confirm", pct)
+			ns.Print("this takes %d %% of everyone's EP and GP. /sot epgp decay confirm", pct)
 			return
 		end
 		local rows = ns.Ledger:Decay(pct, rest == "force")
@@ -229,11 +197,7 @@ SlashCmdList.SOTEPGP = function(input)
 		if ns.Ledger:Standings()[ns.MainOf(name)] then
 			show(name)
 		else
-			help()
+			ns.Print("no player or command: %s. /sot help", name)
 		end
 	end
-end
-
-SoT.commands.epgp = function(rest)
-	SlashCmdList.SOTEPGP(rest)
 end

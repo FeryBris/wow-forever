@@ -7,7 +7,7 @@
 --                  | "missing" } } - the player's own characters
 --
 -- First this character's own line, then the lists by class, its own class
--- first. /sot bis on | off. The lists: Window\TabBis.lua. Hooked as SoT_EPGP's Wants: TooltipDataProcessor
+-- first. Switched in the window's Settings. The lists: Window\TabBis.lua. Hooked as SoT_EPGP's Wants: TooltipDataProcessor
 -- Item post call, data.id.
 
 local _, SoT = ...
@@ -328,9 +328,4 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and
 	pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Item, function(tooltip, data)
 		pcall(Bis.AddTooltipLines, Bis, tooltip, data)
 	end)
-end
-
-function Bis:SetEnabled(on)
-	SoTDB.bisTooltip = on
-	SoT.Print("BiS lists on item tooltips: " .. (on and "on" or "off"))
 end

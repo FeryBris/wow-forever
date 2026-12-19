@@ -18,7 +18,7 @@ _G.SoT = SoT
 
 -- Hardcoded, not read from the TOC: the client caches TOC metadata until a
 -- full restart, so after /reload it would report a stale version.
-SoT.VERSION = "1.23.1"
+SoT.VERSION = "1.24.0"
 
 -- The parts see the shared helpers (EncodeJSON...) through their namespace.
 local shared = { __index = SoT }
@@ -71,53 +71,46 @@ frame:SetScript("OnEvent", function(_, _, name)
 end)
 
 ---------------------------------------------------------------------------
--- /sot: one command for every part. SoT.commands[word] = fn(rest) - the
--- parts add theirs (raid, chars, epgp, guild); SoT.OpenWindow(tab) (the
--- council's window) comes with SoT_EPGP; without it /sot is the members'
--- (Window\Window.lua). It returns false for a tab it doesn't have.
+-- /sot: the one command for every part. SoT.commands[word] = fn(rest): the
+-- parts add theirs. SoT.OpenWindow(tab) (the council's window) comes with
+-- SoT_EPGP; without it /sot is the members' (Window\Window.lua). It returns
+-- false for a tab it doesn't have. What they do: the Help tabs
+-- (Window\Help.lua, SoT_EPGP\TabHelp.lua), not the chat.
 ---------------------------------------------------------------------------
 SoT.commands = {}
 
-local function help()
-	print("version " .. SoT.VERSION)
-	if SoT.OpenWindow then
-		print("  /sot - the council's window; /sot raids | loot | epgp | attendance | logs | config - that tab")
-		print("  /sot me - your own window: your character, BiS lists, the guild (EPGP, loot, raids), settings")
-	else
-		print("  /sot - the SoT window: your character, BiS lists, the guild (EPGP, loot, raids), settings")
-	end
-	print("  /sot signups | settings - that tab")
-	print("  /sot minimap - the minimap icon on or off")
-	if SoT.commands.raid then
-		print("  /sot raid ... - raid recording (same as /sotraid)")
-	end
-	print("  /sot chars ... - character sync (same as /sotchar)")
-	print("  /sot bis - the guild's BiS lists (also /sotbis, /bis); /sot bis on | off - on item tooltips")
-	if SoT.commands.epgp then
-		print("  /sot epgp ... - EPGP (same as /sotepgp)")
-	end
-	if SoT.commands.guild then
-		print("  /sot guild ... - guild export (same as /sotguild)")
-	end
-	if SoT.commands.inspect then
-		print("  /sot inspect [on | off] - read the gear of guild members near you, for the website")
+-- /sot export and /sot status go to every part that saves something: the
+-- characters, SoT_Guild's guild.
+SoT.saves = { export = {}, status = {} }
+for word, parts in pairs(SoT.saves) do
+	SoT.commands[word] = function()
+		for _, fn in ipairs(parts) do
+			fn()
+		end
 	end
 end
 
-SoT.commands.help = help
+SoT.commands.help = function()
+	if not (SoT.OpenWindow and SoT.OpenWindow("help")) then
+		SoT.window:Toggle("help")
+	end
+end
 
 SLASH_SOT1 = "/sot"
 SlashCmdList.SOT = function(input)
 	local command, rest = (input or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	command = command:lower()
 	local fn = SoT.commands[command]
+	local tool = SoT.chars.commands[command] -- quests, quest, SoT_Probe's
 	if fn then
 		fn(rest)
+	elseif tool then
+		tool(rest)
 	elseif command == "" and not SoT.OpenWindow then
 		SoT.window:Toggle()
 	elseif SoT.OpenWindow and SoT.OpenWindow(command ~= "" and command or nil) then
 		return
 	else
-		help()
+		print("no such command: " .. command .. ". /sot help has them all.")
 	end
 end

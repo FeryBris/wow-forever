@@ -3,7 +3,7 @@
 -- them"): which of the inspect functions work on Forever, so SoT's inspect
 -- (Characters\Inspect.lua) can save talents next to the gear.
 --
---   Target a guild member (in range, out of combat), /sotchar probe5,
+--   Target a guild member (in range, out of combat), /sot probe5,
 --   wait for "done" (a few seconds), then /reload.
 --
 -- After NotifyInspect + INSPECT_READY it records:

@@ -132,7 +132,11 @@ SlashCmdList.SOT("raid")
 SoT.OpenWindow = function(tab) printed[#printed+1] = "WINDOW " .. tostring(tab); return tab == nil or tab == "loot" end
 SlashCmdList.SOT("loot")
 SlashCmdList.SOT("")
-SlashCmdList.SOT("nonsense")
+SlashCmdList.SOT("nonsense"); assert(printed[#printed]:find("no such command: nonsense"), printed[#printed])
+local saved = 0; SoT.chars.commands.export = function() saved = saved + 1 end; SoT.chars.commands.probe = function(r) saved = saved .. r end
+SlashCmdList.SOT("export"); assert(saved == 1); SlashCmdList.SOT("probe x"); assert(saved == "1x")
+SlashCmdList.SOT("status"); SlashCmdList.SOT("quests"); SlashCmdList.SOT("quest 12"); assert(printed[#printed]:find("quest 12"), printed[#printed])
+SlashCmdList.SOT("raid bench"); SlashCmdList.SOT("raid quality 3"); assert(printed[#printed]:find("no such command: quality"), printed[#printed])
 print("raid export version: " .. tostring(SoT.VERSION) .. " chars ns VERSION " .. tostring(SoT.chars.VERSION) .. " raid has EncodeJSON " .. tostring(SoT.raid.EncodeJSON ~= nil))
 ''')
 for p in lua.eval('printed').values(): print(p)

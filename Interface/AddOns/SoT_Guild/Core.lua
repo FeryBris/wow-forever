@@ -8,7 +8,7 @@ ns.EncodeJSON = SoT.EncodeJSON
 
 -- Hardcoded, not read from the TOC: the client caches TOC metadata until a
 -- full restart, so after /reload it would report a stale version.
-ns.VERSION = "1.1.1"
+ns.VERSION = "1.2.0"
 
 local PREFIX = "|cff69ccf0SoT Guild|r: "
 
@@ -208,20 +208,16 @@ function ns.RunSteps(steps, done)
 end
 
 ---------------------------------------------------------------------------
--- Slash command
+-- Commands: /sot export and /sot status (SoT\Core.lua) ask every part.
 ---------------------------------------------------------------------------
 ns.commands = {}
 
-SLASH_SOTGUILDSYNC1 = "/sotguild"
-SlashCmdList.SOTGUILDSYNC = function(msg)
-	local cmd = string.lower(string.match(msg or "", "^%s*(%S*)") or "")
-	local fn = ns.commands[cmd]
-	if fn then
-		fn(msg)
-	else
-		ns.Print("commands: /sotguild (or /sot guild) status, export (save now)")
-	end
-end
+table.insert(SoT.saves.export, function()
+	ns.commands.export()
+end)
+table.insert(SoT.saves.status, function()
+	ns.commands.status()
+end)
 
 ns.commands.status = function()
 	local db = SoT_GuildDB or {}
@@ -237,9 +233,5 @@ end
 
 ns.On("PLAYER_LOGIN", function()
 	SoT_GuildDB = SoT.Adopt("SoTGuildSyncDB", SoT_GuildDB, "export") or {}
-	SoT_GuildDB.probe = nil -- /sotguild probe's samples, gone with Probe.lua in 1.0.1
+	SoT_GuildDB.probe = nil -- the old probe's samples, gone with Probe.lua in 1.0.1
 end)
-
-SoT.commands.guild = function(rest)
-	SlashCmdList.SOTGUILDSYNC(rest)
-end

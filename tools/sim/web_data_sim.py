@@ -1,5 +1,5 @@
 """SoT_WebData features: SoT_EPGP Wants (BiS needs, wishlist, WoW Forever BiS),
-SoT's BiS tooltip (Bis.lua) and /sotraid invite, with stubbed game APIs. Run from the game folder:
+SoT's BiS tooltip (Bis.lua) and /sot raid invite, with stubbed game APIs. Run from the game folder:
 PYTHONPATH=<lupa> python3 tools/sim/web_data_sim.py"""
 from lupa import lua51
 
@@ -41,7 +41,7 @@ SLASH = {}; SlashCmdList = {}
 ''')
     return L
 
-# --- /sotraid invite -------------------------------------------------------
+# --- /sot raid invite -------------------------------------------------------
 L = runtime()
 L.execute('SoT = { commands = {} }; SoTDB = { raid = { settings = { benchGroups = {} } } }')
 load = L.eval('function(src, name) local f = assert(loadstring(src, name)); f("SoT", SoT) end')
@@ -167,7 +167,7 @@ C_Item = { GetItemCount = function(id) return bags[id] or 0 end }
 function UnitClass() return "Warrior", "WARRIOR" end
 time = function() return clock end
 SoT.VERSION = "test"; SoT.Print = function(m) said[#said+1] = m end
-SlashCmdList.SOTCHARSYNC = function(m) saved = m end
+SoT.chars = { commands = { export = function() saved = "export" end } }
 ''')
 load = L.eval('function(src, name) local f = assert(loadstring(src, name)); f("SoT", SoT) end')
 L.execute(r'''
@@ -176,6 +176,7 @@ shown = {}
 local M = {}
 function M:SetText(t) self.text = t end
 function M:GetEffectiveScale() return 2 end
+function M:GetStringHeight() return 12 end
 function M:OverrideText(t) self.text = t end
 -- a dropdown: fills at once, then at every Open(), which returns its radios
 function M:SetupMenu(f) self.Open = function(d) local out = {} f(d, { SetMinimumWidth = function() end, CreateRadio = function(_, t, on, pick) out[#out + 1] = { t = t, on = on(), pick = pick } end }) return out end self:Open() end
@@ -221,7 +222,7 @@ C_TooltipInfo = { GetInventoryItem = function() return { lines = { { type = 0, l
   GetBagItem = function() return { lines = { { type = 15, leftText = "+30 Spell" } } } end }
 ChatFrameUtil = { InsertLink = function(l) linked = l end }
 ''')
-for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua', 'SoT/Own.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'Details', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings', 'Minimap')]:
+for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua', 'SoT/Own.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'Details', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings', 'Help', 'Minimap')]:
     load(open(A + f).read(), f)
 L.globals().loadDetails = lambda: load(open(A + 'SoT/Window/Details.lua').read(), 'SoT/Window/Details.lua')
 L.execute("""LISTS = { Warrior = { "Fury", "Fury 2H", "Arms", "Protection" }, Hunter = { "Weave", "Turret", "Melee", "Survival Weaving", "Survival Melee", "Beast Mastery", "Marksmanship" }, Mage = { "Arcane", "Fire", "Frost" },
@@ -244,12 +245,12 @@ t = tip(6)
 assert(t[1] == "SoT BiS (Fury): you won the token" and t[2]:find("Helm") and t[3]:find("Halo"))
 SoT_WebData.myBis = {}
 assert(tip(5)[1] == "SoT BiS")
-SoT.commands.bis("off"); assert(#tip(5) == 0)
-SoT.commands.bis("on"); assert(#tip(5) == 3)
+SoTDB.bisTooltip = false; assert(#tip(5) == 0)
+SoTDB.bisTooltip = true; assert(#tip(5) == 3)
 assert(#tip(7) == 0)
 -- the window: nothing from the website yet
 local W = SoT.window
-for _, key in ipairs({ "me", "bis", "raids", "settings" }) do W:Show(key) assert(W.panels[key].visible) end
+for _, key in ipairs({ "me", "bis", "raids", "settings", "help" }) do W:Show(key) assert(W.panels[key].visible) end
 assert(W.footer.text:find("Nothing from the website"))
 assert(W.tabs.raids.standingText.text:find("Not from the website yet") and W.tabs.raids.coming[1][2].text == "Not from the website yet.")
 local T, Me, R, S = W.tabs.bis, W.tabs.me, W.tabs.raids, W.tabs.settings
@@ -526,7 +527,7 @@ SoT_WebData.raids = { { title = "Hyjal", instance = "Hyjal Summit", startsAt = c
 SoT_WebData.raid = { title = "Hyjal", startsAt = clock + 3600, signups = {
   { name = "Blue Black", class = "Warrior", role = "Tank", answer = "signed", coming = true }, { name = "Red Off", class = "Priest", role = "Healer", answer = "late", coming = true },
   { name = "Me Self", role = "Damage", answer = "signed", coming = true }, { name = "Nope One", answer = "absence", coming = false } } }
-SoT.commands.signups()
+SoT.commands.guild()
 assert(R.coming[1][3].text == "23 coming" and R.coming[1][4].text:find("late"))
 assert(R.coming[2][4].text:find("no answer yet") and R.coming[3][1].text == "")
 -- the Guild tab: its left side, and the signups open by themselves on the right
@@ -550,6 +551,16 @@ assert(S.checks[2].checked and not S.checks[3])
 S.checks[2].checked = false; S.checks[2].scripts.OnClick(S.checks[2]); assert(SoTDB.bisTooltip == false)
 W:Refresh(); assert(not S.checks[2].checked)
 SoT_OnAddonCompartmentClick(); assert(not W.frame:IsShown())
+-- help: every section fills, a longer one's lines are hidden in a shorter one, no bar in a text
+local H = W.tabs.help; W:Show("help")
+for i, section in ipairs(H.page.sections) do
+  H.page.buttons[i].scripts.OnClick()
+  local n = 0 for _, l in ipairs(H.page.lines) do if l.left.visible then n = n + 1 end end
+  assert(n == #section.lines and n > 0 and H.page.content, section.title)
+  for _, l in ipairs(section.lines) do for _, s in ipairs(type(l) == "table" and { l[1] or l.head, l[2] } or { l }) do
+    assert(not s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):find("|"), s) end end
+end
+W:Toggle()
 -- the minimap icon
 SoTDB.minimap = nil
 local icon = { reg = {} }

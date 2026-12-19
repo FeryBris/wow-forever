@@ -38,7 +38,7 @@ function LootCouncil:RaidMembers()
 	return names, seen
 end
 
--- SoTRaid's bench groups (/sotraid benchgroups), 7 and 8 without it.
+-- SoTRaid's bench groups (the settings), 7 and 8 without it.
 function LootCouncil:IsBenchGroup(subgroup)
 	local settings = SoTDB.raid and SoTDB.raid.settings
 	for _, group in ipairs(settings and settings.benchGroups or { 7, 8 }) do
@@ -67,7 +67,7 @@ function LootCouncil:Split()
 	return active, bench
 end
 
--- The bench, from SoTRaid's raid (/sotraid bench add), without anyone in
+-- The bench, from SoTRaid's raid (/sot raid bench add), without anyone in
 -- the group.
 function LootCouncil:Bench(inGroup)
 	local names = {}
@@ -159,7 +159,7 @@ function LootCouncil:OnHistory(history, winner, tries)
 				LootCouncil:OnHistory(history, winner, tries)
 			end)
 		else
-			ns.Print("no GP for %s (no price, no slot). /sotepgp gp <amount> <First Last> charges it by hand.", link)
+			ns.Print("no GP for %s (no price, no slot). /sot epgp gp <amount> <First Last> charges it by hand.", link)
 		end
 		return
 	end

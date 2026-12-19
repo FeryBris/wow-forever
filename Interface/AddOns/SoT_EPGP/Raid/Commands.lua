@@ -1,28 +1,10 @@
--- /sotraid: status, bench list, finishing a raid, settings.
+-- /sot raid: what is recorded, the bench, starting and ending by hand. What
+-- each does: TabHelp.lua. The settings: the council window (TabSettings.lua).
 
 local SoT = _G.SoT
 local ns = SoT.raid
-if SLASH_SOTRAID1 then
+if SoT.commands.raid then
 	return -- SoT before 1.22.0 brings its own
-end
-
-local QUALITY_NAMES = { [2] = "uncommon", [3] = "rare", [4] = "epic", [5] = "legendary" }
-
-local function help()
-	ns.Print("commands:")
-	print("  /sotraid (or /sot raid) - what is being recorded")
-	print("  /sotraid show - the SoT window, Raids tab (needs SoT_EPGP)")
-	print("  /sotraid bench add <First Last> | remove <First Last> | list - groups "
-		.. table.concat(SoTDB.raid.settings.benchGroups, " and ") .. " are the bench by themselves")
-	print("  /sotraid benchgroups 7 8 | none - raid groups that are the bench")
-	print("  /sotraid start [name] - record a raid now (ends only with /sotraid end)")
-	print("  /sotraid boss <name> - a kill that wasn't caught")
-	print("  /sotraid end - finish the raid now")
-	print("  /sotraid list - recorded raids waiting for SoT Companion")
-	print("  /sotraid invite [all|list] - invite the website's signups for the raid on now or next (all: tentative too)")
-	print("  /sotraid quality 2-5 - lowest item quality recorded (now " .. tostring(SoTDB.raid.settings.minQuality) .. ")")
-	print("  /sotraid config - settings (the same as /sot config, the council window's Settings tab)")
-	print("  /sotraid debug on|off - log raw event data to SavedVariables")
 end
 
 local function status()
@@ -56,7 +38,7 @@ local function bench(action, name)
 		return
 	end
 	if not name or name == "" then
-		ns.Print("whose name? /sotraid bench %s First Last", action)
+		ns.Print("whose name? /sot raid bench %s First Last", action)
 		return
 	end
 	name = ns.CanonicalName(name)
@@ -90,8 +72,7 @@ local function list()
 	end
 end
 
-SLASH_SOTRAID1 = "/sotraid"
-SlashCmdList.SOTRAID = function(input)
+SoT.commands.raid = function(input)
 	local command, rest = (input or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	command = command:lower()
 	if command == "" then
@@ -101,7 +82,7 @@ SlashCmdList.SOTRAID = function(input)
 		bench(action ~= "" and action:lower() or nil, name)
 	elseif command == "start" then
 		if ns.Tracker:StartManual(rest) then
-			ns.Print("started by hand; /sotraid end finishes it.")
+			ns.Print("started by hand; /sot raid end finishes it.")
 		else
 			ns.Print("a raid is already being recorded.")
 		end
@@ -122,49 +103,12 @@ SlashCmdList.SOTRAID = function(input)
 		list()
 	elseif command == "invite" then
 		ns.Invite:Run(rest:lower())
-	elseif command == "show" then
-		-- The SoT window lives in SoT_EPGP (officers; it needs RCLootCouncil).
-		if SoTEPGP_Open then
-			SoTEPGP_Open("raids")
-		else
-			ns.Print("the raids window comes with SoT_EPGP; /sotraid list shows them here.")
-		end
-	elseif command == "benchgroups" then
-		local groups = {}
-		for n in rest:gmatch("%d+") do
-			n = tonumber(n)
-			if n >= 1 and n <= 8 then
-				groups[#groups + 1] = n
-			end
-		end
-		if #groups == 0 and rest:lower() ~= "none" then
-			ns.Print("bench groups: %s. /sotraid benchgroups 7 8 or none.",
-				#SoTDB.raid.settings.benchGroups > 0 and table.concat(SoTDB.raid.settings.benchGroups, ", ") or "none")
-			return
-		end
-		SoTDB.raid.settings.benchGroups = groups
-		ns.Print("bench groups: %s.", #groups > 0 and table.concat(groups, ", ") or "none")
-		ns.Tracker:Snapshot()
-	elseif command == "quality" then
-		local q = tonumber(rest)
-		if q and QUALITY_NAMES[q] then
-			SoTDB.raid.settings.minQuality = q
-			ns.Print("recording %s items and better.", QUALITY_NAMES[q])
-		else
-			ns.Print("quality is 2 (uncommon) to 5 (legendary).")
-		end
-	elseif command == "config" or command == "options" then
-		SoTEPGP_Open("settings")
 	elseif command == "debug" then
 		SoTDB.raid.settings.debug = rest == "on"
 		ns.Print("debug log %s.", SoTDB.raid.settings.debug and "on" or "off")
 	else
-		help()
+		ns.Print("no such command: %s. /sot help", command)
 	end
-end
-
-SoT.commands.raid = function(rest)
-	SlashCmdList.SOTRAID(rest)
 end
 
 SoT.commands.config = function()

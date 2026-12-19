@@ -8,7 +8,7 @@
 --     ForeverDungeonJournal_NS.RAIDS = { { key, page = raid name, size,
 --     bosses = { names } } } (Systems/Raids.lua). The game's Encounter
 --     Journal (EJ_*) gives nothing on Forever, even opened (2026-12-11), so
---     /sotraid journal is gone (owner: "just use data from addon dungeon
+--     /sot raid journal is gone (owner: "just use data from addon dungeon
 --     journal").
 
 local SoT = _G.SoT
@@ -44,7 +44,7 @@ function Known:Boss(raid, boss)
 end
 
 -- Everything the stored raids already have. (Also drops what the removed
--- /sotraid journal saved.)
+-- /sot raid journal saved.)
 function Known:Seed()
 	SoTDB.raid.journal = nil
 	local list = { SoTDB.raid.current }

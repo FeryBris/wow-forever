@@ -2,7 +2,7 @@
 -- council window's Settings tab (TabSettings.lua) reads them here too. Personal settings, unlike SoTEPGP's officer ones: they
 -- stay in this account's SoTDB.raid.settings and aren't sent to anyone.
 -- AceConfig-3.0 comes with RCLootCouncil (an optional dependency, loaded
--- first); without it the settings are only the /sotraid commands.
+-- first); without it the settings are only in the council window.
 
 local SoT = _G.SoT
 local ns = SoT.raid
@@ -49,7 +49,7 @@ function Options:Table()
 			intro = {
 				type = "description",
 				order = 1,
-				name = "Records guild raids for the SoT website: who was there, every pull, loot. Dungeon runs and pug raids are left to SoT Companion. /sotraid",
+				name = "Records guild raids for the SoT website: who was there, every pull, loot.",
 			},
 			quality = {
 				type = "select",

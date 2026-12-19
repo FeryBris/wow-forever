@@ -1,9 +1,9 @@
--- /sotraid invite: invites everyone signed up on the website for the raid
+-- /sot raid invite: invites everyone signed up on the website for the raid
 -- on now or next. The signups come in SoT_WebData (WebData.lua), which SoT
 -- Companion writes from the website (GET /addon-data); the game reads it at
 -- login and /reload.
 --
--- Who: signed and late. Tentative only with "/sotraid invite all"; bench
+-- Who: signed and late. Tentative only with "/sot raid invite all"; bench
 -- and absence never. Not already in the group, online in the guild roster.
 --
 -- APIs (.wow-api-cache/forever, build 71346): C_PartyInfo.InviteUnit (doc;
@@ -122,7 +122,7 @@ local function when(t)
 	return t and date("%a %H:%M", t) or "?"
 end
 
--- /sotraid invite [all|list]
+-- /sot raid invite [all|list]
 function Invite:Run(arg)
 	local all, listOnly = arg == "all", arg == "list"
 	local plan = self:Plan(all)
@@ -137,7 +137,7 @@ function Invite:Run(arg)
 		print("  offline: " .. table.concat(plan.offline, ", "))
 	end
 	if #plan.skipped > 0 then
-		print("  not invited: " .. table.concat(plan.skipped, ", ") .. (all and "" or " (/sotraid invite all adds tentative)"))
+		print("  not invited: " .. table.concat(plan.skipped, ", ") .. (all and "" or " (/sot raid invite all adds tentative)"))
 	end
 	if type(raid.unknown) == "table" and #raid.unknown > 0 then
 		print("  signed up without a character on the website: " .. table.concat(raid.unknown, ", "))

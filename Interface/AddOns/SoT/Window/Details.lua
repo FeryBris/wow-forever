@@ -293,7 +293,7 @@ function Details:Refresh()
 	for i = #lines + 1, #self.lines do
 		self.lines[i]:Hide()
 	end
-	self.hint:SetText(not db and "With Questie installed: quests, vendors and places." or places and "Click a place: show it on the map." or "")
+	self.hint:SetText(not db and "With Questie installed: quests, vendors and places." or "")
 	self.frame:SetHeight(62 + #lines * LINE + 28)
 end
 

@@ -1,5 +1,5 @@
--- The members' SoT window: tabs My character | BiS | Raids | Settings
--- (TabMe.lua, TabBis.lua, TabRaids.lua, TabSettings.lua). What it shows of
+-- The members' SoT window: tabs Guild | My character | BiS lists |
+-- Settings | Help (TabRaids.lua, TabMe.lua, TabBis.lua, TabSettings.lua, Help.lua). What it shows of
 -- the website comes in SoT_WebData (WebData.lua, written by SoT Companion).
 --
 -- /sot opens it; with SoT_EPGP (council) /sot is the council's window and
@@ -18,7 +18,7 @@ SoT.window = Window
 Window.WIDTH = 1080
 Window.HEIGHT = 600
 Window.PAD = 14
-local TAB_ORDER = { "raids", "me", "bis", "settings" }
+local TAB_ORDER = { "raids", "me", "bis", "settings", "help" }
 
 -- The game's green ready check, in a text: the character has the item.
 Window.CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:16:16|t"
@@ -470,10 +470,6 @@ function Window:Create()
 	local footer = Window.Text(frame, "GameFontDisableSmall")
 	footer:SetPoint("BOTTOMLEFT", self.PAD, 12)
 	self.footer = footer
-	-- On the tabs with items.
-	self.legend = Window.Text(frame, "GameFontDisableSmall")
-	self.legend:SetPoint("BOTTOMRIGHT", -self.PAD, 12)
-	self.legend:SetText("Icon border: " .. Window.CHECK .. " " .. self.HAVE.equipped.hex .. "equipped|r, " .. self.HAVE.bags.hex .. "in bags or bank|r")
 
 	-- Item names and icons that arrive later, bags and gear ("Have"), the
 	-- guild roster (who is online): one refresh for all that come together.
@@ -512,7 +508,6 @@ function Window:Select(key)
 		tab:Create(panel)
 	end
 	self.current = key
-	self.legend:SetShown(key == "me" or key == "bis")
 	for k, b in pairs(self.buttons) do
 		b:SetActive(k == key)
 	end
@@ -527,7 +522,7 @@ end
 
 function Window:Refresh()
 	local updated = type(SoT_WebData) == "table" and SoT_WebData.updatedAt
-	self.footer:SetText(updated and ("From the website " .. Window.Ago(updated) .. ". Newer: open SoT Companion, then /reload.")
+	self.footer:SetText(updated and "From the website " .. Window.Ago(updated)
 		or "Nothing from the website yet: open SoT Companion, then /reload.")
 	self.tabs[self.current]:Refresh()
 	SoT.details:Refresh()
@@ -553,7 +548,7 @@ end
 SoT.commands.me = function()
 	Window:Toggle("me")
 end
-SoT.commands.signups = function()
+SoT.commands.guild = function()
 	Window:Toggle("raids")
 end
 SoT.commands.settings = function()

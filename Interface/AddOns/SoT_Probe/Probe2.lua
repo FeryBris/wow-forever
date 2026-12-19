@@ -2,7 +2,7 @@
 -- Forever data"): Legacy per account, gear sets, raid lockouts, pets,
 -- attunement quests, resistances.
 --
---   /sotchar probe2, wait for "done", then /reload or log out.
+--   /sot probe2, wait for "done", then /reload or log out.
 --
 -- Saved to SoTDB.chars.probe2["First Last"], one entry per character,
 -- so running it on two characters of the same account shows whether Legacy

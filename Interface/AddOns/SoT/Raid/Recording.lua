@@ -65,7 +65,7 @@ end
 
 local function warn()
 	ns.Print("nobody is recording this raid: no attendance or loot will reach the website. A council member needs SoT_EPGP 1.6.0 or newer%s.",
-		ns.Tracker and "; you have it - type /sotraid start" or "")
+		ns.Tracker and "; you have it - type /sot raid start" or "")
 	if RaidNotice_AddMessage and RaidWarningFrame then
 		pcall(RaidNotice_AddMessage, RaidWarningFrame, "SoT: nobody is recording this raid", ChatTypeInfo and ChatTypeInfo.RAID_WARNING)
 	end

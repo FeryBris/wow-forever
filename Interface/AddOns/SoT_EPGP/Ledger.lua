@@ -190,7 +190,7 @@ end
 -- Decay: everyone with a standing loses pct % of EP and GP, as rows.
 -- One decay a week: its ids are the week's, so a second click, or two
 -- officers deciding at once, write the same rows once. extra: a further
--- decay in the same week, on purpose (/sotepgp decay force).
+-- decay in the same week, on purpose (/sot epgp decay force).
 function Ledger:Decay(pct, extra)
 	local prefix = extra and self:NewId("decay") or ("decay:" .. self:DecayWeek())
 	local rows = {}

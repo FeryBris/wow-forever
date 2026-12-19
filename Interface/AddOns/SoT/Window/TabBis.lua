@@ -1,4 +1,4 @@
--- The guild's BiS lists: the SoT window's BiS tab. /sotbis, /sot bis, /bis
+-- The guild's BiS lists: the SoT window's BiS tab. /sot bis, /bis
 -- (other BiS addons use /bis too; the game gives it to one of them).
 --
 -- SoT_WebData.bisLists = { { phase (0: pre-raid), class = "Warrior", spec =
@@ -440,7 +440,6 @@ function Tab:RefreshMine()
 	self.delete:SetText(open and self.deleteAsked == open.uid and "Really delete?" or "Delete")
 	local naming = open ~= nil and self.renaming == open.uid
 	self.nameBox:SetShown(naming)
-	self.nameHint:SetShown(naming)
 	self.header:SetShown(not naming)
 	local slots, filled = Own:Slots(open and open.uid)
 	local have = 0
@@ -492,7 +491,7 @@ function Tab:Refresh()
 		self:RefreshMine()
 		return
 	end
-	for _, widgets in ipairs({ self.ownButtons, self.ownTools, { self.nameBox, self.nameHint } }) do
+	for _, widgets in ipairs({ self.ownButtons, self.ownTools, { self.nameBox } }) do
 		for _, w in ipairs(widgets) do
 			w:Hide()
 		end
@@ -609,10 +608,8 @@ function Tab:CreateEntry(panel)
 	end)
 	self.input = input
 	local hint = Window.Text(entry, "GameFontDisableSmall", WIDTH - 320)
-	hint:SetPoint("TOPLEFT", 320, 2)
-	hint:SetWordWrap(true)
-	hint:SetText("Type a name or item ID, shift-click an item into the box or drag it here. Click a slot first to choose which one. "
-		.. "Names find what is on the other lists.")
+	hint:SetPoint("TOPLEFT", 316, -5)
+	hint:SetText("Add an item: name, ID or link")
 
 	local box = CreateFrame("Frame", nil, entry)
 	box:SetPoint("TOPLEFT", 0, -24)
@@ -697,10 +694,6 @@ function Tab:CreateOwnTools(panel)
 	end)
 	box:Hide()
 	self.nameBox = box
-	self.nameHint = Window.Text(panel, "GameFontDisableSmall")
-	self.nameHint:SetPoint("TOPLEFT", 256, -TITLE - 2)
-	self.nameHint:SetText("The list's name: Enter saves it, Esc leaves it.")
-	self.nameHint:Hide()
 end
 
 function Tab:Create(panel)
@@ -737,14 +730,9 @@ function Tab:Create(panel)
 	self.empty:SetPoint("TOPLEFT", 0, -TOP)
 end
 
--- "" toggles the window on this tab; "on" / "off": the tooltips; "warr":
--- that class.
+-- "" toggles the window on this tab; "warr": that class.
 local function command(input)
 	local word = (input or ""):lower():match("^%s*(.-)%s*$")
-	if word == "on" or word == "off" then
-		Bis:SetEnabled(word == "on")
-		return
-	end
 	if word ~= "" then
 		if Tab.source == "mine" then
 			Tab.source = "bisLists"
@@ -761,6 +749,5 @@ local function command(input)
 end
 
 SoT.commands.bis = command
-SLASH_SOTBIS1 = "/sotbis"
-SLASH_SOTBIS2 = "/bis"
+SLASH_SOTBIS1 = "/bis"
 SlashCmdList.SOTBIS = command

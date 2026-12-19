@@ -3,7 +3,7 @@
 -- quests"). Probe 2 measured that GetTitleForQuestID is nil for almost every
 -- completed quest because the client hasn't cached it.
 --
---   /sotchar probe3, wait for "done" (about a minute), then /reload.
+--   /sot probe3, wait for "done" (about a minute), then /reload.
 --
 -- Part 1, detail: a sample of completed quests (half vanilla IDs, half
 -- Forever-only IDs >= 90000). Each is requested once; we record whether

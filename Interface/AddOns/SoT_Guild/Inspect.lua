@@ -326,7 +326,6 @@ end)
 SoT.councilOptions = SoT.councilOptions or {}
 table.insert(SoT.councilOptions, {
 	label = "Read the gear of guild members near you",
-	hint = "For the website, so it also knows the gear of members without SoT. Never in combat. Only for you. /sot inspect",
 	get = Enabled,
 	set = function(on)
 		SoTDB.chars = SoTDB.chars or {}
@@ -343,6 +342,6 @@ SoT.commands.inspect = function(rest)
 	for _ in pairs(SoTDB.chars.inspected or {}) do
 		count = count + 1
 	end
-	ns.Print(("inspecting guild members is %s; gear of %d saved (/sot inspect on | off)."):format(
+	ns.Print(("inspecting guild members is %s; gear of %d saved."):format(
 		Enabled() and "on" or "off", count))
 end

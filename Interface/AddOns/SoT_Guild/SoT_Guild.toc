@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: |cff69ccf0SoT|r Guild
-## Notes: SoT for the guild master: exports the guild (roster, ranks, event log) and the gear of members near you for SoT Companion. /sot guild, /sotguild, /sot inspect
+## Notes: SoT for the guild master: exports the guild (roster, ranks, event log) and the gear of members near you for SoT Companion. /sot export, /sot inspect
 ## Author: FeryWork
 ## IconTexture: Interface\AddOns\SoT\Media\Logo
-## Version: 1.1.1
+## Version: 1.2.0
 ## Dependencies: SoT
 ## OptionalDeps: SoTGuildSync
 ## SavedVariables: SoT_GuildDB

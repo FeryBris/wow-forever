@@ -120,7 +120,7 @@ end
 
 local HISTORY = 10
 
--- Hover on a row: the main's last rows (what /sotepgp show prints).
+-- Hover on a row: the main's last rows (what /sot epgp <name> prints).
 function Tab:HistoryTooltip(owner, name)
 	local main = ns.MainOf(name)
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
@@ -145,7 +145,7 @@ function Tab:HistoryTooltip(owner, name)
 	if #rows == 0 then
 		GameTooltip:AddLine("No EPGP yet", 0.55, 0.55, 0.55)
 	elseif #rows > HISTORY then
-		GameTooltip:AddLine("Older: Logs tab, or /sotepgp " .. main, 0.55, 0.55, 0.55)
+		GameTooltip:AddLine("Older: the Logs tab", 0.55, 0.55, 0.55)
 	end
 	GameTooltip:Show()
 end
@@ -218,7 +218,7 @@ function Tab:CreateControls(holder, st)
 	end)
 	epRaid:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Everyone in the raid group, and the bench (/sotraid bench).", 1, 1, 1, 1, true)
+		GameTooltip:SetText("Everyone in the raid group, and the bench.", 1, 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	epRaid:SetScript("OnLeave", GameTooltip_Hide)

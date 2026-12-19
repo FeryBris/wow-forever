@@ -5,8 +5,8 @@
 --   Players: raid list / bench / offline time (HeadCount's Raid list, Wait
 --            list and Offline segments), when they came and went, how many
 --            kills they were in. Hover: their loot.
---   Bench:   SoTRaid's bench list. Raid groups 7 and 8 (/sotraid
---            benchgroups) put people on it by themselves and they stay on
+--   Bench:   SoTRaid's bench list. Raid groups 7 and 8 (the
+--            settings) put people on it by themselves and they stay on
 --            it after leaving; SoTEPGP gives the bench its bench % of boss
 --            EP. While recording, Add / Remove for people outside the group.
 --   Bosses:  kills and who was there (hover).
@@ -362,14 +362,13 @@ function Tab:Status()
 	end
 	if self:Sub() == "bench" then
 		local groups = SoTDB.raid.settings and SoTDB.raid.settings.benchGroups or {}
-		return #groups > 0 and ("Raid groups " .. table.concat(groups, " and ")
-			.. " are the bench by themselves; they stay on it after leaving (/sotraid benchgroups).")
-			or "No bench groups (/sotraid benchgroups 7 8)."
+		return #groups > 0 and ("Bench groups: " .. table.concat(groups, ", "))
+			or "No bench groups"
 	end
 	local current = SoTDB.raid.current
 	return current and ("Recording " .. tostring(current.zone)
-		.. (current.manual and " (started by hand: ends with End raid)." or ". Ends by itself after 30 min outside."))
-		or "Not recording. A raid starts by itself in a raid group inside a raid instance, or with Start raid."
+		.. (current.manual and ", started by hand" or ""))
+		or "Not recording"
 end
 
 -- Controls -------------------------------------------------------------------

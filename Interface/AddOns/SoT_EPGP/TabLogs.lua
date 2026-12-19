@@ -154,7 +154,7 @@ end
 
 function Tab:Status()
 	local total = self.total or 0
-	return string.format("%d rows%s. Rows are never changed: Undo writes a reversing row.", total,
+	return string.format("%d rows%s", total,
 		total > LIMIT and (", newest " .. LIMIT .. " shown") or "")
 end
 

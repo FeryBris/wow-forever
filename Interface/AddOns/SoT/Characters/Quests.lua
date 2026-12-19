@@ -487,7 +487,7 @@ ns.On("QUEST_REMOVED", function(_, questID)
 end)
 
 ---------------------------------------------------------------------------
--- Commands: /sotchar quests [debug], /sotchar quest <id>
+-- Commands: /sot quests [debug], /sot quest <id>
 ---------------------------------------------------------------------------
 function ns.CountQuestCatalog()
 	local n = 0
@@ -534,13 +534,12 @@ ns.commands.quests = function(msg)
 		end
 		ns.Print(("this character: %d completed, %d with a date."):format(#mine.completed, dated))
 	end
-	ns.Print("/sotchar quest <id> shows one quest; /sotchar quests debug toggles messages.")
 end
 
 ns.commands.quest = function(msg)
 	local questID = tonumber(string.match(msg or "", "(%d+)"))
 	if not questID then
-		ns.Print("usage: /sotchar quest <id>")
+		ns.Print("which quest? /sot quest 1234")
 		return
 	end
 	local name, level, tag, zone = Parse(Catalog().quests[questID])

@@ -1,5 +1,5 @@
 -- Settings (AceConfig-3.0, from RCLootCouncil): under RCLootCouncil in the
--- game's options, or /sotepgp config. Officers change them; each change is
+-- game's options, or from the council window's Settings tab. Officers change them; each change is
 -- versioned (settings.t) and sent to the guild. officerRank: guild master only.
 
 local _, ns = ...
@@ -96,9 +96,9 @@ function Options:Table()
 			},
 			baseGP = number("baseGP", "Base GP", "Added to GP in PR, so a new player isn't on top.", 1, 0, 1000),
 			minEP = number("minEP", "Minimum EP", "Below this a player has no PR.", 2, 0, 1000),
-			decayPct = number("decayPct", "Decay %", "What /sotepgp decay takes from everyone's EP and GP.", 3, 0, 50),
-			bossEP = number("bossEP", "EP per boss", "Unless the boss has its own value (/sotepgp bossep).", 4, 0, 1000),
-			benchPct = number("benchPct", "Bench EP %", "Of the boss EP, for the bench (/sotraid bench add).", 5, 0, 100, 5),
+			decayPct = number("decayPct", "Decay %", "What /sot epgp decay takes from everyone's EP and GP.", 3, 0, 50),
+			bossEP = number("bossEP", "EP per boss", "Unless the boss has its own value (/sot epgp bossep).", 4, 0, 1000),
+			benchPct = number("benchPct", "Bench EP %", "Of the boss EP, for the bench (Raids tab).", 5, 0, 100, 5),
 			gpBase = number("gpBase", "GP base", "GP = base x 2^(item level / 26 + quality - 4) x slot.", 6, 0.5, 50, 0.01),
 			autoBossEP = toggle("autoBossEP", "EP for boss kills automatically", "Given by the master looter or raid leader, if an officer.", 10),
 			autoGP = toggle("autoGP", "GP when RCLootCouncil awards an item", "Charged by the master looter, if an officer.", 11),

@@ -4,7 +4,7 @@
 -- quest names do. The icon is only a file ID in the game; the website maps
 -- it to the icon's name (the public listfile), so that part isn't probed.
 --
---   /sotchar probe4, wait for "done" (about 15 seconds), then /reload.
+--   /sot probe4, wait for "done" (about 15 seconds), then /reload.
 --
 -- Part 1: every item worn or in a saved gear set - all item-by-ID / by-link
 -- functions, the game's own tooltip lines included.

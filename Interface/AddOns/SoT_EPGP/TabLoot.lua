@@ -403,8 +403,7 @@ function Tab:ContextMenu(owner, hid)
 end
 
 function Tab:Status()
-	return "Awards of the last " .. DAYS .. " days (RCLootCouncil and by hand). GP: what SoTEPGP charged."
-		.. (ns.IsOfficer() and " Right-click: change or remove." or "")
+	return "Awards of the last " .. DAYS .. " days"
 end
 
 function Tab:Holder()

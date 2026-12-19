@@ -206,20 +206,17 @@ function ns.RunSteps(steps, done)
 end
 
 ---------------------------------------------------------------------------
--- Slash command
+-- Commands: /sot export and /sot status; the others are /sot <word> too
+-- (Core.lua looks here).
 ---------------------------------------------------------------------------
 ns.commands = {}
 
-SLASH_SOTCHARSYNC1 = "/sotchar"
-SlashCmdList.SOTCHARSYNC = function(msg)
-	local cmd = string.lower(string.match(msg or "", "^%s*(%S*)") or "")
-	local fn = ns.commands[cmd]
-	if fn then
-		fn(msg)
-	else
-		ns.Print("commands: /sotchar (or /sot chars) status, export (save now), quests, quest <id>; probe, probe2, probe3, probe4, probe5 with SoT_Probe (diagnostics)")
-	end
-end
+table.insert(SoT.saves.export, function()
+	ns.commands.export()
+end)
+table.insert(SoT.saves.status, function()
+	ns.commands.status()
+end)
 
 ns.commands.status = function()
 	local db = SoTDB.chars or {}
@@ -243,7 +240,3 @@ ns.On("PLAYER_LOGIN", function()
 		SoTDB.chars.inspected, SoTDB.chars.inspectedJson, SoTDB.chars.inspectOff = nil, nil, nil
 	end
 end)
-
-SoT.commands.chars = function(rest)
-	SlashCmdList.SOTCHARSYNC(rest)
-end

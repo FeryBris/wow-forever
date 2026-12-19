@@ -2,7 +2,7 @@
 -- and saves the raw result to SoTDB.chars.probe, so we see what
 -- Forever really returns before building the export.
 --
---   /sotchar probe, wait for "done", then /reload or log out.
+--   /sot probe, wait for "done", then /reload or log out.
 --
 -- GuildArmory measured (Compatibility.lua): Forever is the retail API with
 -- vanilla content, so a function existing proves nothing; only its return

@@ -157,7 +157,7 @@ end
 function Tab:Status()
 	local totals = self.totals or self:Count()
 	local days = self:Days()
-	return string.format("%d raids, %d boss kills %s. Counted from boss EP (bench included).",
+	return string.format("%d raids, %d boss kills %s",
 		totals.nights, totals.kills, days > 0 and ("in the last " .. days .. " days") or "in the ledger")
 end
 

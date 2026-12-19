@@ -2,7 +2,7 @@
 -- their answer, and when the addon last saved the character; on the right, to
 -- scroll, what one of the buttons opens: the EPGP history, all the loot, or who
 -- signed up for the raid on now or within a day, by role, with the invite
--- button (/sotraid invite, Raid\Invite.lua).
+-- button (/sot raid invite, Raid\Invite.lua).
 --
 -- SoT_WebData: myEpgp[name] = { ep, gp, pr, of = whose: an alt has its main's },
 -- epgpHistory[of] = { { at, ep, gp, reason, boss, id, name } }, newest first;
@@ -97,9 +97,9 @@ function Raids:Create(panel)
 	self.saved:SetPoint("TOPLEFT", 0, -400)
 	self.saved:SetWordWrap(true)
 	Window.Button(panel, 110, "Save now", function()
-		SlashCmdList.SOTCHARSYNC("export")
+		SoT.chars.commands.export()
 		Window:Refresh()
-	end):SetPoint("TOPLEFT", 0, -436)
+	end):SetPoint("TOPLEFT", 0, -422)
 
 	local line = panel:CreateTexture(nil, "ARTWORK")
 	line:SetPoint("TOPLEFT", RIGHT - 15, 0)
@@ -170,9 +170,7 @@ end
 
 function Raids:RefreshSaved()
 	local saved = SoTDB.chars and SoTDB.chars.characters and SoTDB.chars.characters[player()]
-	self.saved:SetText(saved and ("Saved " .. Window.Ago(saved.updatedAt)
-		.. ". The game writes it out at logout or /reload, then SoT Companion uploads it.")
-		or "Not saved yet. Only characters in the guild are.")
+	self.saved:SetText(saved and "Saved " .. Window.Ago(saved.updatedAt) or "Not saved yet")
 end
 
 function Raids:RefreshComing()
