@@ -11,6 +11,7 @@
 -- (optional) each time the player goes to the tab.
 
 local _, SoT = ...
+local L = SoT.L
 
 local Window = { tabs = {} }
 SoT.window = Window
@@ -38,7 +39,7 @@ Window.HAVE.bank = Window.HAVE.bags
 
 -- The check, and where the item is.
 function Window.HasText(itemID)
-	return Window.CHECK .. " |cff1eff1e" .. (WHERE[SoT.bis.Where(itemID)] or "Not on you") .. "|r"
+	return Window.CHECK .. " |cff1eff1e" .. L(WHERE[SoT.bis.Where(itemID)] or "Not on you") .. "|r"
 end
 
 -- The list has an enchant for the item: whether the character's copy of it is
@@ -85,6 +86,7 @@ function Window.Dropdown(parent, width, fill)
 	d:SetupMenu(function(_, root)
 		root:SetMinimumWidth(width)
 		fill(root)
+		SoT.MenuFonts(root)
 	end)
 	return d
 end
@@ -202,29 +204,30 @@ local function showTooltip(row)
 	end
 	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 	GameTooltip:SetItemByID(item.id)
+	local itemLines = GameTooltip:NumLines()
 	local where = row.have or SoT.bis.Owned(item.id) and SoT.bis.Where(item.id)
 	if where then
-		GameTooltip:AddLine(Window.HAVE[where].hex .. WHERE[where] .. "|r")
+		GameTooltip:AddLine(Window.HAVE[where].hex .. L(WHERE[where]) .. "|r")
 	end
 	local function extra(label, value)
 		if value and value ~= "" then
 			GameTooltip:AddLine(label .. value, 0.41, 0.8, 0.94, true)
 		end
 	end
-	extra("From: ", Window.From(item))
-	extra("Token: ", item.token)
-	extra("Enchant: ", item.enchant)
+	extra(L("From: "), Window.From(item))
+	extra(L("Token: "), item.token)
+	extra(L("Enchant: "), item.enchant)
 	if row.marksEnchant and item.enchant and item.enchant ~= "" then
 		local state, text = SoT.bis:WornEnchant(item.slot, item.id, item.enchant)
 		if state == "other" then
-			GameTooltip:AddLine("You have another one: " .. (text or "not the list's"), 1, 0.6, 0.1, true)
+			GameTooltip:AddLine(L("You have another one: ") .. (text or L("not the list's")), 1, 0.6, 0.1, true)
 		end
 	end
 	extra("", item.note)
-	extra("Rank: ", item.rank)
+	extra(L("Rank: "), item.rank)
 	local alts = type(item.alts) == "table" and item.alts or {}
 	if #alts > 0 then
-		GameTooltip:AddLine("Next on the list:", 1, 0.82, 0)
+		GameTooltip:AddLine(L("Next on the list:"), 1, 0.82, 0)
 	end
 	for i = 1, math.min(#alts, MAX_ALTS) do
 		local alt = alts[i]
@@ -233,14 +236,15 @@ local function showTooltip(row)
 			.. (from ~= "" and " |cff888888- " .. from .. "|r" or ""), 1, 1, 1, true)
 	end
 	if #alts > MAX_ALTS then
-		GameTooltip:AddLine("+" .. (#alts - MAX_ALTS) .. " more", 0.53, 0.53, 0.53)
+		GameTooltip:AddLine(string.format(L("+%d more"), #alts - MAX_ALTS), 0.53, 0.53, 0.53)
 	end
 	if not row.noDetails then
-		GameTooltip:AddLine("Click: how to get it", 0.53, 0.53, 0.53)
+		GameTooltip:AddLine(L("Click: how to get it"), 0.53, 0.53, 0.53)
 	end
 	if #SoT.own:Places(nil, item.id) > 0 then
-		GameTooltip:AddLine("Right-click: add it to your list", 0.53, 0.53, 0.53)
+		GameTooltip:AddLine(L("Right-click: add it to your list"), 0.53, 0.53, 0.53)
 	end
+	SoT.TipFonts(GameTooltip, itemLines)
 	GameTooltip:Show()
 	Window.CompareOnShift(row)
 end
@@ -255,39 +259,43 @@ local function showMenu(owner, item)
 	local function add(uid, key)
 		local added, list = Own:Add(uid, item.id, key)
 		if added then
-			SoT.Print(Window.ItemName(item) .. " is on " .. Own:Get(list).name .. " now.")
+			SoT.Print(string.format(L("%s is on %s now."), Window.ItemName(item), Own:Get(list).name))
 		else
 			SoT.Print(list) -- why not
 		end
 		Window:Refresh()
 	end
-	MenuUtil.CreateContextMenu(owner, function(_, root)
+	local function fill(root)
 		root:CreateTitle(Window.ItemName(item))
-		root:CreateButton("How to get it", function()
+		root:CreateButton(L("How to get it"), function()
 			SoT.details:Toggle(item)
 		end)
 		local lists = Own:Lists()
 		if #Own:Places(nil, item.id) == 0 then
-			root:CreateButton("Can't be worn in a BiS slot", function() end):SetEnabled(false)
+			root:CreateButton(L("Can't be worn in a BiS slot"), function() end):SetEnabled(false)
 			return
 		end
-		local to = root:CreateButton("Add to") -- opens its own menu
+		local to = root:CreateButton(L("Add to")) -- opens its own menu
 		for _, list in ipairs(lists) do
 			local places, there = Own:Places(list.uid, item.id)
 			if there then
-				to:CreateButton(list.name .. " (already on it)", function() end):SetEnabled(false)
+				to:CreateButton(string.format(L("%s (already on it)"), list.name), function() end):SetEnabled(false)
 			end
 			for _, place in ipairs(places) do
-				to:CreateButton(list.name .. (place.replaces and " |cff888888instead of|r " .. Window.ItemName(place.replaces) or ""), function()
+				to:CreateButton(list.name .. (place.replaces and " |cff888888" .. L("instead of") .. "|r " .. Window.ItemName(place.replaces) or ""), function()
 					add(list.uid, place.key)
 				end)
 			end
 		end
 		if #lists < Own.MAX then
-			to:CreateButton("New list", function()
+			to:CreateButton(L("New list"), function()
 				add(nil)
 			end)
 		end
+	end
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		fill(root)
+		SoT.MenuFonts(root)
 	end)
 end
 
@@ -416,18 +424,18 @@ end
 -- "just now", "5 min ago", "3 h ago", "2 days ago"
 function Window.Ago(t)
 	if type(t) ~= "number" then
-		return "never"
+		return L("never")
 	end
 	local s = math.max(time() - t, 0)
 	if s < 60 then
-		return "just now"
+		return L("just now")
 	elseif s < 3600 then
-		return math.floor(s / 60) .. " min ago"
+		return string.format(L("%d min ago"), math.floor(s / 60))
 	elseif s < 86400 then
-		return math.floor(s / 3600) .. " h ago"
+		return string.format(L("%d h ago"), math.floor(s / 3600))
 	end
 	local days = math.floor(s / 86400)
-	return days .. (days == 1 and " day ago" or " days ago")
+	return days == 1 and L("1 day ago") or string.format(L("%d days ago"), days)
 end
 
 -- The window -----------------------------------------------------------------
@@ -455,7 +463,7 @@ function Window:Create()
 
 	self.frame, self.buttons, self.panels = frame, {}, {}
 	for i, key in ipairs(TAB_ORDER) do
-		local b = Window.Tab(frame, 120, self.tabs[key].title, function()
+		local b = Window.Tab(frame, 120, L(self.tabs[key].title), function()
 			Window:Select(key)
 		end)
 		b:SetPoint("TOPLEFT", self.PAD + (i - 1) * 122, -27)
@@ -522,10 +530,11 @@ end
 
 function Window:Refresh()
 	local updated = type(SoT_WebData) == "table" and SoT_WebData.updatedAt
-	self.footer:SetText(updated and "From the website " .. Window.Ago(updated)
-		or "Nothing from the website yet: open SoT Companion, then /reload.")
+	self.footer:SetText(updated and L("From the website ") .. Window.Ago(updated)
+		or L("Nothing from the website yet: open SoT Companion, then /reload."))
 	self.tabs[self.current]:Refresh()
 	SoT.details:Refresh()
+	SoT.Fonts(self.frame)
 end
 
 function Window:Show(key)

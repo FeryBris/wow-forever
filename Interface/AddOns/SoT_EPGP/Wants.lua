@@ -22,6 +22,7 @@
 -- Forever BiS Lists and Guilded add theirs).
 
 local _, ns = ...
+local L = _G.SoT.L
 
 local Wants = {}
 ns.Wants = Wants
@@ -46,7 +47,7 @@ function Wants:OwnLine(itemID)
 			names[#names + 1] = p.name .. (type(p.spec) == "string" and " (" .. p.spec .. ")" or "")
 		end
 	end
-	return #names > 0 and "On their own lists: " .. table.concat(names, ", ") or nil
+	return #names > 0 and L("On their own lists: ") .. table.concat(names, ", ") or nil
 end
 
 -- { { name, class = "WARRIOR", spec, pr } }, best PR first.
@@ -169,11 +170,11 @@ function Wants:Lines(itemID, withRaid)
 	local wants = self:For(itemID)
 	local lines = {}
 	if #wants.needs > 0 then
-		lines[1] = { "SoT BiS, still needed by:", 0.41, 0.8, 0.94 }
+		lines[1] = { L("SoT BiS, still needed by:"), 0.41, 0.8, 0.94 }
 		for _, p in ipairs(wants.needs) do
 			local away = withRaid and wants.inRaid and not wants.inRaid[p.name]
 			lines[#lines + 1] = { string.format("%s%s|r%s  PR %.2f%s", away and "|cff888888" or color(p.class), p.name,
-				p.spec and (" (" .. p.spec .. ")") or "", p.pr, away and "  not in the raid" or ""),
+				p.spec and (" (" .. p.spec .. ")") or "", p.pr, away and L("  not in the raid") or ""),
 				away and 0.53 or 0.85, away and 0.53 or 0.85, away and 0.53 or 0.85 }
 		end
 	end
@@ -188,7 +189,7 @@ function Wants:Lines(itemID, withRaid)
 		local text = string.format("%sBiS %d|r %s %s (%s)", b.pos == 1 and "|cffffd100" or "|cffaaaaaa", b.pos,
 			b.spec, b.class:lower():gsub("^%l", string.upper), b.slot)
 		if withRaid then
-			text = text .. (#b.names > 0 and (": " .. color(b.class) .. table.concat(b.names, ", ") .. "|r") or ": |cff888888nobody in the raid|r")
+			text = text .. (#b.names > 0 and (": " .. color(b.class) .. table.concat(b.names, ", ") .. "|r") or ": |cff888888" .. L("nobody in the raid") .. "|r")
 		end
 		lines[#lines + 1] = { text, 0.85, 0.85, 0.85 }
 	end
@@ -211,17 +212,18 @@ function Wants:Button(frame)
 	b:SetScript("OnEnter", function(button)
 		local itemID = Wants:CurrentItemID()
 		GameTooltip:SetOwner(button, "ANCHOR_TOP")
-		GameTooltip:AddLine("Who wants it")
+		GameTooltip:AddLine(L("Who wants it"))
 		local lines = itemID and Wants:Lines(itemID, true) or {}
 		for _, line in ipairs(lines) do
 			GameTooltip:AddLine(line[1], line[2], line[3], line[4], true)
 		end
 		if #lines == 0 then
-			GameTooltip:AddLine("Nobody needs it: on no raider's BiS list or wishlist.", 0.55, 0.55, 0.55, true)
+			GameTooltip:AddLine(L("Nobody needs it: on no raider's BiS list or wishlist."), 0.55, 0.55, 0.55, true)
 		end
 		if type(SoT_WebData) ~= "table" or type(SoT_WebData.bisNeeds) ~= "table" then
-			GameTooltip:AddLine("No BiS lists from the website yet: open SoT Companion, then /reload.", 0.55, 0.55, 0.55, true)
+			GameTooltip:AddLine(L("No BiS lists from the website yet: open SoT Companion, then /reload."), 0.55, 0.55, 0.55, true)
 		end
+		_G.SoT.TipFonts(GameTooltip)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", GameTooltip_Hide)
@@ -260,7 +262,8 @@ function Wants:Refresh()
 		b:Hide()
 		return
 	end
-	b:SetText("Wants " .. self:Count(itemID))
+	b:SetText(L("Wants ") .. self:Count(itemID))
+	_G.SoT.Fonts(b)
 	b:Show()
 end
 
@@ -282,6 +285,7 @@ function Wants:AddTooltipLines(tooltip, data)
 	if not tooltip or not tooltip.AddLine or ns.IsSecret(id) or type(id) ~= "number" then
 		return
 	end
+	local before = tooltip.NumLines and tooltip:NumLines()
 	local needs = self:Needs(id)
 	if #needs > 0 then
 		local names = {}
@@ -289,7 +293,7 @@ function Wants:AddTooltipLines(tooltip, data)
 			names[i] = color(needs[i].class) .. needs[i].name .. "|r"
 		end
 		local more = #needs - #names
-		tooltip:AddLine("Still need it: " .. table.concat(names, ", ") .. (more > 0 and (" +" .. more) or ""), 0.41, 0.8, 0.94, true)
+		tooltip:AddLine(L("Still need it: ") .. table.concat(names, ", ") .. (more > 0 and (" +" .. more) or ""), 0.41, 0.8, 0.94, true)
 	end
 	local wish = self:Wishlist(id)
 	if #wish > 0 then
@@ -299,4 +303,5 @@ function Wants:AddTooltipLines(tooltip, data)
 	if own then
 		tooltip:AddLine(own, 0.6, 0.6, 0.6, true)
 	end
+	_G.SoT.TipFonts(tooltip, before)
 end

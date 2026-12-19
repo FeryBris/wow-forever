@@ -24,6 +24,7 @@
 -- from, enchant (own list: is the slot enchanted), and on the character's own list whether it has the item.
 
 local _, SoT = ...
+local L = SoT.L
 local Bis = SoT.bis
 
 local Window, Own = SoT.window, SoT.own
@@ -103,7 +104,7 @@ local function lists()
 end
 
 local function phaseLabel(phase)
-	return phase == 0 and "Pre-raid" or "Phase " .. phase
+	return phase == 0 and L("Pre-raid") or L("Phase ") .. phase
 end
 
 -- The phases a source has a list of this spec for, the newest first.
@@ -246,12 +247,12 @@ function Tab:Row(i)
 end
 
 local STATUS = {
-	token = "|cffff9919Token won|r",
-	missing = "|cffffd100Need|r",
+	token = { "|cffff9919", "Token won" },
+	missing = { "|cffffd100", "Need" },
 }
 
 local function statusText(status, itemID)
-	return status == "has" and Window.HasText(itemID) or STATUS[status] or ""
+	return status == "has" and Window.HasText(itemID) or STATUS[status] and STATUS[status][1] .. L(STATUS[status][2]) .. "|r" or ""
 end
 
 function Tab:FillAlts(row, alts)
@@ -276,7 +277,7 @@ end
 
 function Tab:FillRow(row, item, mine)
 	Window.FillItem(row, item)
-	row.slot:SetText(item.slot or "")
+	row.slot:SetText(L(item.slot or ""))
 	row.source:SetText(Window.From(item))
 	row.marksEnchant = mine
 	row.noDetails = self.source == "mine" -- a click picks the slot
@@ -388,7 +389,7 @@ function Tab:RefreshOwnButtons(lists, open)
 		b:SetWidth(width - 2)
 		b:ClearAllPoints()
 		b:SetPoint("TOPLEFT", (i - 1) * width, -CLASSES)
-		b:SetText(list and Own.Short(list.name, math.floor(width / 9)) or "+ New list")
+		b:SetText(list and Own.Short(list.name, math.floor(width / 9)) or L("+ New list"))
 		b:SetAlpha(list and open and list.uid == open.uid and 1 or 0.6)
 		b:SetShown(i <= count)
 	end
@@ -401,7 +402,7 @@ end
 
 -- The new list's name is asked for right away.
 function Tab:NewOwn()
-	local uid, why = Own:Create("New list")
+	local uid, why = Own:Create(L("New list"))
 	if not uid then
 		SoT.Print(why)
 		return
@@ -437,7 +438,7 @@ function Tab:RefreshMine()
 	for _, b in ipairs(self.ownTools) do
 		b:SetShown(open ~= nil)
 	end
-	self.delete:SetText(open and self.deleteAsked == open.uid and "Really delete?" or "Delete")
+	self.delete:SetText(open and self.deleteAsked == open.uid and L("Really delete?") or L("Delete"))
 	local naming = open ~= nil and self.renaming == open.uid
 	self.nameBox:SetShown(naming)
 	self.header:SetShown(not naming)
@@ -448,14 +449,14 @@ function Tab:RefreshMine()
 		row.key = item.key
 		if item.id then
 			self:FillRow(row, item, true)
-			row.status:SetText(item.status == "token" and "|cffff9919Token|r" or statusText(item.status, item.id))
+			row.status:SetText(item.status == "token" and "|cffff9919" .. L("Token") .. "|r" or statusText(item.status, item.id))
 			have = have + (item.status == "has" and 1 or 0)
 		else
 			row.item = nil
 			row.icon:SetTexture("Interface\\PaperDoll\\UI-Backpack-EmptySlot")
 			Window.MarkHave(row)
-			row.slot:SetText(item.slot)
-			row.name:SetText("|cff666666Empty|r")
+			row.slot:SetText(L(item.slot))
+			row.name:SetText("|cff666666" .. L("Empty") .. "|r")
 			row.source:SetText("")
 			row.enchant:SetText("")
 			row.status:SetText("")
@@ -469,7 +470,7 @@ function Tab:RefreshMine()
 		self.rows[i].item = nil
 		self.rows[i]:Hide()
 	end
-	self.header:SetText((open and open.name or "No list of your own yet: add an item, or copy one") .. (filled > 0 and string.format("  |cff888888%d of %d|r", have, filled) or ""))
+	self.header:SetText((open and open.name or L("No list of your own yet: add an item, or copy one")) .. (filled > 0 and "  |cff888888" .. string.format(L("%d of %d"), have, filled) .. "|r" or ""))
 	self:RefreshResults()
 end
 
@@ -511,14 +512,14 @@ function Tab:Refresh()
 		have = have + (Bis:Status(item.id) == "has" and 1 or 0)
 	end
 	self.empty:SetShown(not list)
-	self.empty:SetText((GUIDES[self.source] and "No " .. GUIDES[self.source] .. " lists from the website yet" or "No lists yet")
-		.. ": open SoT Companion, then /reload.")
+	self.empty:SetText(GUIDES[self.source] and string.format(L("No %s lists from the website yet: open SoT Companion, then /reload."), GUIDES[self.source])
+		or L("No lists yet: open SoT Companion, then /reload."))
 	for _, b in ipairs(self.sourceButtons) do
 		b:SetActive(b.source == self.source)
 	end
 	self.header:SetText(list and string.format("%s%s%s%s - %s|r%s", Bis.ClassIcon(list.class, 20),
 		Bis.SpecIcon(list.class, list.spec, 20), Bis.ClassColor(list.class), list.class, list.spec,
-		own and string.format("  |cff888888%d of %d%s|r", have, #list.items, mine and ", your list" or "") or "") or "")
+		own and "  |cff888888" .. string.format(L("%d of %d"), have, #list.items) .. (mine and L(", your list") or "") .. "|r" or "") or "")
 
 	local classes = classesOf()
 	for i = #classes + 1, #self.classButtons do -- the others stay: a hidden one loses its click
@@ -609,7 +610,7 @@ function Tab:CreateEntry(panel)
 	self.input = input
 	local hint = Window.Text(entry, "GameFontDisableSmall", WIDTH - 320)
 	hint:SetPoint("TOPLEFT", 316, -5)
-	hint:SetText("Add an item: name, ID or link")
+	hint:SetText(L("Add an item: name, ID or link"))
 
 	local box = CreateFrame("Frame", nil, entry)
 	box:SetPoint("TOPLEFT", 0, -24)
@@ -651,7 +652,7 @@ end
 -- Mine: what to do with the open list, and the box for its name.
 function Tab:CreateOwnTools(panel)
 	-- A second click: nothing brings the list back.
-	self.delete = Window.Button(panel, 110, "Delete", function()
+	self.delete = Window.Button(panel, 110, L("Delete"), function()
 		local list = Tab:OwnList()
 		if Tab.deleteAsked ~= list.uid then
 			Tab.deleteAsked = list.uid
@@ -662,7 +663,7 @@ function Tab:CreateOwnTools(panel)
 		Tab:PickOwn(nil)
 	end)
 	self.delete:SetPoint("TOPRIGHT", 0, 3)
-	self.rename = Window.Button(panel, 90, "Rename", function()
+	self.rename = Window.Button(panel, 90, L("Rename"), function()
 		if Tab.renaming then
 			Tab:EndRename(true)
 		else
@@ -670,7 +671,7 @@ function Tab:CreateOwnTools(panel)
 		end
 	end)
 	self.rename:SetPoint("TOPRIGHT", -114, 3)
-	self.duplicate = Window.Button(panel, 90, "Duplicate", function()
+	self.duplicate = Window.Button(panel, 90, L("Duplicate"), function()
 		local uid, why = Own:Duplicate(Tab:OwnList().uid)
 		if not uid then
 			SoT.Print(why)
@@ -702,7 +703,7 @@ function Tab:Create(panel)
 	self.header:SetPoint("TOPLEFT", 0, -TITLE)
 	self.sourceButtons = {}
 	for i, source in ipairs(SOURCES) do
-		local b = Window.SubTab(panel, 110, source.label, function()
+		local b = Window.SubTab(panel, 110, L(source.label), function()
 			Tab:SetSource(source.key)
 		end)
 		b:SetPoint("TOPLEFT", (i - 1) * 112, 0)
@@ -710,7 +711,7 @@ function Tab:Create(panel)
 		self.sourceButtons[i] = b
 	end
 	Window.SubRule(panel)
-	self.copy = Window.Button(panel, 110, "Copy to Mine", function()
+	self.copy = Window.Button(panel, 110, L("Copy to Mine"), function()
 		local guide = GUIDES[Tab.source]
 		local uid, why = Own:Copy(Tab.list, Tab.list.spec .. (Tab.list.phase == 0 and " Pre-raid" or "")
 			.. (guide and " (" .. guide .. ")" or ""))

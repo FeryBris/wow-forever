@@ -20,6 +20,7 @@
 -- At the top: Start raid (by hand) or, while recording, End raid.
 
 local _, ns = ...
+local L = _G.SoT.L
 
 local ST = LibStub("ScrollingTable")
 
@@ -32,7 +33,7 @@ local RIGHT_TOP = 44 -- the right side's top, from the tab's top (under End raid
 local SUB_TOP = 80 -- the right tables' frame top, from the right side's top
 local FORM_BOTTOM = 54 -- the add row under each table
 local SUBTABS = { "players", "bench", "bosses", "loot" }
-local SUBTAB_TITLES = { players = "Players", bench = "Bench", bosses = "Bosses", loot = "Loot" }
+local SUBTAB_TITLES = { players = L("Players"), bench = L("Bench"), bosses = L("Bosses"), loot = L("Loot") }
 
 local RECORDING = { r = 0.3, g = 0.9, b = 0.3, a = 1 }
 local BENCH = { r = 0.6, g = 0.75, b = 1, a = 1 }
@@ -73,41 +74,41 @@ local function linkCell(_, cellFrame, data, _, _, realrow, _, fShow)
 end
 
 local LEFT_COLS = {
-	{ name = "Date", width = 110, sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC },
-	{ name = "Raid", width = 160 },
-	{ name = "Players", width = 50, align = "RIGHT" },
+	{ name = L("Date"), width = 110, sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC },
+	{ name = L("Raid"), width = 160 },
+	{ name = L("Players"), width = 50, align = "RIGHT" },
 	{ name = "", width = 60, align = "CENTER" },
 }
 
 local SUB_COLS = {
 	players = {
-		{ name = "Name", width = 140, defaultsort = ST.SORT_ASC },
-		{ name = "Raid", width = 60, align = "RIGHT", DoCellUpdate = durationCell, sort = ST.SORT_DSC,
+		{ name = L("Name"), width = 140, defaultsort = ST.SORT_ASC },
+		{ name = L("Raid"), width = 60, align = "RIGHT", DoCellUpdate = durationCell, sort = ST.SORT_DSC,
 			defaultsort = ST.SORT_DSC, sortnext = 1 },
-		{ name = "Bench", width = 60, align = "RIGHT", DoCellUpdate = durationCell, defaultsort = ST.SORT_DSC, sortnext = 1 },
-		{ name = "Offline", width = 60, align = "RIGHT", DoCellUpdate = durationCell, defaultsort = ST.SORT_DSC, sortnext = 1 },
-		{ name = "Came", width = 55, align = "CENTER", DoCellUpdate = clockCell, defaultsort = ST.SORT_ASC, sortnext = 1 },
-		{ name = "Left", width = 55, align = "CENTER", DoCellUpdate = clockCell, defaultsort = ST.SORT_DSC, sortnext = 1 },
-		{ name = "Bosses", width = 50, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
-		{ name = "Items", width = 45, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
+		{ name = L("Bench"), width = 60, align = "RIGHT", DoCellUpdate = durationCell, defaultsort = ST.SORT_DSC, sortnext = 1 },
+		{ name = L("Offline"), width = 60, align = "RIGHT", DoCellUpdate = durationCell, defaultsort = ST.SORT_DSC, sortnext = 1 },
+		{ name = L("Came"), width = 55, align = "CENTER", DoCellUpdate = clockCell, defaultsort = ST.SORT_ASC, sortnext = 1 },
+		{ name = L("Left"), width = 55, align = "CENTER", DoCellUpdate = clockCell, defaultsort = ST.SORT_DSC, sortnext = 1 },
+		{ name = L("Bosses"), width = 50, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
+		{ name = L("Items"), width = 45, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
 	},
 	bench = {
-		{ name = "Name", width = 160, defaultsort = ST.SORT_ASC },
-		{ name = "Bench time", width = 80, align = "RIGHT", DoCellUpdate = durationCell, sort = ST.SORT_DSC,
+		{ name = L("Name"), width = 160, defaultsort = ST.SORT_ASC },
+		{ name = L("Bench time"), width = 80, align = "RIGHT", DoCellUpdate = durationCell, sort = ST.SORT_DSC,
 			defaultsort = ST.SORT_DSC, sortnext = 1 },
-		{ name = "Raid time", width = 80, align = "RIGHT", DoCellUpdate = durationCell, defaultsort = ST.SORT_DSC, sortnext = 1 },
-		{ name = "Now", width = 140 },
+		{ name = L("Raid time"), width = 80, align = "RIGHT", DoCellUpdate = durationCell, defaultsort = ST.SORT_DSC, sortnext = 1 },
+		{ name = L("Now"), width = 140 },
 	},
 	bosses = {
-		{ name = "Time", width = 60, DoCellUpdate = clockCell, sort = ST.SORT_ASC, defaultsort = ST.SORT_ASC },
-		{ name = "Boss", width = 260 },
-		{ name = "Players", width = 70, align = "RIGHT" },
+		{ name = L("Time"), width = 60, DoCellUpdate = clockCell, sort = ST.SORT_ASC, defaultsort = ST.SORT_ASC },
+		{ name = L("Boss"), width = 260 },
+		{ name = L("Players"), width = 70, align = "RIGHT" },
 	},
 	loot = {
-		{ name = "Time", width = 55, DoCellUpdate = clockCell, sort = ST.SORT_ASC, defaultsort = ST.SORT_ASC },
-		{ name = "Item", width = 200, DoCellUpdate = linkCell },
-		{ name = "Looter", width = 130 },
-		{ name = "From", width = 130 },
+		{ name = L("Time"), width = 55, DoCellUpdate = clockCell, sort = ST.SORT_ASC, defaultsort = ST.SORT_ASC },
+		{ name = L("Item"), width = 200, DoCellUpdate = linkCell },
+		{ name = L("Looter"), width = 130 },
+		{ name = L("From"), width = 130 },
 	},
 }
 
@@ -146,7 +147,7 @@ function Tab:LeftData()
 				{ value = date("%Y-%m-%d %H:%M", raid.start) },
 				{ value = raid.zone or "?" },
 				{ value = ns.Count(raid.players) },
-				{ value = recording and "recording" or (raid.manual and "by hand" or ""),
+				{ value = recording and L("recording") or (raid.manual and L("by hand") or ""),
 					color = recording and RECORDING or ns.GREY },
 			},
 		}
@@ -212,9 +213,9 @@ function Tab:BenchData(raid)
 		if recording then
 			local group = inGroup[name]
 			if type(group) == "number" then
-				now = "in group " .. group
+				now = L("in group ") .. group
 			else
-				now = "not in the group"
+				now = L("not in the group")
 			end
 		end
 		rows[#rows + 1] = {
@@ -255,7 +256,7 @@ function Tab:LootData(raid)
 				{ value = item.t or 0, color = WHITE },
 				{ value = item.name or "" },
 				{ value = tostring(item.looter), color = classColor(raid, item.looter) },
-				{ value = item.awardId and (tostring(item.source) .. " (by hand)") or tostring(item.source),
+				{ value = item.awardId and string.format(L("%s (by hand)"), tostring(item.source)) or tostring(item.source),
 					color = ns.GREY },
 			},
 		}
@@ -282,11 +283,11 @@ function Tab:Summary(raid)
 			wipes = wipes + 1
 		end
 	end
-	return string.format("|cffffd100%s|r%s  %s  %s - %s (%s)\n%d players, %d on the bench, %d bosses, %d wipes, %d items%s",
+	return string.format("|cffffd100%s|r%s  %s  %s - %s (%s)\n" .. L("%d players, %d on the bench, %d bosses, %d wipes, %d items") .. "%s",
 		tostring(raid.zone), raid.kind == "dungeon" and "  |cff9d9d9d(dungeon)|r" or "", tostring(raid.difficulty or ""),
 		date("%Y-%m-%d %H:%M", raid.start), date("%H:%M", finish), hm(finish - raid.start), ns.Count(raid.players),
 		ns.Count(raid.bench), #(raid.bosses or {}), wipes, #(raid.loot or {}),
-		raid == SoTDB.raid.current and "  |cff4ce64crecording|r" or "")
+		raid == SoTDB.raid.current and "  |cff4ce64c" .. L("recording") .. "|r" or "")
 end
 
 function Tab:RefreshRight()
@@ -358,23 +359,23 @@ end
 function Tab:Status()
 	local list = raids()
 	if not list then
-		return "SoT isn't loaded."
+		return L("SoT isn't loaded.")
 	end
 	if self:Sub() == "bench" then
 		local groups = SoTDB.raid.settings and SoTDB.raid.settings.benchGroups or {}
-		return #groups > 0 and ("Bench groups: " .. table.concat(groups, ", "))
-			or "No bench groups"
+		return #groups > 0 and (L("Bench groups: ") .. table.concat(groups, ", "))
+			or L("No bench groups")
 	end
 	local current = SoTDB.raid.current
-	return current and ("Recording " .. tostring(current.zone)
-		.. (current.manual and ", started by hand" or ""))
-		or "Not recording"
+	return current and (L("Recording ") .. tostring(current.zone)
+		.. (current.manual and L(", started by hand") or ""))
+		or L("Not recording")
 end
 
 -- Controls -------------------------------------------------------------------
 
 StaticPopupDialogs.SOTEPGP_END_RAID = {
-	text = "End the raid %s?\nIt is saved for SoT Companion; a new one starts by itself in a raid instance.",
+	text = L("End the raid %s?\nIt is saved for SoT Companion; a new one starts by itself in a raid instance."),
 	button1 = YES,
 	button2 = NO,
 	OnAccept = function()
@@ -393,9 +394,9 @@ function Tab:CreateRaidControls(holder)
 	local start = CreateFrame("Frame", nil, holder)
 	start:SetPoint("TOPLEFT", 0, 0)
 	start:SetSize(600, 30)
-	local raidName = ns.RaidBox(start, 200, "Raid name (empty: the zone you're in)")
+	local raidName = ns.RaidBox(start, 200, L("Raid name (empty: the zone you're in)"))
 	raidName:SetPoint("TOPLEFT", 8, -18)
-	local startButton = ns.Button(start, "Start raid", 110)
+	local startButton = ns.Button(start, L("Start raid"), 110)
 	startButton:SetPoint("LEFT", raidName, "RIGHT", 10, 0)
 	startButton:SetScript("OnClick", function()
 		if SoTRaid_Start(raidName:GetText()) then
@@ -409,7 +410,7 @@ function Tab:CreateRaidControls(holder)
 	running:SetPoint("TOPLEFT", 0, 0)
 	running:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
 	running:SetHeight(30)
-	local endButton = ns.Button(running, "End raid", 100)
+	local endButton = ns.Button(running, L("End raid"), 100)
 	endButton:SetPoint("TOPRIGHT", running, "TOPRIGHT", -8, -16)
 	endButton:SetScript("OnClick", function()
 		local raid = SoTDB.raid.current
@@ -452,25 +453,25 @@ local function done(ok, err, message)
 		ns.Print(message)
 		ns.Window:Refresh()
 	else
-		ns.Print("not added: %s.", tostring(err))
+		ns.Print(L("not added: %s."), tostring(err))
 	end
 end
 
 function Tab:CreatePlayersForm(parent)
 	local f = form(parent)
-	local name = ns.NameBox(f, 160, "Player (First Last)")
+	local name = ns.NameBox(f, 160, L("Player (First Last)"))
 	name:SetPoint("BOTTOMLEFT", 8, 4)
-	local add = ns.Button(f, "Add player", 110)
+	local add = ns.Button(f, L("Add player"), 110)
 	add:SetPoint("LEFT", name, "RIGHT", 10, 0)
 	add:SetScript("OnClick", function()
 		local who = ns.CanonicalName(trim(name:GetText()))
 		if not who then
-			ns.Print("type or pick a player first.")
+			ns.Print(L("type or pick a player first."))
 			return
 		end
 		local member = ns.GuildRoster()[who]
 		local ok, err = SoTRaid_AddPlayer(Tab.selected.id, who, { class = member and member.classFile })
-		done(ok, err, who .. " added for the whole raid.")
+		done(ok, err, string.format(L("%s added for the whole raid."), who))
 		if ok then
 			name:SetText("")
 		end
@@ -480,26 +481,26 @@ end
 
 function Tab:CreateBenchForm(parent)
 	local f = form(parent)
-	local name = ns.NameBox(f, 160, "Bench: First Last")
+	local name = ns.NameBox(f, 160, L("Bench: First Last"))
 	name:SetPoint("BOTTOMLEFT", 8, 4)
 	local function change(onBench)
 		local who = ns.CanonicalName(trim(name:GetText()))
 		if not who then
-			ns.Print("type or pick a player first (or click them in the list).")
+			ns.Print(L("type or pick a player first (or click them in the list)."))
 			return
 		end
 		local ok, err = SoTRaid_SetBench(Tab.selected.id, who, onBench)
-		done(ok, err, who .. (onBench and " is on the bench." or " is off the bench."))
+		done(ok, err, string.format(L(onBench and "%s is on the bench." or "%s is off the bench."), who))
 		if ok then
 			name:SetText("")
 		end
 	end
-	local add = ns.Button(f, "Add to bench", 120)
+	local add = ns.Button(f, L("Add to bench"), 120)
 	add:SetPoint("LEFT", name, "RIGHT", 10, 0)
 	add:SetScript("OnClick", function()
 		change(true)
 	end)
-	local remove = ns.Button(f, "Remove from bench", 140)
+	local remove = ns.Button(f, L("Remove from bench"), 140)
 	remove:SetPoint("LEFT", add, "RIGHT", 6, 0)
 	remove:SetScript("OnClick", function()
 		change(false)
@@ -510,19 +511,19 @@ end
 
 function Tab:CreateBossesForm(parent)
 	local f = form(parent)
-	local boss = ns.BossBox(f, 200, "Boss", function()
+	local boss = ns.BossBox(f, 200, L("Boss"), function()
 		return Tab.selected and Tab.selected.zone
 	end)
 	boss:SetPoint("BOTTOMLEFT", 8, 4)
-	local at = ns.EditBox(f, 60, "Time HH:MM")
+	local at = ns.EditBox(f, 60, L("Time HH:MM"))
 	at:SetPoint("LEFT", boss, "RIGHT", 12, 0)
 	ns.TabOrder(boss, at)
-	local add = ns.Button(f, "Add boss kill", 120)
+	local add = ns.Button(f, L("Add boss kill"), 120)
 	add:SetPoint("LEFT", at, "RIGHT", 10, 0)
 	add:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Without a time: now (the group as it is) while recording, else the raid's end. "
-			.. "An officer also gives boss EP to who was in the raid then, and the bench.", 1, 1, 1, 1, true)
+		GameTooltip:SetText(L("Without a time: now (the group as it is) while recording, else the raid's end. ")
+			.. L("An officer also gives boss EP to who was in the raid then, and the bench."), 1, 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	add:SetScript("OnLeave", GameTooltip_Hide)
@@ -531,12 +532,12 @@ function Tab:CreateBossesForm(parent)
 		-- ":" would break the ledger's boss ids (boss:<boss>:<date>)
 		local name = trim(boss:GetText():gsub(":", ""))
 		if name == "" then
-			ns.Print("type the boss's name first.")
+			ns.Print(L("type the boss's name first."))
 			return
 		end
 		local t = parseTime(raid, at:GetText())
 		if trim(at:GetText()) ~= "" and not t then
-			ns.Print("time as HH:MM, e.g. 21:35.")
+			ns.Print(L("time as HH:MM, e.g. 21:35."))
 			return
 		end
 		local kill, err = SoTRaid_AddBossAt(raid.id, name, t)
@@ -562,7 +563,7 @@ function Tab:CreateBossesForm(parent)
 				ns.LootCouncil:AwardBoss(nil, name, kill.difficulty, kill.players or {}, bench, kill.t)
 			end
 		end
-		done(true, nil, string.format("%s added (%s, %d players).", name, date("%H:%M", kill.t), #(kill.players or {})))
+		done(true, nil, string.format(L("%s added (%s, %d players)."), name, date("%H:%M", kill.t), #(kill.players or {})))
 	end)
 	return f
 end
@@ -570,22 +571,22 @@ end
 function Tab:CreateLootForm(parent)
 	local f = form(parent)
 	local source -- the "From" box, made below; the item list follows it
-	local item = ns.ItemBox(f, 200, "Item (shift-click, id or pick)", function()
+	local item = ns.ItemBox(f, 200, L("Item (shift-click, id or pick)"), function()
 		return Tab.selected and Tab.selected.zone
 	end, function()
 		return source and source:GetText()
 	end)
 	item:SetPoint("BOTTOMLEFT", 8, 4)
-	local looter = ns.NameBox(f, 130, "Looter")
+	local looter = ns.NameBox(f, 130, L("Looter"))
 	looter:SetPoint("LEFT", item, "RIGHT", 12, 0)
-	source = ns.BossBox(f, 130, "From (empty: trash)", function()
+	source = ns.BossBox(f, 130, L("From (empty: trash)"), function()
 		return Tab.selected and Tab.selected.zone
 	end)
 	source:SetPoint("LEFT", looter, "RIGHT", 12, 0)
-	local at = ns.EditBox(f, 60, "Time HH:MM")
+	local at = ns.EditBox(f, 60, L("Time HH:MM"))
 	at:SetPoint("LEFT", source, "RIGHT", 12, 0)
 	ns.TabOrder(item, looter, source, at)
-	local add = ns.Button(f, "Add loot", 90)
+	local add = ns.Button(f, L("Add loot"), 90)
 	add:SetPoint("LEFT", at, "RIGHT", 10, 0)
 	add:SetScript("OnClick", function()
 		local raid = Tab.selected
@@ -593,16 +594,16 @@ function Tab:CreateLootForm(parent)
 		local link = text:find("|Hitem:") and text
 			or (text ~= "" and select(2, C_Item.GetItemInfo(tonumber(text) or text))) or nil
 		if not link then
-			ns.Print("which item? Shift-click it into the box (or type its id).")
+			ns.Print(L("which item? Shift-click it into the box (or type its id)."))
 			return
 		end
 		if not ns.CanonicalName(trim(looter:GetText())) then
-			ns.Print("who looted it? Type or pick a name.")
+			ns.Print(L("who looted it? Type or pick a name."))
 			return
 		end
 		local t = parseTime(raid, at:GetText())
 		if trim(at:GetText()) ~= "" and not t then
-			ns.Print("time as HH:MM, e.g. 21:35.")
+			ns.Print(L("time as HH:MM, e.g. 21:35."))
 			return
 		end
 		local loot, err = SoTRaid_AddLoot(raid.id, {
@@ -613,7 +614,7 @@ function Tab:CreateLootForm(parent)
 			looter:SetText("")
 			at:SetText("")
 		end
-		done(loot, err, string.format("%s added (%s).", tostring(link), loot and loot.looter or ""))
+		done(loot, err, string.format(L("%s added (%s)."), tostring(link), loot and loot.looter or ""))
 	end)
 	return f
 end
@@ -643,7 +644,7 @@ local function result(ok, err, message)
 		end
 		ns.Window:Refresh()
 	else
-		ns.Print("not changed: %s.", tostring(err))
+		ns.Print(L("not changed: %s."), tostring(err))
 	end
 end
 
@@ -658,7 +659,7 @@ local function askTime(raid, title, default, apply)
 		if t then
 			apply(t)
 		else
-			ns.Print("time as HH:MM, e.g. 21:35.")
+			ns.Print(L("time as HH:MM, e.g. 21:35."))
 		end
 	end)
 end
@@ -667,8 +668,8 @@ function Tab:RaidMenu(owner, raid)
 	local recording = raid == SoTDB.raid.current
 	ns.Menu(owner, function(root)
 		root:CreateTitle(tostring(raid.zone) .. "  " .. date("%Y-%m-%d", raid.start))
-		root:CreateButton("Rename...", function()
-			ns.Prompt("Raid name", raid.zone, function(text)
+		root:CreateButton(L("Rename..."), function()
+			ns.Prompt(L("Raid name"), raid.zone, function(text)
 				text = text:match("^%s*(.-)%s*$")
 				if text ~= "" then
 					result(SoTRaid_EditRaid(raid.id, { zone = text }))
@@ -676,16 +677,16 @@ function Tab:RaidMenu(owner, raid)
 			end)
 		end)
 		root:CreateDivider()
-		root:CreateButton(recording and "|cffff5050Stop and delete|r" or "|cffff5050Delete raid|r", function()
+		root:CreateButton(recording and "|cffff5050" .. L("Stop and delete") .. "|r" or "|cffff5050" .. L("Delete raid") .. "|r", function()
 			local text = recording
-					and string.format("Stop recording %s and delete it?\nNothing of it is saved; EP / GP stay.", tostring(raid.zone))
-				or string.format("Delete %s (%s) from SoTRaid?\nSoT Companion won't offer it any more; EP / GP stay.",
+					and string.format(L("Stop recording %s and delete it?\nNothing of it is saved; EP / GP stay."), tostring(raid.zone))
+				or string.format(L("Delete %s (%s) from SoTRaid?\nSoT Companion won't offer it any more; EP / GP stay."),
 					tostring(raid.zone), date("%Y-%m-%d %H:%M", raid.start))
 			ns.Confirm(text, function()
 				if Tab.selected == raid then
 					Tab.selected = nil
 				end
-				result(SoTRaid_EditRaid(raid.id, { removed = true }), nil, tostring(raid.zone) .. " deleted.")
+				result(SoTRaid_EditRaid(raid.id, { removed = true }), nil, string.format(L("%s deleted."), tostring(raid.zone)))
 			end)
 		end)
 		if raid.kind == "dungeon" and SoTRaid_RemoveDungeonRuns then
@@ -695,13 +696,13 @@ function Tab:RaidMenu(owner, raid)
 					count = count + 1
 				end
 			end
-			root:CreateButton(string.format("|cffff5050Delete all dungeon runs (%d)|r", count), function()
-				ns.Confirm(string.format("Delete all %d dungeon runs from SoTRaid?\nSoTRaid records guild raids only now.", count),
+			root:CreateButton("|cffff5050" .. string.format(L("Delete all dungeon runs (%d)"), count) .. "|r", function()
+				ns.Confirm(string.format(L("Delete all %d dungeon runs from SoTRaid?\nSoTRaid records guild raids only now."), count),
 					function()
 						if Tab.selected and Tab.selected.kind == "dungeon" then
 							Tab.selected = nil
 						end
-						result(true, nil, SoTRaid_RemoveDungeonRuns() .. " dungeon runs deleted.")
+						result(true, nil, string.format(L("%d dungeon runs deleted."), SoTRaid_RemoveDungeonRuns()))
 					end)
 			end)
 		end
@@ -721,8 +722,8 @@ function Tab:RowMenu(key, owner, row)
 				came, left = math.min(came, segment.s), math.max(left, segment.e)
 			end
 			root:CreateTitle(row.name)
-			root:CreateButton("Times...", function()
-				ns.Prompt("Time in the raid for " .. row.name .. " (HH:MM-HH:MM)",
+			root:CreateButton(L("Times..."), function()
+				ns.Prompt(string.format(L("Time in the raid for %s (HH:MM-HH:MM)"), row.name),
 					clock(came < math.huge and came or nil) .. "-" .. clock(left), function(text)
 						local a, b = text:match("^%s*(%d%d?:%d%d)%s*%-%s*(%d%d?:%d%d)%s*$")
 						local s, e = a and parseTime(raid, a), b and parseTime(raid, b)
@@ -730,52 +731,52 @@ function Tab:RowMenu(key, owner, row)
 							e = e + 86400
 						end
 						if not s or not e then
-							ns.Print("times as HH:MM-HH:MM, e.g. 19:30-23:10.")
+							ns.Print(L("times as HH:MM-HH:MM, e.g. 19:30-23:10."))
 							return
 						end
 						result(SoTRaid_SetPlayerTimes(raid.id, row.name, s, e), nil, row.name .. ": " .. a .. "-" .. b .. ".")
 					end)
 			end)
 			if not raid.bench[row.name] then
-				root:CreateButton("Put on the bench", function()
-					result(SoTRaid_SetBench(raid.id, row.name, true), nil, row.name .. " is on the bench.")
+				root:CreateButton(L("Put on the bench"), function()
+					result(SoTRaid_SetBench(raid.id, row.name, true), nil, string.format(L("%s is on the bench."), row.name))
 				end)
 			end
 			root:CreateDivider()
-			root:CreateButton("|cffff5050Remove from the raid|r", function()
-				ns.Confirm("Remove " .. row.name .. " from " .. tostring(raid.zone) .. "?", function()
-					result(SoTRaid_RemovePlayer(raid.id, row.name), nil, row.name .. " removed."
-						.. (raid == SoTDB.raid.current and " Still in the group: back with the next update." or ""))
+			root:CreateButton("|cffff5050" .. L("Remove from the raid") .. "|r", function()
+				ns.Confirm(string.format(L("Remove %s from %s?"), row.name, tostring(raid.zone)), function()
+					result(SoTRaid_RemovePlayer(raid.id, row.name), nil, string.format(L("%s removed."), row.name)
+						.. (raid == SoTDB.raid.current and L(" Still in the group: back with the next update.") or ""))
 				end)
 			end)
 		elseif key == "bench" then
 			root:CreateTitle(row.name)
-			root:CreateButton("|cffff5050Remove from the bench|r", function()
-				result(SoTRaid_SetBench(raid.id, row.name, false), nil, row.name .. " is off the bench.")
+			root:CreateButton("|cffff5050" .. L("Remove from the bench") .. "|r", function()
+				result(SoTRaid_SetBench(raid.id, row.name, false), nil, string.format(L("%s is off the bench."), row.name))
 			end)
 		elseif key == "bosses" then
 			local boss = row.boss
 			root:CreateTitle(tostring(boss.name) .. "  " .. clock(boss.t))
-			root:CreateButton("Rename...", function()
-				ns.Prompt("Boss", boss.name, function(text)
+			root:CreateButton(L("Rename..."), function()
+				ns.Prompt(L("Boss"), boss.name, function(text)
 					text = text:gsub(":", ""):match("^%s*(.-)%s*$")
 					if text ~= "" then
 						result(SoTRaid_EditBoss(raid.id, boss, { name = text }), nil,
-							"renamed; its boss EP keeps the old name.")
+							L("renamed; its boss EP keeps the old name."))
 					end
 				end)
 			end)
-			root:CreateButton("Time...", function()
-				askTime(raid, "Time of the kill", clock(boss.t), function(t)
+			root:CreateButton(L("Time..."), function()
+				askTime(raid, L("Time of the kill"), clock(boss.t), function(t)
 					result(SoTRaid_EditBoss(raid.id, boss, { t = t }), nil,
-						"moved to " .. clock(t) .. "; the players are who was in the raid then (boss EP doesn't change).")
+						string.format(L("moved to %s; the players are who was in the raid then (boss EP doesn't change)."), clock(t)))
 				end)
 			end)
 			root:CreateDivider()
-			root:CreateButton("|cffff5050Remove kill|r", function()
+			root:CreateButton("|cffff5050" .. L("Remove kill") .. "|r", function()
 				local rows = ns.IsOfficer() and ns.LootCouncil:BossRows(boss) or {}
-				ns.Confirm(string.format("Remove the %s kill at %s?%s", tostring(boss.name), clock(boss.t),
-					#rows > 0 and ("\nIts boss EP is undone too (" .. #rows .. " players).") or ""), function()
+				ns.Confirm(string.format(L("Remove the %s kill at %s?%s"), tostring(boss.name), clock(boss.t),
+					#rows > 0 and string.format(L("\nIts boss EP is undone too (%d players)."), #rows) or ""), function()
 					local ok, err = SoTRaid_EditBoss(raid.id, boss, { removed = true })
 					if ok and #rows > 0 then
 						for _, ledgerRow in ipairs(rows) do
@@ -783,32 +784,32 @@ function Tab:RowMenu(key, owner, row)
 						end
 						ns.Announce("undo", "removed the %s kill: boss EP undone for %d players.", tostring(boss.name), #rows)
 					end
-					result(ok, err, #rows == 0 and (tostring(boss.name) .. " kill removed.") or nil)
+					result(ok, err, #rows == 0 and string.format(L("%s kill removed."), tostring(boss.name)) or nil)
 				end)
 			end)
 		else
 			local item = row.item
 			root:CreateTitle(row.link or "?")
-			root:CreateButton("Looter: " .. tostring(item.looter) .. "...", function()
-				ns.Prompt("Looter of " .. tostring(item.link or item.name), item.looter, function(text)
+			root:CreateButton(L("Looter: ") .. tostring(item.looter) .. "...", function()
+				ns.Prompt(L("Looter of ") .. tostring(item.link or item.name), item.looter, function(text)
 					result(SoTRaid_EditLoot(raid.id, item, { looter = text:match("^%s*(.-)%s*$") }))
 				end)
 			end)
-			root:CreateButton("From: " .. tostring(item.source) .. "...", function()
-				ns.Prompt("Dropped by (empty: trash)", item.source ~= "Trash mob" and item.source or "", function(text)
+			root:CreateButton(L("From: ") .. tostring(item.source) .. "...", function()
+				ns.Prompt(L("Dropped by (empty: trash)"), item.source ~= "Trash mob" and item.source or "", function(text)
 					result(SoTRaid_EditLoot(raid.id, item, { source = text:match("^%s*(.-)%s*$") }))
 				end)
 			end)
-			root:CreateButton("Time...", function()
-				askTime(raid, "When it dropped", clock(item.t), function(t)
+			root:CreateButton(L("Time..."), function()
+				askTime(raid, L("When it dropped"), clock(item.t), function(t)
 					result(SoTRaid_EditLoot(raid.id, item, { t = t }))
 				end)
 			end)
 			root:CreateDivider()
-			root:CreateButton("|cffff5050Remove|r", function()
-				ns.Confirm("Remove " .. tostring(item.link or item.name) .. " from the raid's loot?"
-					.. (item.awardId and "\nIts GP stays: remove the award in the Loot tab." or ""), function()
-					result(SoTRaid_EditLoot(raid.id, item, { removed = true }), nil, "removed.")
+			root:CreateButton("|cffff5050" .. L("Remove") .. "|r", function()
+				ns.Confirm(string.format(L("Remove %s from the raid's loot?"), tostring(item.link or item.name))
+					.. (item.awardId and L("\nIts GP stays: remove the award in the Loot tab.") or ""), function()
+					result(SoTRaid_EditLoot(raid.id, item, { removed = true }), nil, L("removed."))
 				end)
 			end)
 		end
@@ -842,8 +843,9 @@ function Tab:CreateSub(parent, key)
 					end
 				end
 				if not any then
-					GameTooltip:AddLine("No loot", 0.55, 0.55, 0.55)
+					GameTooltip:AddLine(L("No loot"), 0.55, 0.55, 0.55)
 				end
+				_G.SoT.TipFonts(GameTooltip)
 				GameTooltip:Show()
 			end
 			return false
@@ -954,7 +956,7 @@ function Tab:Holder()
 
 	local missing = holder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	missing:SetPoint("TOPLEFT", 4, -4)
-	missing:SetText("SoT isn't loaded: it records the raids.")
+	missing:SetText(L("SoT isn't loaded: it records the raids."))
 	self.missing = missing
 
 	self:CreateRaidControls(holder)

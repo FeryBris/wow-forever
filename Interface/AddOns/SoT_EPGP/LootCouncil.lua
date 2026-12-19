@@ -8,6 +8,7 @@
 --   * EP / GP / PR columns in the voting frame (VotingFrame/ColumnAPI.lua).
 
 local _, ns = ...
+local L = _G.SoT.L
 
 local LootCouncil = {}
 ns.LootCouncil = LootCouncil
@@ -159,7 +160,7 @@ function LootCouncil:OnHistory(history, winner, tries)
 				LootCouncil:OnHistory(history, winner, tries)
 			end)
 		else
-			ns.Print("no GP for %s (no price, no slot). /sot epgp gp <amount> <First Last> charges it by hand.", link)
+			ns.Print(L("no GP for %s (no price, no slot). /sot epgp gp <amount> <First Last> charges it by hand."), link)
 		end
 		return
 	end

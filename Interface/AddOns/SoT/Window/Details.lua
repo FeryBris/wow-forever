@@ -8,6 +8,7 @@
 -- instance. Area to map: Questie's ZoneDB.
 
 local _, SoT = ...
+local L = SoT.L
 local Window = SoT.window
 
 local Details = {}
@@ -67,7 +68,7 @@ end
 
 local function showMap(at)
 	if InCombatLockdown() then
-		SoT.Print("the map opens after combat.")
+		SoT.Print(L("the map opens after combat."))
 		return
 	end
 	if C_Map.CanSetUserWaypointOnMap and C_Map.CanSetUserWaypointOnMap(at.map) then
@@ -81,11 +82,11 @@ end
 
 local function questState(questID)
 	if C_QuestLog.IsQuestFlaggedCompleted(questID) then
-		return "|cff1eff1eDone|r"
+		return "|cff1eff1e" .. L("Done") .. "|r"
 	elseif C_QuestLog.IsOnQuest(questID) then
-		return "|cff1accffIn your quest log|r"
+		return "|cff1accff" .. L("In your quest log") .. "|r"
 	end
-	return GOLD .. "Not done|r"
+	return GOLD .. L("Not done") .. "|r"
 end
 
 local function questTooltip(questID)
@@ -93,7 +94,7 @@ local function questTooltip(questID)
 	GameTooltip:AddLine(questState(questID))
 	local level, from = get("Quest", questID, "questLevel"), get("Quest", questID, "requiredLevel")
 	if level and level > 0 then
-		GameTooltip:AddLine("Level " .. level .. (from and " (from " .. from .. ")" or ""), 1, 1, 1)
+		GameTooltip:AddLine(L("Level ") .. level .. (from and L(" (from ") .. from .. ")" or ""), 1, 1, 1)
 	end
 	for _, text in ipairs(get("Quest", questID, "objectivesText") or {}) do
 		GameTooltip:AddLine(text, 0.9, 0.9, 0.9, true)
@@ -102,7 +103,7 @@ local function questTooltip(questID)
 	for _, field in ipairs({ "preQuestSingle", "preQuestGroup" }) do
 		for _, before in pairs(get("Quest", questID, field) or {}) do
 			if before > 0 and get("Quest", before, "name") and forPlayer(before) then
-				GameTooltip:AddLine("First: " .. get("Quest", before, "name") .. " - " .. questState(before), 0.41, 0.8, 0.94, true)
+				GameTooltip:AddLine(L("First: ") .. get("Quest", before, "name") .. " - " .. questState(before), 0.41, 0.8, 0.94, true)
 			end
 		end
 	end
@@ -156,17 +157,17 @@ end
 local function linesOf(item)
 	local lines = {}
 	local from = Window.From(item)
-	add(lines, "From", from ~= "" and { text = from })
+	add(lines, L("From"), from ~= "" and { text = from })
 	if item.token and item.token ~= "" then
 		local id = tokenOf(item)
-		add(lines, "Token", { item = id, text = id and Window.ItemName({ id = id, name = item.token }) or item.token })
+		add(lines, L("Token"), { item = id, text = id and Window.ItemName({ id = id, name = item.token }) or item.token })
 	end
 
 	for _, questID in pairs(get("Item", item.id, "questRewards") or {}) do
 		if forPlayer(questID) and get("Quest", questID, "name") then
 			add(lines, "Quest", { quest = questID, text = GOLD .. get("Quest", questID, "name") .. "|r  " .. questState(questID) })
-			addGivers(lines, "Starts", get("Quest", questID, "startedBy"))
-			addGivers(lines, "Ends", get("Quest", questID, "finishedBy"))
+			addGivers(lines, L("Starts"), get("Quest", questID, "startedBy"))
+			addGivers(lines, L("Ends"), get("Quest", questID, "finishedBy"))
 		end
 	end
 
@@ -176,7 +177,7 @@ local function linesOf(item)
 		local friendly = get("Npc", id, "friendlyToFaction")
 		if count < MAX_PLACES and (not friendly or friendly:find(faction)) then
 			count = count + 1
-			addPlace(lines, "Vendor", "Npc", id)
+			addPlace(lines, L("Vendor"), "Npc", id)
 		end
 	end
 
@@ -186,7 +187,7 @@ local function linesOf(item)
 		for _, id in pairs(drops) do
 			local known = get("Npc", id, "friendlyToFaction")
 			if not (known and known:find(faction)) then -- pickpocket and vendor leftovers
-				addPlace(lines, "Drops", "Npc", id)
+				addPlace(lines, L("Drops"), "Npc", id)
 			end
 		end
 	end
@@ -218,8 +219,11 @@ function Details:Line(i)
 		else
 			GameTooltip:AddLine(data.text, 1, 1, 1, true) -- whole, when the line cuts it off
 			if data.at then
-				GameTooltip:AddLine("Click: show on the map", 0.53, 0.53, 0.53)
+				GameTooltip:AddLine(L("Click: show on the map"), 0.53, 0.53, 0.53)
 			end
+		end
+		if not data.item then
+			SoT.TipFonts(GameTooltip)
 		end
 		GameTooltip:Show()
 		if data.item then
@@ -269,7 +273,7 @@ function Details:Create()
 	self.head = head
 	local title = Window.Text(frame, "GameFontNormalSmall")
 	title:SetPoint("TOPLEFT", 12, -43)
-	title:SetText("How to get it")
+	title:SetText(L("How to get it"))
 	self.hint = Window.Text(frame, "GameFontDisableSmall", WIDTH - 24)
 	self.hint:SetPoint("BOTTOMLEFT", 12, 10)
 	frame:Hide()
@@ -293,8 +297,9 @@ function Details:Refresh()
 	for i = #lines + 1, #self.lines do
 		self.lines[i]:Hide()
 	end
-	self.hint:SetText(not db and "With Questie installed: quests, vendors and places." or "")
+	self.hint:SetText(not db and L("With Questie installed: quests, vendors and places.") or "")
 	self.frame:SetHeight(62 + #lines * LINE + 28)
+	SoT.Fonts(self.frame)
 end
 
 -- Beside the mouse, not under it: a second click still reaches the item.

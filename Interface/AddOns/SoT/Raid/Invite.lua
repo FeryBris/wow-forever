@@ -15,6 +15,7 @@
 -- by us - which form Forever wants there isn't measured yet.
 
 local _, SoT = ...
+local L = SoT.L
 local ns = SoT.raid
 
 local Invite = {}
@@ -95,7 +96,7 @@ local function convertToRaid()
 	if IsInGroup() and not IsInRaid() and UnitIsGroupLeader("player") then
 		local ok = C_PartyInfo and C_PartyInfo.ConvertToRaid and pcall(C_PartyInfo.ConvertToRaid)
 		if not ok then
-			ns.Print("convert the group to a raid by hand (right-click your portrait) - more invites are coming.")
+			ns.Print(L("convert the group to a raid by hand (right-click your portrait) - more invites are coming."))
 		end
 	end
 end
@@ -119,7 +120,7 @@ local function invite(name)
 end
 
 local function when(t)
-	return t and date("%a %H:%M", t) or "?"
+	return t and SoT.Date("%a %H:%M", t) or "?"
 end
 
 -- /sot raid invite [all|list]
@@ -127,36 +128,36 @@ function Invite:Run(arg)
 	local all, listOnly = arg == "all", arg == "list"
 	local plan = self:Plan(all)
 	if not plan then
-		ns.Print("no raid signups yet. SoT Companion brings them from the website (a raid within a day); then /reload.")
+		ns.Print(L("no raid signups yet. SoT Companion brings them from the website (a raid within a day); then /reload."))
 		return
 	end
 	local raid = plan.raid
-	ns.Print("%s %s: %d to invite, %d already here.", tostring(raid.title or raid.instance or "Raid"),
+	ns.Print(L("%s %s: %d to invite, %d already here."), tostring(raid.title or raid.instance or "Raid"),
 		when(raid.startsAt), #plan.invite, plan.present)
 	if #plan.offline > 0 then
-		print("  offline: " .. table.concat(plan.offline, ", "))
+		print(L("  offline: ") .. table.concat(plan.offline, ", "))
 	end
 	if #plan.skipped > 0 then
-		print("  not invited: " .. table.concat(plan.skipped, ", ") .. (all and "" or " (/sot raid invite all adds tentative)"))
+		print(L("  not invited: ") .. table.concat(plan.skipped, ", ") .. (all and "" or L(" (/sot raid invite all adds tentative)")))
 	end
 	if type(raid.unknown) == "table" and #raid.unknown > 0 then
-		print("  signed up without a character on the website: " .. table.concat(raid.unknown, ", "))
+		print(L("  signed up without a character on the website: ") .. table.concat(raid.unknown, ", "))
 	end
 	if listOnly or #plan.invite == 0 then
 		if not listOnly then
-			ns.Print("nobody left to invite.")
+			ns.Print(L("nobody left to invite."))
 		end
 		return
 	end
 	if InCombatLockdown() then
-		ns.Print("not in combat.")
+		ns.Print(L("not in combat."))
 		return
 	end
 	if IsInGroup() and not (UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")) then
-		ns.Print("only the leader or an assistant can invite.")
+		ns.Print(L("only the leader or an assistant can invite."))
 		return
 	end
-	print("  inviting: " .. table.concat(plan.invite, ", "))
+	print(L("  inviting: ") .. table.concat(plan.invite, ", "))
 	if IsInGroup() then
 		if #plan.invite + GetNumGroupMembers() > 5 then
 			convertToRaid()
@@ -171,7 +172,7 @@ function Invite:Run(arg)
 				failed[#failed + 1] = name
 			end
 			if i == #plan.invite and #failed > 0 then
-				ns.Print("the game didn't invite: %s - invite them by hand.", table.concat(failed, ", "))
+				ns.Print(L("the game didn't invite: %s - invite them by hand."), table.concat(failed, ", "))
 			end
 		end)
 	end

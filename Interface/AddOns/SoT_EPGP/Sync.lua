@@ -23,6 +23,7 @@
 -- doc) messages wait in a queue.
 
 local _, ns = ...
+local L = _G.SoT.L
 
 local PREFIX = "SoTEPGP"
 local QUERY_OVERLAP = 86400 -- ask for a day more than our newest row
@@ -80,36 +81,35 @@ end
 local function ago(t)
 	local s = math.max(0, GetServerTime() - t)
 	if s < 60 then
-		return "just now"
+		return L("just now")
 	elseif s < 3600 then
-		return string.format("%d min ago", math.floor(s / 60))
+		return string.format(L("%d min ago"), math.floor(s / 60))
 	elseif s < 86400 then
-		return string.format("%d h ago", math.floor(s / 3600))
+		return string.format(L("%d h ago"), math.floor(s / 3600))
 	end
-	return string.format("%d d ago", math.floor(s / 86400))
+	return string.format(L("%d d ago"), math.floor(s / 86400))
 end
 
 -- One line for the window: synced with whom and when, or why not yet.
 function Sync:StatusText()
 	local parts = {}
 	if state.answerFrom then
-		parts[#parts + 1] = string.format("synced with %s %s (%d rows)", state.answerFrom, ago(state.answerAt),
+		parts[#parts + 1] = string.format(L("synced with %s %s (%d rows)"), state.answerFrom, ago(state.answerAt),
 			state.answerRows or 0)
 	elseif state.queryAt then
 		if GetServerTime() - state.queryAt < 60 then
-			parts[#parts + 1] = "asking officers for the standings..."
+			parts[#parts + 1] = L("asking officers for the standings...")
 		else
-			parts[#parts + 1] = "no officer answered - nobody online with the ledger"
+			parts[#parts + 1] = L("no officer answered - nobody online with the ledger")
 		end
 	else
-		parts[#parts + 1] = "not synced yet"
+		parts[#parts + 1] = L("not synced yet")
 	end
 	if state.lastFrom and state.lastAt > (state.answerAt or 0) then
-		parts[#parts + 1] = string.format("last change from %s %s", state.lastFrom, ago(state.lastAt))
+		parts[#parts + 1] = string.format(L("last change from %s %s"), state.lastFrom, ago(state.lastAt))
 	end
 	if #queue > 0 then
-		parts[#parts + 1] = string.format("%d message%s waiting%s", #queue, #queue == 1 and "" or "s",
-			locked() and " (chat lockdown)" or "")
+		parts[#parts + 1] = string.format(L("messages waiting: %d"), #queue) .. (locked() and L(" (chat lockdown)") or "")
 	end
 	return table.concat(parts, "   ")
 end

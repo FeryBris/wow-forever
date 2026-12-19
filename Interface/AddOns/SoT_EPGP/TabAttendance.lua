@@ -5,6 +5,7 @@
 -- Undone rows don't count.
 
 local _, ns = ...
+local L = _G.SoT.L
 
 local ST = LibStub("ScrollingTable")
 
@@ -36,14 +37,14 @@ end
 
 -- Default order: % (high first), then raid nights, boss kills, name.
 local COLS = {
-	{ name = "Name", width = 190, defaultsort = ST.SORT_ASC },
-	{ name = "Rank", width = 150, DoCellUpdate = rankCell, defaultsort = ST.SORT_ASC, sortnext = 1 },
-	{ name = "Attendance", width = 95, align = "RIGHT", DoCellUpdate = pctCell,
+	{ name = L("Name"), width = 190, defaultsort = ST.SORT_ASC },
+	{ name = L("Rank"), width = 150, DoCellUpdate = rankCell, defaultsort = ST.SORT_ASC, sortnext = 1 },
+	{ name = L("Attendance"), width = 95, align = "RIGHT", DoCellUpdate = pctCell,
 		sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC, sortnext = 4 },
-	{ name = "Raids", width = 75, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 5 },
-	{ name = "Bosses", width = 75, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
-	{ name = "Bench", width = 70, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
-	{ name = "Last raid", width = 110, align = "CENTER", defaultsort = ST.SORT_DSC, sortnext = 1 },
+	{ name = L("Raids"), width = 75, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 5 },
+	{ name = L("Bosses"), width = 75, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
+	{ name = L("Bench"), width = 70, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 1 },
+	{ name = L("Last raid"), width = 110, align = "CENTER", defaultsort = ST.SORT_DSC, sortnext = 1 },
 }
 
 function Tab:Days()
@@ -157,8 +158,8 @@ end
 function Tab:Status()
 	local totals = self.totals or self:Count()
 	local days = self:Days()
-	return string.format("%d raids, %d boss kills %s",
-		totals.nights, totals.kills, days > 0 and ("in the last " .. days .. " days") or "in the ledger")
+	return string.format(L("%d raids, %d boss kills %s"),
+		totals.nights, totals.kills, days > 0 and string.format(L("in the last %d days"), days) or L("in the ledger"))
 end
 
 function Tab:Holder()
@@ -168,7 +169,7 @@ function Tab:Holder()
 	local holder = CreateFrame("Frame")
 	local options = ns.Tabs.epgp:Options()
 
-	local maxOnly = ns.CheckBox(holder, "Only max level", options.maxOnly, function(value)
+	local maxOnly = ns.CheckBox(holder, L("Only max level"), options.maxOnly, function(value)
 		options.maxOnly = value
 		ns.Window:Refresh()
 	end)
@@ -178,7 +179,7 @@ function Tab:Holder()
 	self.periods = {}
 	local previous
 	for _, days in ipairs(PERIODS) do
-		local button = ns.Button(holder, days > 0 and (days .. " days") or "All", 70)
+		local button = ns.Button(holder, days > 0 and string.format(L("%d days"), days) or L("All"), 70)
 		if previous then
 			button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
 		else

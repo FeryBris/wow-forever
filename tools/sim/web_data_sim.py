@@ -46,7 +46,7 @@ L = runtime()
 L.execute('SoT = { commands = {} }; SoTDB = { raid = { settings = { benchGroups = {} } } }')
 load = L.eval('function(src, name) local f = assert(loadstring(src, name)); f("SoT", SoT) end')
 L.execute('SoT.raid = {}')
-for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua']:
+for f in ['SoT/Locale.lua', 'SoT/Czech.lua', 'SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua']:
     load(open(A + f).read(), f)
 L.execute(r'''
 ns = SoT.raid
@@ -92,6 +92,7 @@ L.execute(open(A + 'WoWForeverBiS/Data.lua').read())
 L.execute(r'''
 ns = {}
 function LibStub() return { GetAddon = function() return nil end } end
+SoT = { L = function(t) return t end, Fonts = function() end, TipFonts = function() end }
 function ns.IsSecret() return false end
 function ns.CanonicalName(n) return n end
 function ns.ClassColor(c) local x = RAID_CLASS_COLORS[c]; return x and { r = x.r, g = x.g, b = x.b } end
@@ -222,7 +223,7 @@ C_TooltipInfo = { GetInventoryItem = function() return { lines = { { type = 0, l
   GetBagItem = function() return { lines = { { type = 15, leftText = "+30 Spell" } } } end }
 ChatFrameUtil = { InsertLink = function(l) linked = l end }
 ''')
-for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua', 'SoT/Own.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'Details', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings', 'HelpCs', 'Help', 'Minimap')]:
+for f in ['SoT/Locale.lua', 'SoT/Czech.lua', 'SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua', 'SoT/Own.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'Details', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings', 'HelpCs', 'Help', 'Minimap')]:
     load(open(A + f).read(), f)
 L.globals().loadDetails = lambda: load(open(A + 'SoT/Window/Details.lua').read(), 'SoT/Window/Details.lua')
 L.execute("""LISTS = { Warrior = { "Fury", "Fury 2H", "Arms", "Protection" }, Hunter = { "Weave", "Turret", "Melee", "Survival Weaving", "Survival Melee", "Beast Mastery", "Marksmanship" }, Mage = { "Arcane", "Fire", "Frost" },
@@ -554,17 +555,11 @@ SoT_OnAddonCompartmentClick(); assert(not W.frame:IsShown())
 -- help: every section fills, a longer one's lines are hidden in a shorter one, no bar in a text
 local H = W.tabs.help; W:Show("help")
 
-local function same(page)
-  SoTDB.helpLanguage = "en"; page:Load(); local en = page.sections; local nav = #page.buttons
-  SoTDB.helpLanguage = "cs"; page:Load(); local cs = page.sections
-  assert(#en == #cs and #page.buttons == nav)
-  for i, s in ipairs(en) do assert(#s.lines == #cs[i].lines, s.title)
-    for j, l in ipairs(s.lines) do local c = cs[i].lines[j]
-      assert(type(l) == type(c) and (type(l) ~= "table" or l[1] == c[1] and (l.head ~= nil) == (c.head ~= nil)), s.title .. j) end end
-  return en, cs
-end
-same(H.page); assert(H.page.title.text == "Začni tady" and H.page.language.text == "Czech")
-local radios = H.page.language:Open(); radios[1].pick(); assert(H.page.title.text == "Start here" and SoTDB.helpLanguage == "en")
+local en, cs = H.page.texts.en(), H.page.texts.cs() -- Czech: the same sections, lines and commands
+assert(#en == #cs)
+for i, s in ipairs(en) do assert(#s.lines == #cs[i].lines, s.title)
+  for j, l in ipairs(s.lines) do local c = cs[i].lines[j]
+    assert(type(l) == type(c) and (type(l) ~= "table" or l[1] == c[1] and (l.head ~= nil) == (c.head ~= nil)), s.title .. j) end end
 for i, section in ipairs(H.page.sections) do
   H.page.buttons[i].scripts.OnClick()
   local n = 0 for _, l in ipairs(H.page.lines) do if l.left.visible then n = n + 1 end end
@@ -593,4 +588,30 @@ SoT.OpenWindow = function() council = true end
 o.OnClick(nil, "RightButton"); assert(council)
 o.OnTooltipShow(GameTooltip)
 ''')
+L.execute(r'''
+-- In Czech: every tab again from the start, and the fonts.
+local W = SoT.window
+SoT.language, SoTDB.language, W.frame, W.current = "cs", "cs", nil, nil
+for _, tab in pairs(W.tabs) do tab.page = nil end
+for _, key in ipairs({ "me", "bis", "raids", "settings", "help" }) do W:Show(key) assert(W.panels[key].visible) end
+assert(W.buttons.raids.label.text == "Guilda" and W.tabs.help.page.sections[1].title == "Začni tady")
+for _, source in ipairs({ "wowhead", "mine", "bisLists" }) do W:Show("bis") W.tabs.bis:SetSource(source) end
+assert(SoT.Date("%a %H", 0):find("^Čt "))
+local FILE = "Interface\\AddOns\\SoT\\Media\\Nunito.ttf"
+local function text(size) return { f = "Friz", s = size, GetFont = function(t) return t.f, t.s, "" end, SetFont = function(t, f, s) t.f, t.s = f, s end,
+  IsObjectType = function(_, k) return k == "FontString" end } end
+local function object(name) local o = text(12) o.GetName = function() return name end o.CopyFontObject = function(t, from) t.s = from.s end return o end
+function CreateFont(name) return object(name) end
+local label, inner, normal = text(12), text(16), object("GameFontNormal")
+local button = { font = normal, IsObjectType = function(_, k) return k == "Button" end, GetRegions = function() return label end, GetChildren = function() end }
+for _, state in ipairs({ "Normal", "Highlight", "Disabled" }) do
+  button["Get" .. state .. "FontObject"] = function(b) return b.font end; button["Set" .. state .. "FontObject"] = function(b, f) b.font = f end end
+local frame = { IsObjectType = function() return false end, GetRegions = function() return inner end, GetChildren = function() return button end }
+local undo = {}
+SoT.Fonts(frame, undo)
+assert(label.f == FILE and inner.f == FILE and inner.s == 16 and button.font ~= normal and button.font.f == FILE and normal.f == "Friz")
+local count = #undo; SoT.Fonts(frame, undo); assert(#undo == count)
+SoT.FontsBack(undo); assert(label.f == "Friz" and inner.f == "Friz" and button.font == normal and #undo == 0)
+''')
+print('czech ok')
 print('bis tooltip and member window ok')

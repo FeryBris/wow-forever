@@ -2,6 +2,7 @@
 -- slot by slot, and the other gear for it, worn, in the bags and the bank. EPGP, loot and saving it for the website: the Guild tab.
 
 local _, SoT = ...
+local L = SoT.L
 local Window, Bis = SoT.window, SoT.bis
 
 local Me = { title = "My character" }
@@ -22,15 +23,16 @@ local function enchantTooltip(mark)
 	end
 	local state, text, bagged = Bis:WornEnchant(item.slot, item.id, item.enchant)
 	GameTooltip:SetOwner(mark, "ANCHOR_RIGHT")
-	GameTooltip:SetText("Enchant: " .. item.slot)
-	GameTooltip:AddLine("On the list: " .. item.enchant, 0.41, 0.8, 0.94, true)
+	GameTooltip:SetText(L("Enchant: ") .. L(item.slot))
+	GameTooltip:AddLine(L("On the list: ") .. item.enchant, 0.41, 0.8, 0.94, true)
 	if state == "other" then
-		GameTooltip:AddLine((bagged and "The one in your bags has another: " or "You have another one: ") .. (text or "not the list's"), 1, 0.6, 0.1, true)
+		GameTooltip:AddLine((bagged and L("The one in your bags has another: ") or L("You have another one: ")) .. (text or L("not the list's")), 1, 0.6, 0.1, true)
 	elseif state == "enchanted" then
-		GameTooltip:AddLine((bagged and "In your bags: " or "You have: ") .. (text or "an enchant"), 0.12, 1, 0.12, true)
+		GameTooltip:AddLine((bagged and L("In your bags: ") or L("You have: ")) .. (text or L("an enchant")), 0.12, 1, 0.12, true)
 	else
-		GameTooltip:AddLine(state == "empty" and "Nothing worn in this slot" or bagged and "The one in your bags isn't enchanted" or "What you wear isn't enchanted", 1, 0.3, 0.3, true)
+		GameTooltip:AddLine(state == "empty" and L("Nothing worn in this slot") or bagged and L("The one in your bags isn't enchanted") or L("What you wear isn't enchanted"), 1, 0.3, 0.3, true)
 	end
+	SoT.TipFonts(GameTooltip)
 	GameTooltip:Show()
 end
 
@@ -119,7 +121,7 @@ function Me:Create(panel)
 		row.moreGear = Window.Text(row, "GameFontDisableSmall")
 		row.moreGear:SetPoint("LEFT", GEAR + GEARS * GEAR_SIZE + 2, 0)
 	end
-	self.whole = Window.Button(panel, 110, "Whole list", function()
+	self.whole = Window.Button(panel, 110, L("Whole list"), function()
 		Window.tabs.bis:OpenOwn(Me.ownId)
 	end)
 	self.bisText = Window.Text(panel, "GameFontDisable", WIDTH)
@@ -136,7 +138,7 @@ function Me:RefreshBis()
 	local lists, at = {}, nil
 	local main = Bis:MyList()
 	if main then
-		lists[1] = { key = "main", label = "Guild", list = main }
+		lists[1] = { key = "main", label = L("Guild"), list = main }
 	end
 	for _, own in ipairs(SoT.own:Lists()) do
 		local list = SoT.own:List(own.uid)
@@ -167,8 +169,8 @@ function Me:RefreshBis()
 	if not list then
 		self.bisTitle:SetText("BiS")
 		self.bar:Hide()
-		self.bisText:SetText(Window.Web("bisLists") and "No list for this character yet. Pick one on the website's My page, or make your own: BiS lists, Mine."
-			or "No BiS lists from the website yet.")
+		self.bisText:SetText(Window.Web("bisLists") and L("No list for this character yet. Pick one on the website's My page, or make your own: BiS lists, Mine.")
+			or L("No BiS lists from the website yet."))
 		return
 	end
 	local have, gear = 0, SoT.own:Gear()
@@ -184,17 +186,17 @@ function Me:RefreshBis()
 			local mark = Window.EnchantMark(item)
 			row.enchant.text:SetText(mark .. (mark ~= "" and " " or "") .. (item.enchant or ""))
 			row.enchant:SetShown((item.enchant or "") ~= "")
-			row.side:SetText(status == "has" and Window.HasText(item.id) or status == "token" and "|cffff9919token won|r"
+			row.side:SetText(status == "has" and Window.HasText(item.id) or status == "token" and "|cffff9919" .. L("token won") .. "|r"
 				or Window.From(item))
 		end
 	end
-	self.bisTitle:SetText(string.format("%sBiS - %s: %d of %d", list.own and "" or Bis.SpecIcon(list.class, list.spec, 16), list.spec, have, #list.items))
+	self.bisTitle:SetText(string.format(L("%sBiS - %s: %d of %d"), list.own and "" or Bis.SpecIcon(list.class, list.spec, 16), list.spec, have, #list.items))
 	self.bar:SetMinMaxValues(0, math.max(#list.items, 1))
 	self.bar:SetValue(have)
 	self.bar:Show()
 	self.bisText:SetText("")
 	if #list.items > SLOTS then
-		self.more:SetText("+" .. (#list.items - SLOTS) .. " more")
+		self.more:SetText(string.format(L("+%d more"), #list.items - SLOTS))
 	end
 end
 

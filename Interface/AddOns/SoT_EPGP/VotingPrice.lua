@@ -6,6 +6,7 @@
 -- disenchant button: RCLootCouncil 3.26.1 source (Modules/VotingFrame).
 
 local _, ns = ...
+local L = _G.SoT.L
 
 local VotingPrice = {}
 ns.VotingPrice = VotingPrice
@@ -34,12 +35,12 @@ end
 local function priceText(link)
 	local gp, source = ns.Pricing:ItemGP(link)
 	if not gp then
-		return "GP: ?", "No price: the item has no slot. Set one, or charge GP by hand."
+		return "GP: ?", L("No price: the item has no slot. Set one, or charge GP by hand.")
 	end
 	if source == "price" then
-		return "GP: " .. gp .. "*", "Own price (* - set by an officer). Formula: " .. tostring(ns.Pricing:FormulaGP(link) or "-")
+		return "GP: " .. gp .. "*", L("Own price (* - set by an officer). Formula: ") .. tostring(ns.Pricing:FormulaGP(link) or "-")
 	end
-	return "GP: " .. gp, "Formula price. Click to give the item its own price."
+	return "GP: " .. gp, L("Formula price. Click to give the item its own price.")
 end
 
 -- The editor: a small panel under the button, inside the voting frame.
@@ -89,7 +90,7 @@ function VotingPrice:Editor(parent)
 	end
 	local save = button(SAVE or "Save", 70)
 	save:SetPoint("BOTTOMLEFT", 10, 10)
-	local clear = button("Formula", 80)
+	local clear = button(L("Formula"), 80)
 	clear:SetPoint("LEFT", save, "RIGHT", 6, 0)
 	local cancel = button(CANCEL or "Cancel", 70)
 	cancel:SetPoint("LEFT", clear, "RIGHT", 6, 0)
@@ -98,7 +99,7 @@ function VotingPrice:Editor(parent)
 		local gp = tonumber(edit:GetText())
 		if f.itemID and gp then
 			ns.Pricing:SetItemGP(f.itemID, gp)
-			ns.Print("%s costs %d GP.", f.link or f.itemID, gp)
+			ns.Print(L("%s costs %d GP."), f.link or f.itemID, gp)
 		end
 		f:Hide()
 	end
@@ -107,7 +108,7 @@ function VotingPrice:Editor(parent)
 	clear:SetScript("OnClick", function()
 		if f.itemID then
 			ns.Pricing:ClearItemGP(f.itemID)
-			ns.Print("%s uses the formula again.", f.link or f.itemID)
+			ns.Print(L("%s uses the formula again."), f.link or f.itemID)
 		end
 		f:Hide()
 	end)
@@ -134,7 +135,8 @@ function VotingPrice:OpenEditor(button)
 	f.edit:SetText(gp and tostring(gp) or "")
 	f.edit:HighlightText()
 	local formula = ns.Pricing:FormulaGP(link)
-	f.formula:SetText((formula and ("formula " .. formula) or "no formula") .. (source == "price" and ", own price set" or ""))
+	f.formula:SetText((formula and (L("formula ") .. formula) or L("no formula")) .. (source == "price" and L(", own price set") or ""))
+	_G.SoT.Fonts(f)
 	f:Show()
 	f.edit:SetFocus()
 end
@@ -153,7 +155,8 @@ function VotingPrice:Button(frame)
 	end)
 	b:SetScript("OnEnter", function()
 		local _, tip = priceText(VotingPrice:CurrentItem())
-		addon:CreateTooltip(tip, ns.IsOfficer() and "" or "Officers can change it.")
+		addon:CreateTooltip(tip, ns.IsOfficer() and "" or L("Officers can change it."))
+		_G.SoT.TipFonts(GameTooltip)
 	end)
 	b:SetScript("OnLeave", function()
 		addon:HideTooltip()

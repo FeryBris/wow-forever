@@ -6,6 +6,7 @@
 -- the window's Settings tab or with /sot minimap.
 
 local _, SoT = ...
+local L = SoT.L
 
 local Icon = {}
 SoT.minimap = Icon
@@ -76,5 +77,5 @@ end)
 
 SoT.commands.minimap = function()
 	Icon:SetShown(not Icon:Shown())
-	SoT.Print("minimap icon: " .. (Icon:Shown() and "shown" or "hidden, /sot minimap brings it back"))
+	SoT.Print(L("minimap icon: ") .. (Icon:Shown() and L("shown") or L("hidden, /sot minimap brings it back")))
 end

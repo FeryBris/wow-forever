@@ -9,6 +9,7 @@
 -- Rows are never changed or deleted: a mistake is undone by a new row.
 
 local _, ns = ...
+local L = _G.SoT.L
 
 local Ledger = {}
 ns.Ledger = Ledger
@@ -211,11 +212,11 @@ end
 function Ledger:Undo(id)
 	local row = ns.db.entries[id]
 	if not row then
-		return nil, "no row " .. tostring(id)
+		return nil, L("no row ") .. tostring(id)
 	end
 	local undoId = "undo:" .. id
 	if ns.db.entries[undoId] then
-		return nil, "already undone"
+		return nil, L("already undone")
 	end
 	local undo = base("undo", row.name, { ref = id, reason = "Undo " .. (row.reason or row.kind), itemID = row.itemID })
 	-- On the very standing the row went to, even if that name is an alt now.
@@ -253,13 +254,13 @@ function Ledger:SetAlt(alt, main)
 	alt = ns.CanonicalName(alt)
 	main = main and ns.MainOf(main) or nil
 	if not alt then
-		return nil, "no alt name"
+		return nil, L("no alt name")
 	end
 	if main == alt then
-		return nil, "a character can't be its own alt"
+		return nil, L("a character can't be its own alt")
 	end
 	if main and next(ns.AltsOf(alt)) then
-		return nil, alt .. " is a main with alts of its own"
+		return nil, string.format(L("%s is a main with alts of its own"), alt)
 	end
 	-- Newer than the link we have, even within the same second (newest t
 	-- wins on every client).

@@ -16,48 +16,21 @@ local NAV, GAP = 150, 20 -- the sections' width; from there to the text
 local BAR = 26 -- the scroll bar
 local LEFT = 300 -- a command's width, its text after it
 
-local TOP = 34 -- the open section's title and the language above the text
-
--- The language of both windows' help is SoTDB.helpLanguage. Czech: the game's
--- font lacks some of its letters, so it comes with its own (the website's).
--- These names are in the game's, hence not "Cestina" with its accents.
-local LANGUAGES = { { key = "en", label = "English" }, { key = "cs", label = "Czech" } }
-local FONT = { cs = "Interface\\AddOns\\SoT\\Media\\Nunito.ttf" }
-
-local function language()
-	return SoTDB.helpLanguage or "en"
-end
-
--- The game's font object, then the language's own font in that size.
-local function setFont(fs, object, size)
+-- The font object, then the language's font: before the text is measured.
+local function setFont(fs, object)
 	fs:SetFontObject(object)
-	if FONT[language()] then
-		fs:SetFont(FONT[language()], size, "")
-	end
+	SoT.Font(fs)
 end
 
 local Page = {}
 Page.__index = Page
 
--- texts: a function a language, each returning the sections.
+-- texts: a function a language, each returning the same sections.
 function Window.HelpPage(parent, texts)
 	local page = setmetatable({ texts = texts, parent = parent, buttons = {}, lines = {}, width = 0, current = 1 }, Page)
-	page.title = Window.Text(parent, "GameFontNormalLarge")
-	page.title:SetPoint("TOPLEFT", NAV + GAP, -6)
-	page.language = Window.Dropdown(parent, 110, function(root)
-		for _, l in ipairs(LANGUAGES) do
-			root:CreateRadio(l.label, function()
-				return language() == l.key
-			end, function()
-				SoTDB.helpLanguage = l.key
-				page:Load()
-			end)
-		end
-	end)
-	page.language:SetPoint("TOPRIGHT", 0, 0)
 	local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
 	scroll.scrollBarHideable = true
-	scroll:SetPoint("TOPLEFT", NAV + GAP, -TOP)
+	scroll:SetPoint("TOPLEFT", NAV + GAP, 0)
 	scroll:SetPoint("BOTTOMRIGHT", -BAR, 0)
 	page.content = CreateFrame("Frame", nil, scroll)
 	page.content:SetSize(1, 1)
@@ -83,21 +56,11 @@ function Page:Button(i)
 	return b
 end
 
--- The sections in the chosen language; every language has the same ones.
 function Page:Load()
-	self.loaded = language()
-	self.sections = (self.texts[self.loaded] or self.texts.en)()
+	self.sections = (self.texts[SoT.language] or self.texts.en)()
 	for i, section in ipairs(self.sections) do
-		local b = self:Button(i)
-		setFont(b.label, "GameFontNormal", 13)
-		b.label:SetText(section.title)
+		self:Button(i).label:SetText(section.title)
 	end
-	for _, l in ipairs(LANGUAGES) do
-		if l.key == self.loaded then
-			self.language:OverrideText(l.label)
-		end
-	end
-	self:Select(self.current)
 end
 
 -- The whole page's width: the text wraps in what the sections leave.
@@ -105,9 +68,10 @@ function Page:Fit(width)
 	width = math.max(math.floor(width) - NAV - GAP - BAR, 200)
 	local resized = width ~= self.width
 	self.width = width
-	if self.loaded ~= language() then -- also when the other window changed it
+	if not self.sections then
 		self:Load()
-	elseif resized then
+	end
+	if resized then
 		self:Fill()
 	end
 end
@@ -130,8 +94,6 @@ function Page:Line(i)
 end
 
 function Page:Fill()
-	setFont(self.title, "GameFontNormalLarge", 18)
-	self.title:SetText(self.sections[self.current].title)
 	for i, b in ipairs(self.buttons) do
 		b:SetActive(i == self.current)
 	end
@@ -145,7 +107,7 @@ function Page:Fill()
 		if head and i > 1 then
 			y = y + 8
 		end
-		setFont(line.left, head and "GameFontNormal" or "GameFontHighlight", head and 15 or 13)
+		setFont(line.left, head and "GameFontNormalLarge" or "GameFontHighlight")
 		line.left:SetWidth(command and left - 10 or self.width)
 		line.left:SetText(command and "|cffffd100" .. command .. "|r" or head or data)
 		line.left:ClearAllPoints()
@@ -154,7 +116,7 @@ function Page:Fill()
 		local height = line.left:GetStringHeight() or 12
 		line.right:SetShown(command and true or false)
 		if command then
-			setFont(line.right, "GameFontHighlight", 13)
+			setFont(line.right, "GameFontHighlight")
 			line.right:SetWidth(self.width - left)
 			line.right:SetText(data[2])
 			line.right:ClearAllPoints()

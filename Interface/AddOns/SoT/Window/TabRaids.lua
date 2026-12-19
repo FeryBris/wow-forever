@@ -9,6 +9,7 @@
 -- myLoot = { { character, id, name, at } }; raids (coming), raid (signups).
 
 local _, SoT = ...
+local L = SoT.L
 local Window, Bis = SoT.window, SoT.bis
 
 local Raids = { title = "Guild" }
@@ -23,12 +24,17 @@ local HALF = math.floor(RIGHT_WIDTH / 2)
 -- As in SoT_EPGP's standings (TabEPGP.lua).
 local EP_COLOR, GP_COLOR, PR_COLOR, NEGATIVE = "|cff4de64d", "|cffff8c33", "|cffffd100", "|cffff4d4d"
 local ANSWER = {
-	signed = "|cff1eff00signed up|r",
-	late = "|cffffd100late|r",
-	tentative = "|cffffd100tentative|r",
-	bench = "|cff888888bench|r",
-	absence = "|cffff4040not coming|r",
+	signed = { "|cff1eff00", "signed up" },
+	late = { "|cffffd100", "late" },
+	tentative = { "|cffffd100", "tentative" },
+	bench = { "|cff888888", "bench" },
+	absence = { "|cffff4040", "not coming" },
 }
+
+local function answer(key)
+	local known = ANSWER[key]
+	return known and known[1] .. L(known[2]) .. "|r" or key
+end
 
 local function amount(format, value, color)
 	if not value then
@@ -42,7 +48,7 @@ local function day(t)
 end
 
 local function when(t)
-	return type(t) == "number" and date("%a %d.%m. %H:%M", t) or "?"
+	return type(t) == "number" and SoT.Date("%a %d.%m. %H:%M", t) or "?"
 end
 
 local function opens(panel, label, view, y)
@@ -55,7 +61,7 @@ end
 function Raids:Create(panel)
 	self.buttons = {}
 	Window.Heading(panel, "EPGP", 0, -4)
-	opens(panel, "History", "history", 0)
+	opens(panel, L("History"), "history", 0)
 	self.standing = {}
 	for i, label in ipairs({ "EP", "GP", "PR" }) do
 		local x = (i - 1) * 90
@@ -74,14 +80,14 @@ function Raids:Create(panel)
 	self.standingText = Window.Text(panel, "GameFontDisable", LEFT)
 	self.standingText:SetPoint("TOPLEFT", 0, -28)
 
-	Window.Heading(panel, "My recent loot", 0, -84)
-	opens(panel, "All loot", "loot", -80)
+	Window.Heading(panel, L("My recent loot"), 0, -84)
+	opens(panel, L("All loot"), "loot", -80)
 	self.loot = Window.ItemRows(panel, LOOT, 0, -106, LEFT, ROW, 270)
 	self.lootText = Window.Text(panel, "GameFontDisable")
 	self.lootText:SetPoint("TOPLEFT", 0, -108)
 
-	Window.Heading(panel, "Coming raids", 0, -236)
-	opens(panel, "Signups", "signups", -232)
+	Window.Heading(panel, L("Coming raids"), 0, -236)
+	opens(panel, L("Signups"), "signups", -232)
 	self.coming = {}
 	for i = 1, COMING do
 		local line = {}
@@ -92,11 +98,11 @@ function Raids:Create(panel)
 		self.coming[i] = line
 	end
 
-	Window.Heading(panel, "Your character on the website", 0, -380)
+	Window.Heading(panel, L("Your character on the website"), 0, -380)
 	self.saved = Window.Text(panel, "GameFontHighlightSmall", LEFT)
 	self.saved:SetPoint("TOPLEFT", 0, -400)
 	self.saved:SetWordWrap(true)
-	Window.Button(panel, 110, "Save now", function()
+	Window.Button(panel, 110, L("Save now"), function()
 		SoT.chars.commands.export()
 		Window:Refresh()
 	end):SetPoint("TOPLEFT", 0, -422)
@@ -106,9 +112,9 @@ function Raids:Create(panel)
 	line:SetPoint("BOTTOMLEFT", RIGHT - 15, 0)
 	line:SetWidth(1)
 	line:SetColorTexture(1, 0.82, 0, 0.2)
-	self.viewTitle = Window.Text(panel, "GameFontNormal", RIGHT_WIDTH - 130)
+	self.viewTitle = Window.Text(panel, "GameFontNormal", RIGHT_WIDTH - 150)
 	self.viewTitle:SetPoint("TOPLEFT", RIGHT, -4)
-	self.invite = Window.Button(panel, 120, "Invite signups", function()
+	self.invite = Window.Button(panel, 140, L("Invite signups"), function()
 		SoT.raid.Invite:Run("")
 	end)
 	self.invite:SetPoint("TOPRIGHT", 0, 0)
@@ -148,12 +154,12 @@ function Raids:RefreshStanding()
 		cell.value:SetText(amounts and amounts[column] or "")
 	end
 	self.standingRule:SetShown(s ~= nil)
-	self.standingText:SetText(s and "" or epgp and "Link this character to your account on the website." or "Not from the website yet.")
+	self.standingText:SetText(s and "" or epgp and L("Link this character to your account on the website.") or L("Not from the website yet."))
 end
 
 function Raids:RefreshLoot()
 	local loot = Window.Web("myLoot")
-	self.lootText:SetText(loot and "No loot yet." or "Not from the website yet.")
+	self.lootText:SetText(loot and L("No loot yet.") or L("Not from the website yet."))
 	loot = loot or {}
 	for i, row in ipairs(self.loot) do
 		local item = loot[i]
@@ -170,12 +176,12 @@ end
 
 function Raids:RefreshSaved()
 	local saved = SoTDB.chars and SoTDB.chars.characters and SoTDB.chars.characters[player()]
-	self.saved:SetText(saved and "Saved " .. Window.Ago(saved.updatedAt) or "Not saved yet")
+	self.saved:SetText(saved and L("Saved ") .. Window.Ago(saved.updatedAt) or L("Not saved yet"))
 end
 
 function Raids:RefreshComing()
 	local raids = Window.Web("raids")
-	local empty = raids and "No raid planned." or "Not from the website yet."
+	local empty = raids and L("No raid planned.") or L("Not from the website yet.")
 	raids = raids or {}
 	for i, line in ipairs(self.coming) do
 		local raid = raids[i]
@@ -183,8 +189,8 @@ function Raids:RefreshComing()
 			line[1]:SetText(when(raid.startsAt))
 			line[2]:SetText((raid.title or raid.instance or "Raid")
 				.. (raid.instance and raid.instance ~= raid.title and ("  |cff888888" .. raid.instance .. "|r") or ""))
-			line[3]:SetText((raid.coming or 0) .. " coming")
-			line[4]:SetText((raid.answer and (ANSWER[raid.answer] or raid.answer) or "|cffff9919no answer yet|r"))
+			line[3]:SetText(string.format(L("%d coming"), raid.coming or 0))
+			line[4]:SetText((raid.answer and answer(raid.answer) or "|cffff9919" .. L("no answer yet") .. "|r"))
 		else
 			for j, fs in ipairs(line) do
 				fs:SetText(i == 1 and j == 2 and empty or "")
@@ -255,7 +261,7 @@ function VIEWS.history()
 			text = not entry.id and (boss and not reason:find(boss, 1, true) and boss .. "  |cff888888" .. reason .. "|r" or reason) or nil,
 		}
 	end
-	return "EPGP history" .. (of ~= player() and ": " .. of or ""), lines, history and "Nothing yet." or "Not from the website yet."
+	return L("EPGP history") .. (of ~= player() and ": " .. of or ""), lines, history and L("Nothing yet.") or L("Not from the website yet.")
 end
 
 function VIEWS.loot()
@@ -265,7 +271,7 @@ function VIEWS.loot()
 		lines[#lines + 1] = { a = "|cff888888" .. day(item.at) .. "|r", b = item.character,
 			item = item.id and item or nil, text = not item.id and item.name or nil }
 	end
-	return "All loot of your characters", lines, loot and "No loot yet." or "Not from the website yet."
+	return L("All loot of your characters"), lines, loot and L("No loot yet.") or L("Not from the website yet.")
 end
 
 -- The roles in two halves: tanks and healers, damage and who isn't coming.
@@ -279,11 +285,11 @@ function VIEWS.signups()
 			local key = not signup.coming and "other" or (signup.role == "Tank" or signup.role == "Healer") and signup.role or "Damage"
 			local name = SoT.raid.CanonicalName(signup.name) or signup.name
 			local here = roster[name]
-			local state = present[name] and "  |cff1eff00here|r" or here and not here.online and "  |cff888888offline|r" or ""
+			local state = present[name] and "  |cff1eff00" .. L("here") .. "|r" or here and not here.online and "  |cff888888" .. L("offline") .. "|r" or ""
 			if key == "other" then
-				state = "  |cff888888" .. (signup.answer or "") .. "|r"
+				state = "  |cff888888" .. L(signup.answer or "") .. "|r"
 			elseif signup.answer == "late" then
-				state = "  |cffffd100late|r" .. state
+				state = "  |cffffd100" .. L("late") .. "|r" .. state
 			end
 			table.insert(byColumn[key], Bis.ClassColor(signup.class) .. name .. "|r" .. state)
 		end
@@ -294,7 +300,7 @@ function VIEWS.signups()
 		if #half > 0 then
 			half[#half + 1] = ""
 		end
-		half[#half + 1] = string.format("|cffffd100%s (%d)|r", c[3], #names)
+		half[#half + 1] = string.format("|cffffd100%s (%d)|r", L(c[3]), #names)
 		for _, name in ipairs(names) do
 			half[#half + 1] = name
 		end
@@ -303,8 +309,8 @@ function VIEWS.signups()
 	for i = 1, raid and math.max(#halves[1], #halves[2]) or 0 do
 		lines[i] = { left = halves[1][i], right = halves[2][i] }
 	end
-	return raid and string.format("Signed up: %s, %s", raid.title or raid.instance or "Raid", when(raid.startsAt)) or "Signups", lines,
-		"Signups show here from a day before the raid."
+	return raid and string.format(L("Signed up: %s, %s"), raid.title or raid.instance or "Raid", when(raid.startsAt)) or L("Signups"), lines,
+		L("Signups show here from a day before the raid.")
 end
 
 function Raids:OpenView(view)

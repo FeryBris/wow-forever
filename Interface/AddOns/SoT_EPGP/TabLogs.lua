@@ -3,6 +3,7 @@
 -- type; officers can undo the selected row (Ledger:Undo writes a new row).
 
 local _, ns = ...
+local L = _G.SoT.L
 
 local ST = LibStub("ScrollingTable")
 
@@ -46,7 +47,7 @@ local function reasonCell(_, cellFrame, data, _, _, realrow, column, fShow)
 	local row = fShow and realrow and data[realrow]
 	local text = row and (row.row.link or row.cols[column].value) or ""
 	if row and row.undone then
-		text = "|cff8c8c8c" .. text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " (undone)|r"
+		text = "|cff8c8c8c" .. text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. L(" (undone)") .. "|r"
 	end
 	cellFrame.text:SetText(text)
 	local c = row and (row.undone and ns.GREY or REASON_COLORS[row.row.kind]) or WHITE
@@ -61,13 +62,13 @@ local function timeCell(_, cellFrame, data, _, _, realrow, column, fShow)
 end
 
 local COLS = {
-	{ name = "Time", width = 115, DoCellUpdate = timeCell, sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC },
-	{ name = "Player", width = 150 },
-	{ name = "Type", width = 60 },
+	{ name = L("Time"), width = 115, DoCellUpdate = timeCell, sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC },
+	{ name = L("Player"), width = 150 },
+	{ name = L("Type"), width = 60 },
 	{ name = "EP", width = 55, align = "CENTER" },
 	{ name = "GP", width = 55, align = "CENTER" },
-	{ name = "Reason", width = 290, DoCellUpdate = reasonCell },
-	{ name = "By", width = 130 },
+	{ name = L("Reason"), width = 290, DoCellUpdate = reasonCell },
+	{ name = L("By"), width = 130 },
 }
 
 local function matches(row, search)
@@ -154,12 +155,11 @@ end
 
 function Tab:Status()
 	local total = self.total or 0
-	return string.format("%d rows%s", total,
-		total > LIMIT and (", newest " .. LIMIT .. " shown") or "")
+	return string.format(L("%d rows"), total) .. (total > LIMIT and string.format(L(", newest %d shown"), LIMIT) or "")
 end
 
 StaticPopupDialogs.SOTEPGP_UNDO = {
-	text = "Undo this row?\n%s",
+	text = L("Undo this row?\n%s"),
 	button1 = YES,
 	button2 = NO,
 	OnAccept = function(_, id)
@@ -167,7 +167,7 @@ StaticPopupDialogs.SOTEPGP_UNDO = {
 		if row then
 			ns.Announce("undo", "undone: %s %+d EP %+d GP (%s).", row.name, row.ep, row.gp, tostring(row.reason))
 		else
-			ns.Print("can't undo: %s", tostring(err))
+			ns.Print(L("can't undo: %s"), tostring(err))
 		end
 	end,
 	timeout = 0,
@@ -181,14 +181,14 @@ function Tab:Holder()
 	end
 	local holder = CreateFrame("Frame")
 
-	local search = ns.EditBox(holder, 200, "Search: player, reason, item, type")
+	local search = ns.EditBox(holder, 200, L("Search: player, reason, item, type"))
 	search:SetPoint("TOPLEFT", 8, -18)
 	search:SetScript("OnTextChanged", function()
 		Tab:Refresh()
 	end)
 	self.search = search
 
-	local undo = ns.Button(holder, "Undo selected", 120)
+	local undo = ns.Button(holder, L("Undo selected"), 120)
 	undo:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -8, -16)
 	undo:SetScript("OnClick", function()
 		local data = Tab:Selected()

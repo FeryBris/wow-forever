@@ -18,7 +18,7 @@ _G.SoT = SoT
 
 -- Hardcoded, not read from the TOC: the client caches TOC metadata until a
 -- full restart, so after /reload it would report a stale version.
-SoT.VERSION = "1.25.1"
+SoT.VERSION = "1.26.0"
 
 -- The parts see the shared helpers (EncodeJSON...) through their namespace.
 local shared = { __index = SoT }
@@ -66,6 +66,7 @@ frame:SetScript("OnEvent", function(_, _, name)
 	end
 	frame:UnregisterEvent("ADDON_LOADED")
 	SoTDB = SoTDB or {}
+	SoT.language = SoTDB.language == "cs" and "cs" or "en" -- Locale.lua
 	SoTDB.chars = SoT.Adopt("SoTCharacterSyncDB", SoTDB.chars, "characters") or {}
 	SoTDB.raid = SoT.Adopt("SoTRaidDB", SoTDB.raid, "records") or {}
 end)
@@ -111,6 +112,6 @@ SlashCmdList.SOT = function(input)
 	elseif SoT.OpenWindow and SoT.OpenWindow(command ~= "" and command or nil) then
 		return
 	else
-		print("no such command: " .. command .. ". /sot help has them all.")
+		print(SoT.L("no such command: ") .. command .. SoT.L(". /sot help has them all."))
 	end
 end

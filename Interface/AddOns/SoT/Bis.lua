@@ -263,7 +263,7 @@ function Bis:Lines(itemID)
 	local status, spec = self:Mine(itemID)
 	if status then
 		local s = STATUS[status]
-		lines[1] = { string.format("SoT BiS (%s): %s", spec, s[1]), s[2], s[3], s[4] }
+		lines[1] = { string.format("SoT BiS (%s): %s", spec, SoT.L(s[1])), s[2], s[3], s[4] }
 	end
 	if #lines == 0 then
 		lines[1] = { "SoT BiS", 0.41, 0.8, 0.94 }
@@ -310,18 +310,20 @@ function Bis:AddTooltipLines(tooltip, data)
 	if not self:Enabled() or not tooltip or not tooltip.AddLine or SoT.raid.IsSecret(id) or type(id) ~= "number" then
 		return
 	end
+	local before = tooltip.NumLines and tooltip:NumLines()
 	local own, names
 	if SoT.own then
 		own, names = SoT.own:Mine(id)
 	end
 	if own then
 		local s = STATUS[own]
-		tooltip:AddLine(string.format("On your %s %s: %s", #names > 1 and "lists" or "list", table.concat(names, ", "), s[1]),
+		tooltip:AddLine(string.format(SoT.L(#names > 1 and "On your lists %s: %s" or "On your list %s: %s"), table.concat(names, ", "), SoT.L(s[1])),
 			s[2], s[3], s[4], true)
 	end
 	for _, line in ipairs(self:Lines(id)) do
 		tooltip:AddLine(line[1], line[2], line[3], line[4], true)
 	end
+	SoT.TipFonts(tooltip, before)
 end
 
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then

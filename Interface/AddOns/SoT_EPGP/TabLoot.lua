@@ -12,6 +12,7 @@
 -- { r, g, b, a } and class the winner's class file (ml_core.lua TrackAndLogLoot).
 
 local _, ns = ...
+local L = _G.SoT.L
 
 local ST = LibStub("ScrollingTable")
 
@@ -30,11 +31,11 @@ local function itemCell(_, cellFrame, data, _, _, realrow, _, fShow)
 end
 
 local COLS = {
-	{ name = "Date", width = 105, sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC },
-	{ name = "Item", width = 270, DoCellUpdate = itemCell },
-	{ name = "Winner", width = 150 },
-	{ name = "Response", width = 140 },
-	{ name = "Boss", width = 140 },
+	{ name = L("Date"), width = 105, sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC },
+	{ name = L("Item"), width = 270, DoCellUpdate = itemCell },
+	{ name = L("Winner"), width = 150 },
+	{ name = L("Response"), width = 140 },
+	{ name = L("Boss"), width = 140 },
 	{ name = "GP", width = 50, align = "RIGHT" },
 }
 
@@ -140,7 +141,7 @@ function Tab:Data()
 					{ value = date("%m-%d %H:%M", first[historyId]) },
 					{ value = ns.ItemNameFromLink(row.link) or "" },
 					{ value = row.name, color = ns.ClassColor(member and member.classFile) },
-					{ value = tostring(row.response or "") .. " (by hand)", color = ns.GREY },
+					{ value = string.format(L("%s (by hand)"), tostring(row.response or "")), color = ns.GREY },
 					{ value = tostring(row.boss or "") },
 					{ value = gp[historyId] or "", color = GP_COLOR },
 				},
@@ -186,22 +187,22 @@ function Tab:CreateAwardForm(holder)
 	local function zone()
 		return SoTDB.raid and SoTDB.raid.current and SoTDB.raid.current.zone
 	end
-	local item = ns.ItemBox(f, 220, "Item (shift-click, id or pick)", zone, function()
+	local item = ns.ItemBox(f, 220, L("Item (shift-click, id or pick)"), zone, function()
 		return boss and boss:GetText()
 	end)
 	item:SetPoint("BOTTOMLEFT", 8, 6)
-	local winner = ns.NameBox(f, 140, "Winner")
+	local winner = ns.NameBox(f, 140, L("Winner"))
 	winner:SetPoint("LEFT", item, "RIGHT", 12, 0)
 	local responseButton = ns.Button(f, "", 140)
 	responseButton:SetPoint("LEFT", winner, "RIGHT", 8, 0)
 	local responseLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	responseLabel:SetPoint("BOTTOMLEFT", responseButton, "TOPLEFT", 0, 2)
-	responseLabel:SetText("Response (click: next)")
+	responseLabel:SetText(L("Response (click: next)"))
 	local gpBox = ns.EditBox(f, 60, "GP")
 	gpBox:SetPoint("LEFT", responseButton, "RIGHT", 12, 0)
-	boss = ns.BossBox(f, 130, "Boss (empty: trash)", zone)
+	boss = ns.BossBox(f, 130, L("Boss (empty: trash)"), zone)
 	boss:SetPoint("LEFT", gpBox, "RIGHT", 12, 0)
-	local awardButton = ns.Button(f, "Award item", 100)
+	local awardButton = ns.Button(f, L("Award item"), 100)
 	awardButton:SetPoint("LEFT", boss, "RIGHT", 10, 0)
 	ns.TabOrder(item, winner, gpBox, boss)
 
@@ -252,15 +253,15 @@ function Tab:CreateAwardForm(holder)
 		local name = ns.CanonicalName(winner:GetText():match("^%s*(.-)%s*$"))
 		local gp = tonumber(gpBox:GetText())
 		if not link then
-			ns.Print("which item? Shift-click it into the box (or type its id).")
+			ns.Print(L("which item? Shift-click it into the box (or type its id)."))
 			return
 		end
 		if not name then
-			ns.Print("who won it? Type or pick the winner's name.")
+			ns.Print(L("who won it? Type or pick the winner's name."))
 			return
 		end
 		if not gp or gp < 0 then
-			ns.Print("GP must be 0 or more.")
+			ns.Print(L("GP must be 0 or more."))
 			return
 		end
 		local response = current()
@@ -287,7 +288,7 @@ function Tab:CreateAwardForm(holder)
 		})
 		ns.Announce("loot", "%s: %d GP for %s (%s).", name, gp, link, response.text)
 		if not recorded then
-			ns.Print("no raid is being recorded, so the website won't get this item.")
+			ns.Print(L("no raid is being recorded, so the website won't get this item."))
 		end
 		item:SetText("")
 		winner:SetText("")
@@ -327,7 +328,7 @@ StaticPopupDialogs.SOTEPGP_LOOT_PROMPT = {
 }
 
 StaticPopupDialogs.SOTEPGP_LOOT_REMOVE = {
-	text = "Remove %s from %s?\nIts GP is given back.",
+	text = L("Remove %s from %s?\nIts GP is given back."),
 	button1 = YES,
 	button2 = NO,
 	OnAccept = function(_, hid)
@@ -360,7 +361,7 @@ function Tab:ContextMenu(owner, hid)
 	MenuUtil.CreateContextMenu(owner, function(_, root)
 		root:CreateTitle(award.link or "?")
 
-		local winner = root:CreateButton("Winner: " .. award.winner)
+		local winner = root:CreateButton(L("Winner: ") .. award.winner)
 		if IsInRaid() then
 			local members = ns.LootCouncil:RaidMembers()
 			table.sort(members)
@@ -371,39 +372,40 @@ function Tab:ContextMenu(owner, hid)
 			end
 			winner:CreateDivider()
 		end
-		winner:CreateButton("Type a name...", function()
-			prompt("Winner of " .. tostring(award.link), award.winner, function(text)
+		winner:CreateButton(L("Type a name..."), function()
+			prompt(L("Winner of ") .. tostring(award.link), award.winner, function(text)
 				LootEdit:SetWinner(hid, text)
 			end)
 		end)
 
-		local response = root:CreateButton("Response: " .. tostring(award.response or "?"))
+		local response = root:CreateButton(L("Response: ") .. tostring(award.response or "?"))
 		for _, r in ipairs(LootEdit:Responses(true)) do
-			local label = colored(r.text, r.color) .. (r.isAwardReason and " (no GP)" or "")
+			local label = colored(r.text, r.color) .. (r.isAwardReason and L(" (no GP)") or "")
 			response:CreateButton(label, function()
 				LootEdit:SetResponse(hid, r)
 			end)
 		end
 
-		root:CreateButton("Boss: " .. tostring(award.boss or "trash"), function()
-			prompt("Boss (empty: trash)", award.boss or "", function(text)
+		root:CreateButton("Boss: " .. tostring(award.boss or L("trash")), function()
+			prompt(L("Boss (empty: trash)"), award.boss or "", function(text)
 				LootEdit:SetBoss(hid, text)
 			end)
 		end)
 		root:CreateButton("GP: " .. award.gp, function()
-			prompt("GP for " .. tostring(award.link), tostring(award.gp), function(text)
+			prompt(L("GP for ") .. tostring(award.link), tostring(award.gp), function(text)
 				LootEdit:SetGP(hid, text)
 			end)
 		end)
 		root:CreateDivider()
-		root:CreateButton("|cffff5050Remove|r", function()
+		root:CreateButton("|cffff5050" .. L("Remove") .. "|r", function()
 			StaticPopup_Show("SOTEPGP_LOOT_REMOVE", tostring(award.link), award.winner, hid)
 		end)
+		_G.SoT.MenuFonts(root)
 	end)
 end
 
 function Tab:Status()
-	return "Awards of the last " .. DAYS .. " days"
+	return string.format(L("Awards of the last %d days"), DAYS)
 end
 
 function Tab:Holder()
@@ -411,7 +413,7 @@ function Tab:Holder()
 		return self.holder
 	end
 	local holder = CreateFrame("Frame")
-	local search = ns.EditBox(holder, 200, "Search: item, winner, response, boss")
+	local search = ns.EditBox(holder, 200, L("Search: item, winner, response, boss"))
 	search:SetPoint("TOPLEFT", 8, -18)
 	search:SetScript("OnTextChanged", function()
 		Tab:Refresh()

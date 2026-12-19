@@ -2,6 +2,7 @@
 -- officer controls to give EP / GP by hand.
 
 local _, ns = ...
+local L = _G.SoT.L
 
 local ST = LibStub("ScrollingTable")
 
@@ -36,8 +37,8 @@ end
 -- master first), name. sortnext is the tie-break column; lib-st sorts it in
 -- its defaultsort direction.
 local COLS = {
-	{ name = "Name", width = 220, defaultsort = ST.SORT_ASC },
-	{ name = "Rank", width = 160, DoCellUpdate = rankCell, defaultsort = ST.SORT_ASC, sortnext = 1 },
+	{ name = L("Name"), width = 220, defaultsort = ST.SORT_ASC },
+	{ name = L("Rank"), width = 160, DoCellUpdate = rankCell, defaultsort = ST.SORT_ASC, sortnext = 1 },
 	{ name = "EP", width = 90, align = "RIGHT", defaultsort = ST.SORT_DSC, sortnext = 4 },
 	{ name = "GP", width = 90, align = "RIGHT", defaultsort = ST.SORT_ASC, sortnext = 2 },
 	{ name = "PR", width = 90, align = "RIGHT", sort = ST.SORT_DSC, defaultsort = ST.SORT_DSC, sortnext = 3 },
@@ -114,7 +115,7 @@ end
 
 function Tab:Status()
 	local settings = ns.Settings()
-	return string.format("PR = EP / (GP + %d)   min EP %d   decay %d %%   boss EP %d   bench %d %%   |   %s",
+	return string.format(L("PR = EP / (GP + %d)   min EP %d   decay %d %%   boss EP %d   bench %d %%   |   %s"),
 		settings.baseGP, settings.minEP, settings.decayPct, settings.bossEP, settings.benchPct, ns.Sync:StatusText())
 end
 
@@ -124,7 +125,7 @@ local HISTORY = 10
 function Tab:HistoryTooltip(owner, name)
 	local main = ns.MainOf(name)
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-	GameTooltip:AddLine(main ~= name and (name .. " - alt of " .. main) or name)
+	GameTooltip:AddLine(main ~= name and string.format(L("%s - alt of %s"), name, main) or name)
 	local rows = ns.Ledger:Recent(main, HISTORY + 1)
 	for i = 1, math.min(#rows, HISTORY) do
 		local row = rows[i]
@@ -143,10 +144,11 @@ function Tab:HistoryTooltip(owner, name)
 			0.85, 0.85, 0.85, 1, 1, 1)
 	end
 	if #rows == 0 then
-		GameTooltip:AddLine("No EPGP yet", 0.55, 0.55, 0.55)
+		GameTooltip:AddLine(L("No EPGP yet"), 0.55, 0.55, 0.55)
 	elseif #rows > HISTORY then
-		GameTooltip:AddLine("Older: the Logs tab", 0.55, 0.55, 0.55)
+		GameTooltip:AddLine(L("Older: the Logs tab"), 0.55, 0.55, 0.55)
 	end
+	_G.SoT.TipFonts(GameTooltip)
 	GameTooltip:Show()
 end
 
@@ -156,18 +158,18 @@ function Tab:CreateControls(holder, st)
 	c:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 4)
 	c:SetSize(500, 70)
 
-	local player = ns.NameBox(c, 160, "Player")
+	local player = ns.NameBox(c, 160, L("Player"))
 	player:SetPoint("TOPLEFT", 6, -14)
-	local amount = ns.EditBox(c, 60, "Amount")
+	local amount = ns.EditBox(c, 60, L("Amount"))
 	amount:SetPoint("LEFT", player, "RIGHT", 12, 0)
-	local reason = ns.EditBox(c, 180, "Reason")
+	local reason = ns.EditBox(c, 180, L("Reason"))
 	reason:SetPoint("LEFT", amount, "RIGHT", 12, 0)
 	ns.TabOrder(player, amount, reason)
 
 	local function values()
 		local n = tonumber(amount:GetText())
 		if not n or n == 0 then
-			ns.Print("enter an amount (negative takes away).")
+			ns.Print(L("enter an amount (negative takes away)."))
 			return nil
 		end
 		local text = reason:GetText()
@@ -181,24 +183,24 @@ function Tab:CreateControls(holder, st)
 			return
 		end
 		if name == "" then
-			ns.Print("pick a player: click their row or type the name.")
+			ns.Print(L("pick a player: click their row or type the name."))
 			return
 		end
 		local row = ns.Ledger:Adjust(name, kind == "ep" and n or 0, kind == "gp" and n or 0, why)
 		ns.Announce("action", "%s: %+d %s (%s).", row.name, n, kind:upper(), why)
 	end
 
-	local epPlayer = ns.Button(c, "EP to player", 110)
+	local epPlayer = ns.Button(c, L("EP to player"), 110)
 	epPlayer:SetPoint("TOPLEFT", player, "BOTTOMLEFT", -4, -10)
 	epPlayer:SetScript("OnClick", function()
 		toPlayer("ep")
 	end)
-	local gpPlayer = ns.Button(c, "GP to player", 110)
+	local gpPlayer = ns.Button(c, L("GP to player"), 110)
 	gpPlayer:SetPoint("LEFT", epPlayer, "RIGHT", 6, 0)
 	gpPlayer:SetScript("OnClick", function()
 		toPlayer("gp")
 	end)
-	local epRaid = ns.Button(c, "EP to raid", 110)
+	local epRaid = ns.Button(c, L("EP to raid"), 110)
 	epRaid:SetPoint("LEFT", gpPlayer, "RIGHT", 6, 0)
 	epRaid:SetScript("OnClick", function()
 		local n, why = values()
@@ -206,7 +208,7 @@ function Tab:CreateControls(holder, st)
 			return
 		end
 		if not IsInRaid() then
-			ns.Print("you're not in a raid.")
+			ns.Print(L("you're not in a raid."))
 			return
 		end
 		local members, inGroup = ns.LootCouncil:RaidMembers()
@@ -218,7 +220,7 @@ function Tab:CreateControls(holder, st)
 	end)
 	epRaid:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Everyone in the raid group, and the bench.", 1, 1, 1, 1, true)
+		GameTooltip:SetText(L("Everyone in the raid group, and the bench."), 1, 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	epRaid:SetScript("OnLeave", GameTooltip_Hide)
@@ -251,13 +253,13 @@ function Tab:Holder()
 	local holder = CreateFrame("Frame")
 	local options = self:Options()
 
-	local maxOnly = ns.CheckBox(holder, "Only max level", options.maxOnly, function(value)
+	local maxOnly = ns.CheckBox(holder, L("Only max level"), options.maxOnly, function(value)
 		options.maxOnly = value
 		ns.Window:Refresh()
 	end)
 	maxOnly:SetPoint("TOPLEFT", 0, -4)
 	self.maxOnly = maxOnly
-	local raidOnly = ns.CheckBox(holder, "Only the raid", options.raidOnly, function(value)
+	local raidOnly = ns.CheckBox(holder, L("Only the raid"), options.raidOnly, function(value)
 		options.raidOnly = value
 		ns.Window:Refresh()
 	end)

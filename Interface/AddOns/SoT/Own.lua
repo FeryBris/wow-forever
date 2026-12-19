@@ -13,6 +13,7 @@
 -- Slot keys and the limits are the website's (Services\Bis\OwnBis).
 
 local _, SoT = ...
+local L = SoT.L
 local Bis = SoT.bis
 
 local Own = {}
@@ -73,7 +74,7 @@ local function cleanName(text)
 	if short ~= text then
 		short = short:sub(1, -3):match("^(.-)%s*$")
 	end
-	return short ~= "" and short or "My list"
+	return short ~= "" and short or L("My list")
 end
 
 -- uid -> the website's answer about the character's lists.
@@ -112,7 +113,7 @@ local function hereLists(name)
 			filled = filled or valid(entry) ~= nil and entry.id > 0
 		end
 		if filled then
-			lists[newUid(lists)] = { name = "My list", made = time(), at = time(), slots = slots }
+			lists[newUid(lists)] = { name = L("My list"), made = time(), at = time(), slots = slots }
 		end
 	end
 	return lists
@@ -133,7 +134,7 @@ function Own:Lists(name)
 			return
 		end
 		local newer = h and w and ((w.at or 0) > (h.at or 0) and w or h) or h or w
-		out[#out + 1] = { uid = uid, name = newer.name or "My list", at = newer.at or 0,
+		out[#out + 1] = { uid = uid, name = newer.name or L("My list"), at = newer.at or 0,
 			made = w and w.made or h and h.made or 0, here = h, web = w }
 	end
 	for uid in pairs(here) do
@@ -216,10 +217,10 @@ end
 function Own:Create(wanted, items)
 	local name = me()
 	if not name then
-		return nil, "Your character isn't known yet, try again in a moment."
+		return nil, L("Your character isn't known yet, try again in a moment.")
 	end
 	if #self:Lists() >= self.MAX then
-		return nil, "You have " .. self.MAX .. " lists: delete one first."
+		return nil, string.format(SoT.L("You have %d lists: delete one first."), self.MAX)
 	end
 	local here, now = hereLists(name), time()
 	local uid = newUid(here)
@@ -409,7 +410,7 @@ end
 
 -- Tooltip addons show an Icon ID beside the item's ID: easy to mix up.
 function Own.Unknown(id)
-	return "No item has ID " .. id .. ". Use the tooltip's \"ID\", not its \"Icon ID\"."
+	return string.format(SoT.L("No item has ID %s. Use the tooltip's \"ID\", not its \"Icon ID\"."), id)
 end
 
 -- Where the item would go on an own list: { { key, replaces = the item there
@@ -446,11 +447,11 @@ function Own:Add(uid, id, picked)
 	end
 	local fits = FITS[equipLoc]
 	if not fits then
-		return nil, "That item can't be worn in a BiS slot."
+		return nil, L("That item can't be worn in a BiS slot.")
 	end
 	local list = self:Get(uid)
 	if not list then
-		local made, why = self:Create("My list")
+		local made, why = self:Create(L("My list"))
 		if not made then
 			return nil, why
 		end
@@ -485,7 +486,7 @@ function Own:Copy(list, name)
 		end
 	end
 	if not next(bySlot) then
-		return nil, "The website's data is too old for this: open SoT Companion, then /reload."
+		return nil, L("The website's data is too old for this: open SoT Companion, then /reload.")
 	end
 	local items = {}
 	for _, slot in ipairs(self.SLOTS) do

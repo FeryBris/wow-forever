@@ -9,6 +9,7 @@
 -- anything left on one would show up in another addon's window.
 
 local _, ns = ...
+local L = _G.SoT.L
 
 local AceGUI = LibStub("AceGUI-3.0")
 
@@ -19,7 +20,7 @@ Window.WIDTH = 1100
 Window.HEIGHT = 600
 
 local TAB_ORDER = { "raids", "loot", "epgp", "attendance", "logs", "settings", "help" }
-local TAB_TITLES = { raids = "Raids", loot = "Loot", epgp = "EPGP", attendance = "Attendance", logs = "Logs", settings = "Settings", help = "Help" }
+local TAB_TITLES = { raids = L("Raids"), loot = L("Loot"), epgp = "EPGP", attendance = L("Attendance"), logs = L("Logs"), settings = L("Settings"), help = L("Help") }
 -- ns.Tabs[key] = { Holder = fn() -> frame, Refresh = fn(), Status = fn() -> text }
 ns.Tabs = ns.Tabs or {}
 
@@ -55,6 +56,7 @@ function Window:Select(key)
 	-- The tab group lays itself out a frame later the first time: fit again.
 	C_Timer.After(0, function()
 		Window:Fit()
+		Window:Fonts()
 	end)
 end
 
@@ -77,6 +79,16 @@ function Window:Refresh()
 	self:Fit()
 	tab:Refresh()
 	self:UpdateStatus()
+	self:Fonts()
+end
+
+-- In Czech, our font on all of it (SoT\Locale.lua). AceGUI hands the frame and
+-- its tabs to other addons later: taken back when the window closes.
+local fontsBack = {}
+function Window:Fonts()
+	if self.frame then
+		_G.SoT.Fonts(self.frame.frame, fontsBack)
+	end
 end
 
 -- Only the status line (the sync ticker: "5 min ago", waiting messages).
@@ -110,6 +122,7 @@ function Window:Show(key)
 		frame:SetHeight(self.HEIGHT)
 	end
 	frame:SetCallback("OnClose", function(widget)
+		_G.SoT.FontsBack(fontsBack)
 		detach(Window.current)
 		Window.frame, Window.tabs, Window.current = nil, nil, nil
 		AceGUI:Release(widget)
@@ -198,6 +211,7 @@ function ns.FitST(st, width, height)
 		used = used + col.width
 	end
 	st:SetDisplayCols(st.cols)
+	ns.Window:Fonts()
 end
 
 -- A tab's table over the whole tab: from tab.TOP (the table's top, from the
@@ -293,6 +307,7 @@ end
 function ns.Menu(owner, build)
 	local menu = MenuUtil.CreateContextMenu(owner, function(_, root)
 		build(root)
+		_G.SoT.MenuFonts(root)
 	end)
 	if menu and menu.SetFrameStrata then
 		menu:SetFrameStrata("TOOLTIP")
@@ -353,7 +368,7 @@ function ns.ItemBox(parent, width, label, raid, boss)
 				groups[#groups + 1] = { title = group.boss, items = items }
 			end
 			return groups
-		end, "No loot for this raid in the Dungeon Journal addon")
+		end, L("No loot for this raid in the Dungeon Journal addon"))
 	else
 		box = ns.EditBox(parent, width, label)
 	end
@@ -408,7 +423,7 @@ function ns.ListBox(parent, width, label, groups, empty)
 		local menu = MenuUtil.CreateContextMenu(self, function(_, root)
 			root:SetScrollMode(400)
 			if count == 0 then
-				root:CreateTitle(empty or "Nothing to pick yet")
+				root:CreateTitle(empty or L("Nothing to pick yet"))
 			end
 			for i, group in ipairs(shown) do
 				if group.title then
@@ -425,6 +440,7 @@ function ns.ListBox(parent, width, label, groups, empty)
 					end)
 				end
 			end
+			_G.SoT.MenuFonts(root)
 		end)
 		if menu and menu.SetFrameStrata then
 			menu:SetFrameStrata("TOOLTIP")
@@ -455,7 +471,7 @@ function ns.NameBox(parent, width, label)
 			}
 		end
 		return { { items = items } }
-	end, "No max level guild members")
+	end, L("No max level guild members"))
 end
 
 local function plain(list)
@@ -470,7 +486,7 @@ end
 function ns.RaidBox(parent, width, label)
 	return ns.ListBox(parent, width, label, function()
 		return { { items = plain(SoTRaid_KnownRaids and SoTRaid_KnownRaids()) } }
-	end, "No raids known yet (they're learned as raids are recorded, and come from the Dungeon Journal addon)")
+	end, L("No raids known yet (they're learned as raids are recorded, and come from the Dungeon Journal addon)"))
 end
 
 -- Bosses SoTRaid knows: raid() names the raid whose bosses come first.
@@ -486,10 +502,10 @@ function ns.BossBox(parent, width, label, raid)
 			groups[#groups + 1] = { title = zone, items = plain(mine) }
 		end
 		if #others > 0 then
-			groups[#groups + 1] = { title = #mine > 0 and "Other raids" or nil, items = plain(others) }
+			groups[#groups + 1] = { title = #mine > 0 and L("Other raids") or nil, items = plain(others) }
 		end
 		return groups
-	end, "No bosses known yet (they're learned from kills, and come from the Dungeon Journal addon)")
+	end, L("No bosses known yet (they're learned from kills, and come from the Dungeon Journal addon)"))
 end
 
 function ns.Button(parent, text, width)

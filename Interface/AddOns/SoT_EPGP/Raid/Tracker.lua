@@ -32,6 +32,7 @@
 -- boss EP.
 
 local SoT = _G.SoT
+local L = SoT.L
 local ns = SoT.raid
 if ns.Tracker then
 	return -- SoT before 1.22.0 brings its own
@@ -793,10 +794,10 @@ function SoTRaid_AddPlayer(id, name, info)
 	local raid, recording = findRaid(id)
 	name = ns.CanonicalName(name or "")
 	if not raid or not name then
-		return nil, "no raid or no name"
+		return nil, L("no raid or no name")
 	end
 	if raid.players[name] and #raid.players[name].segments > 0 then
-		return nil, name .. " is already in the raid"
+		return nil, string.format(L("%s is already in the raid"), name)
 	end
 	local player = ensurePlayer(raid, name, info)
 	player.segments[#player.segments + 1] = {
@@ -815,10 +816,10 @@ function SoTRaid_SetBench(id, name, onBench)
 	local raid, recording = findRaid(id)
 	name = ns.CanonicalName(name or "")
 	if not raid or not name then
-		return nil, "no raid or no name"
+		return nil, L("no raid or no name")
 	end
 	if not onBench and not raid.bench[name] then
-		return nil, name .. " isn't on the bench"
+		return nil, string.format(L("%s isn't on the bench"), name)
 	end
 	raid.bench[name] = onBench or nil
 	if not recording then
@@ -860,7 +861,7 @@ end
 function SoTRaid_AddBossAt(id, name, t)
 	local raid, recording = findRaid(id)
 	if not raid or not name or name == "" then
-		return nil, "no raid or no boss name"
+		return nil, L("no raid or no boss name")
 	end
 	local boss
 	if recording and not t then
@@ -886,7 +887,7 @@ function SoTRaid_AddLoot(id, item)
 	local raid, recording = findRaid(id)
 	local itemId = item and ns.ItemIdFromLink(item.link)
 	if not raid or not itemId or not item.looter or item.looter == "" then
-		return nil, "no raid, item or looter"
+		return nil, L("no raid, item or looter")
 	end
 	local t = item.t or raidEnd(raid, recording)
 	local loot = {
@@ -924,7 +925,7 @@ end
 function SoTRaid_RemovePlayer(id, name)
 	local raid, recording = findRaid(id)
 	if not raid or not name or not raid.players[name] then
-		return nil, "not in the raid"
+		return nil, L("not in the raid")
 	end
 	raid.players[name] = nil
 	raid.bench[name] = nil
@@ -937,11 +938,11 @@ function SoTRaid_SetPlayerTimes(id, name, s, e)
 	local raid, recording = findRaid(id)
 	local player = raid and name and raid.players[name]
 	if not player or not s then
-		return nil, "not in the raid, or no time"
+		return nil, L("not in the raid, or no time")
 	end
 	e = e or raidEnd(raid, recording)
 	if e < s then
-		return nil, "it ends before it starts"
+		return nil, L("it ends before it starts")
 	end
 	local open = recording and e >= now() - 120
 	player.segments = { { kind = "raid", s = s, e = e, closed = not open or nil } }
@@ -953,7 +954,7 @@ end
 function SoTRaid_EditBoss(id, boss, changes)
 	local raid, recording = findRaid(id)
 	if not raid then
-		return nil, "no raid"
+		return nil, L("no raid")
 	end
 	for i, entry in ipairs(raid.bosses) do
 		if entry == boss then
@@ -975,14 +976,14 @@ function SoTRaid_EditBoss(id, boss, changes)
 			return changed(raid, recording)
 		end
 	end
-	return nil, "no such kill"
+	return nil, L("no such kill")
 end
 
 -- changes = { removed, looter, source, t }
 function SoTRaid_EditLoot(id, item, changes)
 	local raid, recording = findRaid(id)
 	if not raid then
-		return nil, "no raid"
+		return nil, L("no raid")
 	end
 	for i, entry in ipairs(raid.loot) do
 		if entry == item then
@@ -1035,7 +1036,7 @@ end
 function SoTRaid_EditRaid(id, changes)
 	local raid, recording = findRaid(id)
 	if not raid then
-		return nil, "no raid"
+		return nil, L("no raid")
 	end
 	if changes.removed then
 		-- The recording too: stopped without saving anything of it.
