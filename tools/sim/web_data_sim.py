@@ -219,6 +219,7 @@ assert(#tip(7) == 0)
 local W = SoT.window
 for _, key in ipairs({ "me", "bis", "raids", "settings" }) do W:Show(key) assert(W.panels[key].visible) end
 assert(W.footer.text:find("Nothing from the website"))
+assert(W.tabs.me.standing.text:find("not from the website yet") and W.tabs.raids.coming[1][2].text == "Not from the website yet.")
 local T, Me, R, S = W.tabs.bis, W.tabs.me, W.tabs.raids, W.tabs.settings
 SlashCmdList.SOTBIS("")
 assert(W.current == "bis" and W.frame:IsShown() and T.empty.visible and not W.panels.me.visible)
@@ -251,7 +252,7 @@ SoTDB.chars = { characters = { ["Me Self"] = { updatedAt = clock - 90 } } }
 SoT.commands.me()
 assert(Me.name.text == "|cffc69b6dMe Self|r" and Me.standing.text:find("640") and Me.standing.text:find("2.29"), Me.standing.text)
 assert(Me.bisTitle.text == "BiS - Fury: 1 of 2" and Me.bar.value == 1, Me.bisTitle.text)
-assert(Me.missing[1].name.text:find("Helm") and Me.missing[1].side.text == "Vendor" and not Me.missing[2].visible)
+assert(Me.slots[1].side.text:find("have") and Me.slots[2].name.text:find("Helm") and Me.slots[2].side.text == "Vendor" and not Me.slots[3].visible)
 assert(Me.loot[2].side.text == "  Alt Self" and not Me.loot[3].visible and not Me.lootText.visible)
 assert(Me.saved.text:find("^Saved 1 min ago"), Me.saved.text)
 -- raids

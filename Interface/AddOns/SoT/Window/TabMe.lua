@@ -1,5 +1,5 @@
 -- My character: EP / GP and recent loot (the website's), how far its BiS
--- list is and what's missing, and when the addon last saved the character.
+-- list is slot by slot, and when the addon last saved the character.
 
 local _, SoT = ...
 local Window, Bis = SoT.window, SoT.bis
@@ -8,8 +8,8 @@ local Me = { title = "My character" }
 Window.tabs.me = Me
 
 local LEFT, RIGHT = 440, 460 -- the left column's width; where the right one starts
-local ROW = 24
-local MISSING, LOOT = 14, 10
+local ROW = 22
+local SLOTS, LOOT = 17, 10 -- the longest list has 17 items
 
 local function heading(panel, label, x, y)
 	local fs = Window.Text(panel, "GameFontNormal")
@@ -49,7 +49,7 @@ function Me:Create(panel)
 	back:SetAllPoints()
 	back:SetColorTexture(1, 1, 1, 0.08)
 	self.bar = bar
-	self.missing = rows(panel, MISSING, 0, -92, LEFT - 10, 200)
+	self.slots = rows(panel, SLOTS, 0, -92, LEFT - 10, 200)
 	self.bisText = Window.Text(panel, "GameFontDisable", LEFT - 10)
 	self.bisText:SetPoint("TOPLEFT", 0, -94)
 	self.bisText:SetWordWrap(true)
@@ -63,7 +63,6 @@ function Me:Create(panel)
 	self.loot = rows(panel, LOOT, RIGHT, -76, 410, 210)
 	self.lootText = Window.Text(panel, "GameFontDisable")
 	self.lootText:SetPoint("TOPLEFT", RIGHT, -78)
-	self.lootText:SetText("No loot yet.")
 
 	heading(panel, "Your character on the website", RIGHT, -336)
 	self.saved = Window.Text(panel, "GameFontHighlightSmall", 410)
@@ -77,7 +76,7 @@ end
 
 function Me:RefreshBis()
 	local list = Bis:MyList()
-	for _, row in ipairs(self.missing) do
+	for _, row in ipairs(self.slots) do
 		row:Hide()
 	end
 	self.more:SetText("")
@@ -88,27 +87,26 @@ function Me:RefreshBis()
 			or "No BiS lists from the website yet.")
 		return
 	end
-	local have, missing = 0, {}
-	for _, item in ipairs(list.items) do
+	local have = 0
+	for i, item in ipairs(list.items) do
 		local status = Bis:Mine(item.id)
 		if status == "has" then
 			have = have + 1
-		else
-			missing[#missing + 1] = { item = item, token = status == "token" }
+		end
+		local row = self.slots[i]
+		if row then
+			Window.FillItem(row, item)
+			row.side:SetText(status == "has" and "|cff1eff00have|r" or status == "token" and "|cffff9919token won|r"
+				or Window.From(item))
 		end
 	end
 	self.bisTitle:SetText(string.format("BiS - %s: %d of %d", list.spec, have, #list.items))
 	self.bar:SetMinMaxValues(0, math.max(#list.items, 1))
 	self.bar:SetValue(have)
 	self.bar:Show()
-	self.bisText:SetText(#missing == 0 and "You have the whole list." or "")
-	for i = 1, math.min(#missing, MISSING) do
-		local row, m = self.missing[i], missing[i]
-		Window.FillItem(row, m.item)
-		row.side:SetText(m.token and "|cffff9919token won|r" or Window.From(m.item))
-	end
-	if #missing > MISSING then
-		self.more:SetText("+" .. (#missing - MISSING) .. " more missing")
+	self.bisText:SetText("")
+	if #list.items > SLOTS then
+		self.more:SetText("+" .. (#list.items - SLOTS) .. " more")
 	end
 end
 
@@ -121,11 +119,14 @@ function Me:Refresh()
 	local s = epgp and epgp[name]
 	self.standing:SetText(type(s) == "table" and string.format("EP |cffffffff%d|r   GP |cffffffff%d|r   PR |cffffffff%s|r",
 		s.ep or 0, s.gp or 0, s.pr and string.format("%.2f", s.pr) or "-")
-		or "|cff888888EP / GP: link this character to your account on the website.|r")
+		or epgp and "|cff888888EP / GP: link this character to your account on the website.|r"
+		or "|cff888888EP / GP: not from the website yet.|r")
 
 	self:RefreshBis()
 
-	local loot = Window.Web("myLoot") or {}
+	local loot = Window.Web("myLoot")
+	self.lootText:SetText(loot and "No loot yet." or "Not from the website yet.")
+	loot = loot or {}
 	for i, row in ipairs(self.loot) do
 		local item = loot[i]
 		if item then

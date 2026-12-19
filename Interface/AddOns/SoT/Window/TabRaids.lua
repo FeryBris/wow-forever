@@ -67,7 +67,9 @@ local function when(t)
 end
 
 function Raids:RefreshComing()
-	local raids = Window.Web("raids") or {}
+	local raids = Window.Web("raids")
+	local empty = raids and "No raid planned." or "Not from the website yet."
+	raids = raids or {}
 	for i, line in ipairs(self.coming) do
 		local raid = raids[i]
 		if raid then
@@ -79,7 +81,7 @@ function Raids:RefreshComing()
 				.. (raid.answer and raid.character and ("  |cff888888" .. raid.character .. "|r") or ""))
 		else
 			for j, fs in ipairs(line) do
-				fs:SetText(i == 1 and j == 1 and "No raid planned." or "")
+				fs:SetText(i == 1 and j == 2 and empty or "")
 			end
 		end
 	end
