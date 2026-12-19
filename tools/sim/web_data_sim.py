@@ -292,7 +292,7 @@ SoT_WebData.myEpgp = { ["Me Self"] = { ep = 640, gp = 180, pr = 2.29 } }
 SoT_WebData.myLoot = { { character = "Me Self", id = 5, name = "Ring", at = clock }, { character = "Alt Self", name = "Old" } }
 SoTDB.chars = { characters = { ["Me Self"] = { updatedAt = clock - 90 } } }
 SoT.commands.me()
-assert(Me.name.text == "|cffc69b6dMe Self|r" and Me.standing.text:find("640") and Me.standing.text:find("2.29"), Me.standing.text)
+assert(Me.name.text == "|cffc69b6dMe Self|r" and Me.standing.text:find("EP |cff4de64d640|r") and Me.standing.text:find("PR |cffffd1002.29|r"), Me.standing.text)
 assert(Me.bisTitle.text:find("InnerRage.*|t BiS %- Fury: 1 of 2$") and Me.bar.value == 1, Me.bisTitle.text)
 assert(Me.slots[1].side.text:find("In bank") and Me.slots[2].name.text:find("Helm") and Me.slots[2].side.text == "Vendor" and not Me.slots[3].visible)
 assert(Me.loot[2].side.text == "  Alt Self" and not Me.loot[3].visible and not Me.lootText.visible)

@@ -12,6 +12,16 @@ local ROW = 22
 local WHOLE = 110 -- the Whole list button
 local SLOTS, LOOT = 17, 10 -- the longest list has 17 items
 
+-- As in SoT_EPGP's standings (TabEPGP.lua).
+local EP_COLOR, GP_COLOR, PR_COLOR, NEGATIVE = "|cff4de64d", "|cffff8c33", "|cffffd100", "|cffff4d4d"
+
+local function amount(label, format, value, color)
+	if not value then
+		return label .. " |cff888888-|r"
+	end
+	return label .. " " .. (value < 0 and NEGATIVE or color) .. string.format(format, value) .. "|r"
+end
+
 local function heading(panel, label, x, y)
 	local fs = Window.Text(panel, "GameFontNormal")
 	fs:SetPoint("TOPLEFT", x, y)
@@ -221,8 +231,8 @@ function Me:Refresh()
 
 	local epgp = Window.Web("myEpgp")
 	local s = epgp and epgp[name]
-	self.standing:SetText(type(s) == "table" and string.format("EP |cffffffff%d|r   GP |cffffffff%d|r   PR |cffffffff%s|r",
-		s.ep or 0, s.gp or 0, s.pr and string.format("%.2f", s.pr) or "-")
+	self.standing:SetText(type(s) == "table" and table.concat({ amount("EP", "%d", s.ep or 0, EP_COLOR),
+		amount("GP", "%d", s.gp or 0, GP_COLOR), amount("PR", "%.2f", s.pr, PR_COLOR) }, "   ")
 		or epgp and "|cff888888Link this character to your account on the website.|r"
 		or "|cff888888Not from the website yet.|r")
 
