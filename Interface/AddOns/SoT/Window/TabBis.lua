@@ -8,7 +8,7 @@
 --
 -- Sub-tabs Guild | Wowhead | Mine. Wowhead: SoT_WebData.wowheadLists has the Wowhead guides' lists, to
 -- look at only: { id, slot, name, source, rank, alts = { { id, name, source,
--- rank } } } - the slot's top pick, hover for the next ones. Tooltips, My
+-- rank } } } - the slot's top pick, the next ones as icons on the right. Tooltips, My
 -- character and the council's Wants stay with the guild's lists.
 --
 -- Mine: the lists the player made (Own.lua), a button each where the classes
@@ -46,6 +46,9 @@ local COLUMNS = {
 	enchant = { 614, 150 },
 	status = { 770, 100 },
 }
+-- Wowhead: a short rank, then the slot's next items as icons; with more than
+-- ALTS of them the last place says how many (the row's tooltip names them all).
+local RANK_WIDTH, ALTS_X, ALT_SIZE, ALTS = 60, 676, 20, 9
 
 local function lists()
 	local data = SoT_WebData
@@ -143,6 +146,9 @@ function Tab:Row(i)
 	row.source = cell(row, "GameFontHighlightSmall", "source")
 	row.enchant = cell(row, "GameFontDisableSmall", "enchant")
 	row.status = cell(row, "GameFontNormalSmall", "status")
+	row.alts = {}
+	row.moreAlts = Window.Text(row, "GameFontDisableSmall")
+	row.moreAlts:SetPoint("LEFT", ALTS_X + (ALTS - 1) * ALT_SIZE + 2, 0)
 	row.picked = row:CreateTexture(nil, "BACKGROUND")
 	row.picked:SetAllPoints()
 	row.picked:SetColorTexture(1, 0.82, 0, 0.12)
@@ -174,6 +180,26 @@ local function statusText(status, itemID)
 	return status == "has" and Window.HasText(itemID) or STATUS[status] or ""
 end
 
+function Tab:FillAlts(row, alts)
+	alts = type(alts) == "table" and alts or {}
+	local count = #alts > ALTS and ALTS - 1 or #alts
+	for i = 1, math.max(count, #row.alts) do
+		local icon = row.alts[i]
+		if not icon then
+			icon = Window.ItemRow(row, ALT_SIZE, ROW_HEIGHT, 1)
+			icon:SetPoint("LEFT", ALTS_X + (i - 1) * ALT_SIZE, 0)
+			row.alts[i] = icon
+		end
+		if i <= count then
+			Window.FillItem(icon, alts[i])
+		else
+			icon.item = nil
+			icon:Hide()
+		end
+	end
+	row.moreAlts:SetText(#alts > count and "+" .. #alts - count or "")
+end
+
 function Tab:FillRow(row, item, mine)
 	Window.FillItem(row, item)
 	row.slot:SetText(item.slot or "")
@@ -181,10 +207,12 @@ function Tab:FillRow(row, item, mine)
 	local mark = mine and Window.EnchantMark(item) or ""
 	row.enchant:SetText(mark .. (mark ~= "" and " " or "") .. (item.enchant or ""))
 	row.status:SetText(mine and statusText(Bis:Status(item.id), item.id) or "")
-	if self.source == "wowheadLists" then
+	local wowhead = self.source == "wowheadLists"
+	row.enchant:SetWidth(wowhead and RANK_WIDTH or COLUMNS.enchant[2])
+	if wowhead then
 		row.enchant:SetText(item.rank or "")
-		row.status:SetText(type(item.alts) == "table" and "|cff888888+" .. #item.alts .. " more|r" or "")
 	end
+	self:FillAlts(row, wowhead and item.alts)
 end
 
 function Tab:Select(list)
@@ -333,6 +361,7 @@ function Tab:RefreshMine()
 			row.source:SetText("")
 			row.enchant:SetText("")
 			row.status:SetText("")
+			self:FillAlts(row)
 			row:Show()
 		end
 		row.remove:SetShown(item.id ~= nil)

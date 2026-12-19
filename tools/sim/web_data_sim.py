@@ -295,10 +295,14 @@ SoT_WebData.wowheadLists = { { class = "Warrior", spec = "Arms", tree = "Arms", 
 T.list = { class = "Warrior", spec = "Fury 2H", tree = "Fury" }
 T.sourceButtons[2].scripts.OnClick()
 assert(T.list == SoT_WebData.wowheadLists[2] and not T.header.text:find("your list"))
-assert(T.rows[1].enchant.text == "BiS" and T.rows[1].status.text:find("%+12 more") and not T.rows[2].visible)
+assert(T.rows[1].enchant.text == "BiS" and T.rows[1].moreAlts.text == "+4" and #T.rows[1].alts == 8 and T.rows[1].alts[8].item.id == 108 and not T.rows[2].visible)
 GameTooltip.lines = {}; T.rows[1].scripts.OnEnter(T.rows[1])
-assert(#GameTooltip.lines == 14 and GameTooltip.lines[4]:find("Alt 1|r.*Good.*Boss") and GameTooltip.lines[14] == "+2 more", table.concat(GameTooltip.lines, "~"))
-T:OpenOwn(); assert(T.source == "bisLists" and T.list.spec == "Fury" and T.header.text:find("your list"))
+assert(#GameTooltip.lines == 15 and GameTooltip.lines[4]:find("Alt 1|r.*Good.*Boss") and GameTooltip.lines[15]:find("Alt 12"), table.concat(GameTooltip.lines, "~"))
+GameTooltip.lines = {}; T.rows[1].alts[2].scripts.OnEnter(T.rows[1].alts[2])
+assert(table.concat(GameTooltip.lines, "~") == "From: Boss~Wowhead: Good")
+for i = 1, 3 do many[#many] = nil end; W:Refresh()
+assert(T.rows[1].alts[9].visible and T.rows[1].moreAlts.text == "")
+T:OpenOwn(); assert(not T.rows[1].alts[1].visible); assert(T.source == "bisLists" and T.list.spec == "Fury" and T.header.text:find("your list"))
 -- Mine: empty, filled by name, ID, link and drag; the newer edit wins
 local Own = SoT.own
 SoT_WebData.bisLists[2].items[1].key = "ring"; SoT_WebData.bisLists[2].items[2].key = "head"

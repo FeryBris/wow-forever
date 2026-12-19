@@ -123,7 +123,7 @@ function Window.ItemName(item)
 	return (color and color.hex or "|cffffffff") .. (name or item.name or "?") .. "|r"
 end
 
-local MAX_ALTS = 10
+local MAX_ALTS = 25
 
 local function showTooltip(row)
 	local item = row.item
@@ -198,7 +198,9 @@ function Window.FillItem(row, item)
 	end
 	local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
 	row.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-	row.name:SetText((color and color.hex or "|cffffffff") .. (name or item.name or "?") .. "|r")
+	if row.name then -- none: just an icon
+		row.name:SetText((color and color.hex or "|cffffffff") .. (name or item.name or "?") .. "|r")
+	end
 	row:Show()
 end
 
