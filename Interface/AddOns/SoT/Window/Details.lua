@@ -1,4 +1,4 @@
--- How to get an item: a small panel beside the window, opened by a click on an
+-- How to get an item: a small panel at the mouse, opened by a click on an
 -- item in the lists. The list's own "Boss - Raid", and from QuestieDB (Questie's
 -- database, when installed) the quest, vendor or creature with its place.
 -- Hover a quest: its tooltip. Click a line with a place: the map with a pin.
@@ -242,9 +242,12 @@ function Details:Create()
 	local frame = CreateFrame("Frame", nil, Window.frame, "BackdropTemplate")
 	frame:SetWidth(WIDTH)
 	frame:SetFrameStrata("DIALOG")
-	frame:SetClampedToScreen(true) -- no room beside the window: over its edge
-	frame:SetPoint("TOPLEFT", Window.frame, "TOPRIGHT", 4, -20)
+	frame:SetClampedToScreen(true)
 	frame:EnableMouse(true)
+	frame:SetMovable(true)
+	frame:RegisterForDrag("LeftButton")
+	frame:SetScript("OnDragStart", frame.StartMoving)
+	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
 	frame:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 		edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
 	frame:SetBackdropColor(0.05, 0.05, 0.05, 0.97)
@@ -294,6 +297,14 @@ function Details:Refresh()
 	self.frame:SetHeight(62 + #lines * LINE + 28)
 end
 
+-- Beside the mouse, not under it: a second click still reaches the item.
+local function toCursor(frame)
+	local x, y = GetCursorPosition()
+	local scale = frame:GetEffectiveScale()
+	frame:ClearAllPoints()
+	frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale + 16, y / scale - 8)
+end
+
 -- The same item again closes it.
 function Details:Toggle(item)
 	if not self.frame then
@@ -304,6 +315,8 @@ function Details:Toggle(item)
 		return
 	end
 	self.item = item
+	GameTooltip:Hide() -- it would lie over the panel
+	toCursor(self.frame)
 	self.frame:Show()
 	self:Refresh()
 end

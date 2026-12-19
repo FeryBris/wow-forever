@@ -175,6 +175,7 @@ L.execute(r'''
 shown = {}
 local M = {}
 function M:SetText(t) self.text = t end
+function M:GetEffectiveScale() return 2 end
 function M:OverrideText(t) self.text = t end
 -- a dropdown: fills at once, then at every Open(), which returns its radios
 function M:SetupMenu(f) self.Open = function(d) local out = {} f(d, { SetMinimumWidth = function() end, CreateRadio = function(_, t, on, pick) out[#out + 1] = { t = t, on = on(), pick = pick } end }) return out end self:Open() end
@@ -270,6 +271,7 @@ T.rows[2].scripts.OnEnter(T.rows[2])
 assert(table.concat(GameTooltip.lines, "|") == "From: Vendor|Token: Tok|Enchant: Ench|Click: how to get it|Right-click: add it to your list")
 T.rows[1].scripts.OnClick(T.rows[1]); assert(linked == "|Hitem:5|h")
 -- a click: how to get it, without Questie, then with it
+function GetCursorPosition() return 300, 400 end
 local D, shift = SoT.details, IsModifiedClick; IsModifiedClick = function() return false end
 UnitRace = UnitRace or function() return "Orc", "Orc", 2 end; UnitFactionGroup = UnitFactionGroup or function() return "Horde" end
 C_QuestLog = C_QuestLog or {}; C_QuestLog.IsQuestFlaggedCompleted = function() return false end; C_QuestLog.IsOnQuest = function() return true end
