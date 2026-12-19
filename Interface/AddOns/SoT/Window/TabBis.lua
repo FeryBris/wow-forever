@@ -6,10 +6,13 @@
 -- in the sheet's order. Opens on this character's own list (myBis), else its
 -- class's first.
 --
--- Sub-tabs Guild | Wowhead | Mine. Wowhead: SoT_WebData.wowheadLists has the Wowhead guides' lists, to
--- look at only: { id, slot, name, source, rank, alts = { { id, name, source,
--- rank } } } - the slot's top pick, the next ones as icons on the right. Tooltips, My
--- character and the council's Wants stay with the guild's lists.
+-- Sub-tabs: Guild, other people's lists (the Wowhead guides, foreverbis.net,
+-- wowforever.be), Mine. SoT_WebData.guideLists has theirs, to look at only:
+-- { source, phase (0: pre-raid), class, spec, tree, items = { { id, slot, key,
+-- rank, alts = { { id, rank } } } } } - the slot's top pick, the next ones as
+-- icons on the right; guideItems[id] = { name, source }. The button on the
+-- right picks the phase. Tooltips, My character and the council's Wants stay
+-- with the guild's lists.
 --
 -- Mine: the lists the player made (Own.lua), a button each where the classes
 -- are, a row a slot. Click a slot, then type a name or ID, shift-click an item
@@ -32,10 +35,16 @@ local WIDTH = Window.WIDTH - 2 * Window.PAD
 local CLASSES, SPECS, TITLE, TOP = 28, 54, 84, 108
 local ROW_HEIGHT = 22 -- 18 rows at most (Wowhead's)
 local LIST_WIDTH = 136
--- Whose lists: SoT_WebData's key and the button's label.
-local SOURCES = { { key = "bisLists", label = "Guild" }, { key = "wowheadLists", label = "Wowhead" },
+-- Whose lists; `guide`: other people's (SoT_WebData.guideLists' source).
+local SOURCES = { { key = "bisLists", label = "Guild" }, { key = "wowhead", label = "Wowhead", guide = true },
+	{ key = "foreverbis", label = "ForeverBiS.net", guide = true }, { key = "wowforever", label = "wowforever.be", guide = true },
 	{ key = "mine", label = "Mine" } }
+local GUIDES = {}
+for _, source in ipairs(SOURCES) do
+	GUIDES[source.key] = source.guide and source.label or nil
+end
 local RESULTS = 8
+local ARROW = " |TInterface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up:16:16:0:0:32:32:6:26:6:26|t"
 Tab.source = "bisLists"
 local LIST_BUTTONS = 6
 -- x and width of the columns
@@ -46,14 +55,69 @@ local COLUMNS = {
 	enchant = { 614, 308 },
 	status = { 930, 100 },
 }
--- Wowhead: the slot's next items as icons (ranks are in the tooltips); with more than
+-- The guides: the slot's next items as icons (ranks are in the tooltips); with more than
 -- ALTS of them the last place says how many (the row's tooltip names them all).
 local ALTS_X, ALT_SIZE, ALTS = 614, 20, 21
 
+-- A guide's lists, their items with name and source; put together when first
+-- looked at (SoT_WebData only changes at /reload).
+local guides, guidesOf = {}, nil
+local function guideLists(source)
+	local data = SoT_WebData
+	if guidesOf ~= data.guideLists then
+		guides, guidesOf = {}, data.guideLists
+	end
+	if guides[source] then
+		return guides[source]
+	end
+	local known, out = type(data.guideItems) == "table" and data.guideItems or {}, {}
+	local function tell(item)
+		local info = known[item.id] or {}
+		item.name, item.source = info.name, info.source
+	end
+	for _, list in ipairs(type(data.guideLists) == "table" and data.guideLists or {}) do
+		if list.source == source then
+			for _, item in ipairs(list.items or {}) do
+				tell(item)
+				for _, alt in ipairs(type(item.alts) == "table" and item.alts or {}) do
+					tell(alt)
+				end
+			end
+			out[#out + 1] = list
+		end
+	end
+	guides[source] = out
+	return out
+end
+
 local function lists()
 	local data = SoT_WebData
-	local t = type(data) == "table" and data[Tab.source]
+	if type(data) ~= "table" then
+		return {}
+	end
+	if GUIDES[Tab.source] then
+		return guideLists(Tab.source)
+	end
+	local t = data[Tab.source]
 	return type(t) == "table" and t or {}
+end
+
+local function phaseLabel(phase)
+	return phase == 0 and "Pre-raid" or "Phase " .. phase
+end
+
+-- The phases a guide has a list of this spec for, the newest first.
+local function phasesOf(list)
+	local out = {}
+	for _, other in ipairs(list and GUIDES[Tab.source] and lists() or {}) do
+		if other.class == list.class and other.spec == list.spec then
+			out[#out + 1] = other.phase or 0
+		end
+	end
+	table.sort(out, function(a, b)
+		return a > b
+	end)
+	return out
 end
 
 local function classesOf()
@@ -68,11 +132,18 @@ local function classesOf()
 	return out
 end
 
+-- One list a spec: the phase picked (SoTDB.bisPhase), else the newest it has.
 local function listsOf(class)
-	local out = {}
+	local out, at = {}, {}
 	for _, list in ipairs(lists()) do
 		if list.class == class then
-			out[#out + 1] = list
+			local i = at[list.spec]
+			if not i then
+				out[#out + 1] = list
+				at[list.spec] = #out
+			elseif out[i].phase ~= SoTDB.bisPhase and (list.phase == SoTDB.bisPhase or (list.phase or 0) > (out[i].phase or 0)) then
+				out[i] = list
+			end
 		end
 	end
 	return out
@@ -93,7 +164,8 @@ function Tab:Default()
 			first = list
 		end
 	end
-	return first or lists()[1]
+	first = first or lists()[1]
+	return first and listsOf(first.class)[1]
 end
 
 -- The item on the cursor into the own list; true when there was one.
@@ -208,11 +280,40 @@ function Tab:FillRow(row, item, mine)
 	local mark = mine and Window.EnchantMark(item) or ""
 	row.enchant:SetText(mark .. (mark ~= "" and " " or "") .. (item.enchant or ""))
 	row.status:SetText(mine and statusText(Bis:Status(item.id), item.id) or "")
-	local wowhead = self.source == "wowheadLists"
-	if wowhead then
+	local guide = GUIDES[self.source] ~= nil
+	if guide then
 		row.enchant:SetText("") -- the icons' place
 	end
-	self:FillAlts(row, wowhead and item.alts)
+	self:FillAlts(row, guide and item.alts)
+end
+
+-- The same spec's list of that phase, kept for the other specs and sources.
+-- The newest one isn't kept: the next phase then opens by itself.
+function Tab:SetPhase(phase)
+	SoTDB.bisPhase = phase ~= phasesOf(self.list)[1] and phase or nil
+	for _, list in ipairs(self.list and listsOf(self.list.class) or {}) do
+		if list.spec == self.list.spec then
+			self.list = list
+			break
+		end
+	end
+	self:Refresh()
+end
+
+-- The phase button's list.
+function Tab:PhaseMenu(button)
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then
+		return
+	end
+	MenuUtil.CreateContextMenu(button, function(_, root)
+		for _, phase in ipairs(phasesOf(Tab.list)) do
+			root:CreateRadio(phaseLabel(phase), function()
+				return (Tab.list.phase or 0) == phase
+			end, function()
+				Tab:SetPhase(phase)
+			end)
+		end
+	end)
 end
 
 function Tab:Select(list)
@@ -390,6 +491,7 @@ function Tab:Refresh()
 		end
 		self.empty:Hide()
 		self.copy:Hide()
+		self.phase:Hide()
 		self:RefreshMine()
 		return
 	end
@@ -403,6 +505,8 @@ function Tab:Refresh()
 	self.list = self.list or self:Default()
 	local list = self.list
 	self.copy:SetShown(list ~= nil and Bis.ClassFile(list.class) == Bis.PlayerClass())
+	self.phase:SetShown(list ~= nil and GUIDES[self.source] ~= nil)
+	self.phase:SetText(list and phaseLabel(list.phase or 0) .. ARROW or "")
 	local mine = list and isMine(list)
 	-- Every guild list of the class (a second spec's) says what the character has.
 	local own = list and self.source == "bisLists" and Bis.ClassFile(list.class) == Bis.PlayerClass()
@@ -411,7 +515,7 @@ function Tab:Refresh()
 		have = have + (Bis:Status(item.id) == "has" and 1 or 0)
 	end
 	self.empty:SetShown(not list)
-	self.empty:SetText((self.source == "wowheadLists" and "No Wowhead lists from the website yet" or "No lists yet")
+	self.empty:SetText((GUIDES[self.source] and "No " .. GUIDES[self.source] .. " lists from the website yet" or "No lists yet")
 		.. ": open SoT Companion, then /reload.")
 	for _, b in ipairs(self.sourceButtons) do
 		b:SetActive(b.source == self.source)
@@ -511,7 +615,7 @@ function Tab:CreateEntry(panel)
 	hint:SetPoint("TOPLEFT", 320, 2)
 	hint:SetWordWrap(true)
 	hint:SetText("Type a name or item ID, shift-click an item into the box or drag it here. Click a slot first to choose which one. "
-		.. "Names find what is on the Guild and Wowhead lists.")
+		.. "Names find what is on the other lists.")
 
 	local box = CreateFrame("Frame", nil, entry)
 	box:SetPoint("TOPLEFT", 0, -24)
@@ -607,16 +711,18 @@ function Tab:Create(panel)
 	self.header:SetPoint("TOPLEFT", 0, -TITLE)
 	self.sourceButtons = {}
 	for i, source in ipairs(SOURCES) do
-		local b = Window.SubTab(panel, 90, source.label, function()
+		local b = Window.SubTab(panel, 110, source.label, function()
 			Tab:SetSource(source.key)
 		end)
-		b:SetPoint("TOPLEFT", (i - 1) * 92, 0)
+		b:SetPoint("TOPLEFT", (i - 1) * 112, 0)
 		b.source = source.key
 		self.sourceButtons[i] = b
 	end
 	Window.SubRule(panel)
 	self.copy = Window.Button(panel, 110, "Copy to Mine", function()
-		local uid, why = Own:Copy(Tab.list, Tab.list.spec .. (Tab.source == "wowheadLists" and " (Wowhead)" or ""))
+		local guide = GUIDES[Tab.source]
+		local uid, why = Own:Copy(Tab.list, Tab.list.spec .. (guide and ((Tab.list.phase or 0) == 0 and " Pre-raid" or "")
+			.. " (" .. guide .. ")" or ""))
 		if not uid then
 			SoT.Print(why)
 			return
@@ -625,6 +731,10 @@ function Tab:Create(panel)
 		Tab:PickOwn(uid)
 	end)
 	self.copy:SetPoint("TOPRIGHT", 0, 3)
+	self.phase = Window.Button(panel, 110, nil, function(button)
+		Tab:PhaseMenu(button)
+	end)
+	self.phase:SetPoint("TOPRIGHT", -114, 3)
 	self:CreateOwnTools(panel)
 	self:CreateEntry(panel)
 	self.empty = Window.Text(panel)

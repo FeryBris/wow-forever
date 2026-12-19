@@ -179,7 +179,7 @@ local function showTooltip(row)
 		end
 	end
 	extra("", item.note)
-	extra("Wowhead: ", item.rank)
+	extra("Rank: ", item.rank)
 	local alts = type(item.alts) == "table" and item.alts or {}
 	if #alts > 0 then
 		GameTooltip:AddLine("Next on the list:", 1, 0.82, 0)

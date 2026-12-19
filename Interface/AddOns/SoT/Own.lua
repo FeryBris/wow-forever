@@ -270,14 +270,23 @@ local function known()
 				token = item.token, enchant = item.enchant, own = own }
 		end
 	end
+	-- The guides' lists only have IDs; guideItems says what they are.
+	local guideItems = type(data.guideItems) == "table" and data.guideItems or {}
+	local function addGuide(item, key, own)
+		local info = guideItems[item.id]
+		if info then
+			add({ id = item.id, name = info.name, source = info.source }, key, own)
+		end
+	end
 	for _, own in ipairs({ true, false }) do
-		for _, source in ipairs({ "bisLists", "wowheadLists" }) do
+		for _, source in ipairs({ "bisLists", "guideLists" }) do
+			local put = source == "guideLists" and addGuide or add
 			for _, list in ipairs(type(data[source]) == "table" and data[source] or {}) do
 				if (Bis.ClassFile(list.class) == class) == own then
 					for _, item in ipairs(list.items or {}) do
-						add(item, item.key, own)
+						put(item, item.key, own)
 						for _, alt in ipairs(type(item.alts) == "table" and item.alts or {}) do
-							add(alt, item.key, own)
+							put(alt, item.key, own)
 						end
 					end
 				end
@@ -465,7 +474,7 @@ function Own:Add(uid, id, picked)
 	return key, uid
 end
 
--- A new list from a guild or Wowhead one: its first item of each slot (two
+-- A new list from the guild's or a guide's one: its first item of each slot (two
 -- rings and trinkets). Returns its uid, or nil and why not.
 function Own:Copy(list, name)
 	local bySlot = {}

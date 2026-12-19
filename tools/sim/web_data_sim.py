@@ -292,27 +292,38 @@ worn[1] = nil; assert(hover():find("Nothing worn"))
 SoT_WebData.bisLists[1].tree = "Arms"; SoT_WebData.bisLists[2].tree = "Fury"
 SoT.commands.bis("warr"); T:Select(SoT_WebData.bisLists[2])
 T.sourceButtons[2].scripts.OnClick(); assert(T.empty.visible and T.header.text == "" and not T.rows[1].visible)
-T.sourceButtons[1].scripts.OnClick(); assert(T.list.spec == "Fury")
-local many = {} for i = 1, 24 do many[i] = { id = 100 + i, name = "Alt " .. i, rank = "Good", source = "Boss" } end
-SoT_WebData.wowheadLists = { { class = "Warrior", spec = "Arms", tree = "Arms", items = {} },
-  { class = "Warrior", spec = "Fury", tree = "Fury", items = { { id = 5, slot = "Ring", name = "Ring", rank = "BiS", source = "Boss", alts = many } } } }
+T.sourceButtons[1].scripts.OnClick(); assert(T.list.spec == "Fury" and not T.phase.visible)
+local many = {} for i = 1, 24 do many[i] = { id = 100 + i, rank = "Good" } end
+SoT_WebData.guideItems = { [5] = { name = "Ring", source = "Boss" }, [8] = { name = "Axe" } } for i = 1, 24 do SoT_WebData.guideItems[100 + i] = { name = "Alt " .. i, source = "Boss" } end
+SoT_WebData.guideLists = { { source = "wowhead", phase = 0, class = "Warrior", spec = "Arms", tree = "Arms", items = {} },
+  { source = "wowhead", phase = 1, class = "Warrior", spec = "Fury", tree = "Fury", items = { { id = 5, slot = "Ring", rank = "BiS", alts = many } } },
+  { source = "wowhead", phase = 0, class = "Warrior", spec = "Fury", tree = "Fury", items = { { id = 8, slot = "Main Hand", key = "mainHand" } } },
+  { source = "wowforever", phase = 0, class = "Warrior", spec = "Fury", tree = "Fury", items = { { id = 5, slot = "Ring" } } } }
 T.list = { class = "Warrior", spec = "Fury 2H", tree = "Fury" }
 T.sourceButtons[2].scripts.OnClick()
-assert(T.list == SoT_WebData.wowheadLists[2] and not T.header.text:find("your list"))
+assert(T.list == SoT_WebData.guideLists[2] and not T.header.text:find("your list"))
 assert(T.rows[1].enchant.text == "" and T.rows[1].moreAlts.text == "+4" and #T.rows[1].alts == 20 and T.rows[1].alts[20].item.id == 120 and not T.rows[2].visible)
 GameTooltip.lines = {}; T.rows[1].scripts.OnEnter(T.rows[1])
 assert(#GameTooltip.lines == 29 and GameTooltip.lines[5]:find("Alt 1|r.*Good.*Boss") and GameTooltip.lines[28]:find("Alt 24"), table.concat(GameTooltip.lines, "~"))
 GameTooltip.lines = {}; T.rows[1].alts[2].scripts.OnEnter(T.rows[1].alts[2])
-assert(table.concat(GameTooltip.lines, "~") == "From: Boss~Wowhead: Good")
+assert(table.concat(GameTooltip.lines, "~") == "From: Boss~Rank: Good")
 for i = 1, 3 do many[#many] = nil end; W:Refresh()
 assert(T.rows[1].alts[21].visible and T.rows[1].moreAlts.text == "")
+-- the phase: a menu of what the spec has, kept for the next source
+local radios; MenuUtil = { CreateContextMenu = function(_, fill) radios = {}; fill(nil, { CreateRadio = function(_, t, on, pick) radios[#radios + 1] = { t = t, on = on(), pick = pick } end }) end }
+assert(T.phase.visible and T.phase.text:find("^Phase 1 ")); T.phase.scripts.OnClick(T.phase)
+assert(#radios == 2 and radios[1].t == "Phase 1" and radios[1].on and radios[2].t == "Pre-raid" and not radios[2].on)
+radios[2].pick(); assert(T.list == SoT_WebData.guideLists[3] and T.phase.text:find("^Pre%-raid") and T.rows[1].item.name == "Axe" and #T.listButtons == 2)
+assert(SoTDB.bisPhase == 0); radios[1].pick(); assert(SoTDB.bisPhase == nil and T.list == SoT_WebData.guideLists[2])
+SoTDB.bisPhase = 1; T.sourceButtons[4].scripts.OnClick(); assert(T.list == SoT_WebData.guideLists[4] and T.phase.text:find("^Pre%-raid"))  -- no Phase 1 there
+T.sourceButtons[3].scripts.OnClick(); assert(T.empty.visible and T.empty.text:find("ForeverBiS.net") and not T.phase.visible); SoTDB.bisPhase = nil; MenuUtil = nil
 T:OpenOwn(); assert(not T.rows[1].alts[1].visible); assert(T.source == "bisLists" and T.list.spec == "Fury" and T.header.text:find("your list"))
 -- Mine: empty, filled by name, ID, link and drag; the newer edit wins
 local Own = SoT.own
 SoT_WebData.bisLists[2].items[1].key = "ring"; SoT_WebData.bisLists[2].items[2].key = "head"
 local function open() return T:OwnList().uid end
 assert(#Own:Lists() == 0 and Own:List() == nil and Own:Export() == nil and T.copy.visible)
-T.sourceButtons[3].scripts.OnClick()
+T.sourceButtons[5].scripts.OnClick()
 assert(T.source == "mine" and T.entry.visible and not T.classButtons[1].visible and not T.copy.visible)
 assert(T.header.text:find("^No list of your own") and T.ownButtons[1].text == "+ New list" and not T.delete.visible)
 assert(#T.rows >= 17 and T.rows[17].visible and T.rows[1].name.text:find("Empty") and not T.rows[1].remove.visible)
@@ -356,7 +367,7 @@ T.copy.scripts.OnClick(); assert(T.source == "mine" and T.header.text:find("^Fur
 local fury = open()
 local slots, filled = Own:Slots(fury); assert(filled == 2 and slots[1].id == 6 and slots[11].id == 5 and not slots[12].id)
 assert(tip(6)[1] == "On your lists My list, Fury: you need it", tip(6)[1])
-T:SetSource("wowheadLists"); T.list.items[1].key = "ring"; T:Refresh(); T.copy.scripts.OnClick(); assert(T.header.text:find("^Fury %(Wowhead%)") and #Own:Lists() == 3)
+T:SetSource("wowhead"); T.list.items[1].key = "ring"; T:Refresh(); T.copy.scripts.OnClick(); assert(T.header.text:find("^Fury %(Wowhead%)") and #Own:Lists() == 3)
 -- right-click: a line a list, what it replaces, a new one
 local menu
 MenuUtil = { CreateContextMenu = function(_, fill)
