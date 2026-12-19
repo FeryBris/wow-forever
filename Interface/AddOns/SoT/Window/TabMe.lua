@@ -1,5 +1,5 @@
 -- My character: how far its BiS list (the guild's, or one the player made) is,
--- slot by slot, and the other gear for it in the bags and the bank. EPGP, loot and saving it for the website: the Guild tab.
+-- slot by slot, and the other gear for it, worn, in the bags and the bank. EPGP, loot and saving it for the website: the Guild tab.
 
 local _, SoT = ...
 local Window, Bis = SoT.window, SoT.bis

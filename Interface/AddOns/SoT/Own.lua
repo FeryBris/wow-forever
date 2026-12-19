@@ -619,8 +619,24 @@ local function saveBank()
 	SoTDB.bankGear[name] = gearIn(tabs.CharacterBankTab_1, last)
 end
 
--- { head = { { id, level, where = "bags" | "bank" } }, ring = ... }: what the
--- character could wear there instead, the highest item level first.
+-- What the character wears: { { id, level, only } }; `only`: the one hand a
+-- one-handed weapon is in.
+local function wornGear()
+	local out = {}
+	for slot = 1, 18 do
+		local link = slot ~= 4 and GetInventoryItemLink("player", slot) -- 4: the shirt
+		local id = link and not SoT.raid.IsSecret(link) and tonumber(link:match("item:(%d+)"))
+		if id then
+			local level = C_Item.GetDetailedItemLevelInfo and C_Item.GetDetailedItemLevelInfo(link)
+			out[#out + 1] = { id = id, level = level or 0, only = slot == 16 and "mainHand" or slot == 17 and "offHand" or nil }
+		end
+	end
+	return out
+end
+
+-- { head = { { id, level, where = "equipped" | "bags" | "bank" } }, ring = ... }:
+-- the character's gear for each slot, the highest item level first - what is
+-- worn too, at its place, so swapping an item doesn't move the others.
 function Own:Gear()
 	local out, seen, name = {}, {}, me()
 	local function add(items, where)
@@ -629,7 +645,7 @@ function Own:Gear()
 			for _, key in ipairs(not seen[item.id] and FITS[equipLoc] or {}) do
 				local slot = key:match("^%a+")
 				local twice = key:match("2$") or equipLoc == "INVTYPE_2HWEAPON" and key == "offHand"
-				if not twice then
+				if not twice and (not item.only or item.only == slot) then
 					out[slot] = out[slot] or {}
 					table.insert(out[slot], { id = item.id, level = item.level, where = where })
 				end
@@ -637,6 +653,7 @@ function Own:Gear()
 			seen[item.id] = true
 		end
 	end
+	add(wornGear(), "equipped")
 	add(gearIn(0, 4), "bags")
 	add(name and SoTDB.bankGear and SoTDB.bankGear[name], "bank")
 	for _, items in pairs(out) do

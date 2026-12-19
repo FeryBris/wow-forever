@@ -420,7 +420,7 @@ do
   Enum = Enum or {}; Enum.BagIndex = { CharacterBankTab_1 = 6, CharacterBankTab_2 = 7 }
   C_Container.GetContainerNumSlots = function(b) return (b == 0 or b == 7) and 2 or 0 end
   C_Container.GetContainerItemInfo = function(b, s) return b == 0 and bagsNow[s] or b == 7 and bankNow[s] or nil end
-  C_Item.GetDetailedItemLevelInfo = function(id) return id end
+  C_Item.GetDetailedItemLevelInfo = function(id) return tonumber(id) or tonumber(id:match("item:(%d+)")) end
   local g = Own:Gear(); assert(#g.head == 1 and g.head[1].id == 30 and not g.ring)
   bankFrame.scripts.OnEvent(bankFrame, "BAG_UPDATE_DELAYED"); assert(not SoTDB.bankGear)
   bankFrame.scripts.OnEvent(bankFrame, "BANKFRAME_OPENED"); bankFrame.scripts.OnEvent(bankFrame, "BANKFRAME_CLOSED"); bankNow = {}
@@ -428,6 +428,9 @@ do
   g = Own:Gear(); assert(#g.head == 2 and g.head[1].id == 31 and g.head[1].where == "bank" and g.head[2].where == "bags" and #g.ring == 1)
   W:Refresh(); local head; for _, r in ipairs(Me.slots) do if r.item and r.item.key == "head" then head = r end end
   assert(head.gear[1].item.id == 31 and head.gear[1].have == "bank" and head.gear[2].have == "bags" and head.moreGear.text == "")
+  local was = worn[1]; worn[1] = "|Hitem:30:0|h"; bagsNow = {}; g = Own:Gear(); W:Refresh()
+  assert(#g.head == 2 and g.head[2].id == 30 and g.head[2].where == "equipped" and head.gear[2].item.id == 30 and head.gear[2].have == "equipped")
+  LOCS[33] = "INVTYPE_WEAPON"; worn[17] = "|Hitem:33:0|h"; g = Own:Gear(); assert(#g.offHand == 1 and not g.mainHand); worn[17], worn[1], LOCS[33] = nil, was, nil
   bagsNow = {}; SoTDB.bankGear = nil; W:Refresh(); assert(not head.gear[1].visible)
   C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, LOCS[30], LOCS[31], LOCS[32] = slots, info, nil, nil, nil
 end
