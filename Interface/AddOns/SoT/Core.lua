@@ -14,7 +14,7 @@ _G.SoT = SoT
 
 -- Hardcoded, not read from the TOC: the client caches TOC metadata until a
 -- full restart, so after /reload it would report a stale version.
-SoT.VERSION = "1.1.0"
+SoT.VERSION = "1.2.0"
 
 -- The parts see the shared helpers (EncodeJSON...) through their namespace.
 local shared = { __index = SoT }
@@ -27,6 +27,7 @@ SoTDB = {}
 local function print(msg)
 	DEFAULT_CHAT_FRAME:AddMessage("|cff69ccf0SoT|r: " .. tostring(msg))
 end
+SoT.Print = print
 
 -- The old addon's saved table (global `oldName`, loaded by its stub folder),
 -- once: when it holds data and `current` doesn't. `key` names the table that
@@ -80,6 +81,7 @@ local function help()
 	print("  /sot config - settings")
 	print("  /sot raid ... - raid and dungeon recording (same as /sotraid)")
 	print("  /sot chars ... - character sync (same as /sotchar)")
+	print("  /sot bis [on | off] - the guild's BiS lists on item tooltips")
 	print("  /sot inspect [on | off] - read the gear of guild members near you, for the website")
 	if SoT.commands.epgp then
 		print("  /sot epgp ... - EPGP (same as /sotepgp)")

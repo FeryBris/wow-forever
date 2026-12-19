@@ -1,15 +1,20 @@
--- Who wants the item: the website's wishlists and the pre-raid BiS lists.
+-- Who wants the item: the guild's BiS lists, the website's wishlists and the
+-- pre-raid BiS lists.
 --
+-- - Needs: SoT_WebData.bisNeeds[itemID] = { { name, class, spec } } - raiders
+--   with the item (or the piece a token buys) on their BiS list who don't
+--   have it yet. Council members only get it. Shown by PR, ours (the ledger).
 -- - Wishlist: SoT_WebData.wishlist[itemID] (SoT's WebData.lua, written by
 --   SoT Companion; council members only get it, and only while wishlists
 --   are on on the website).
 -- - BiS: WoW Forever BiS (WoWForeverBiS, optional) keeps its lists in the
 --   global WFBIS_DATA (one packed string per spec, read here the same way
 --   it reads them). Forever BiS Lists keeps its data in its own addon
---   namespace - nothing another addon can read.
+--   namespace - nothing another addon can read. Only for items the guild's
+--   own lists don't have.
 --
--- Shown as a "Wants" button left of GP in RCLootCouncil's voting frame
--- (hover: the names; BiS for the raid's members of that class), and a line
+-- Shown as a "Wants 3" button left of GP in RCLootCouncil's voting frame
+-- (how many in the raid need or wished for it; hover: the names), and lines
 -- on item tooltips (TooltipDataProcessor Item post call, data.id - the way
 -- Forever BiS Lists and Guilded add theirs).
 
@@ -26,6 +31,36 @@ function Wants:Wishlist(itemID)
 	local data = SoT_WebData
 	local list = type(data) == "table" and type(data.wishlist) == "table" and data.wishlist[itemID]
 	return type(list) == "table" and list or {}
+end
+
+-- { { name, class = "WARRIOR", spec, pr } }, best PR first.
+function Wants:Needs(itemID)
+	local data = SoT_WebData
+	local list = type(data) == "table" and type(data.bisNeeds) == "table" and data.bisNeeds[itemID]
+	local out = {}
+	for _, p in ipairs(type(list) == "table" and list or {}) do
+		if type(p.name) == "string" then
+			out[#out + 1] = {
+				name = p.name,
+				class = type(p.class) == "string" and p.class:gsub("%s", ""):upper() or "",
+				spec = p.spec,
+				pr = ns.db and ns.Ledger:StandingOf(p.name).pr or 0,
+			}
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.pr ~= b.pr then
+			return a.pr > b.pr
+		end
+		return a.name < b.name
+	end)
+	return out
+end
+
+-- Whether one of the guild's own lists has the item.
+local function onGuildLists(itemID)
+	local data = SoT_WebData
+	return type(data) == "table" and type(data.bis) == "table" and data.bis[itemID] ~= nil
 end
 
 -- itemID -> { { class = "WARRIOR", spec = "Fury", pos = 1, slot = "Head" } }
@@ -85,12 +120,21 @@ local function raidByClass()
 	return out
 end
 
--- { wish = {names}, bis = { { spec, pos, slot, class, names } } }
+-- { needs = {people}, wish = {names}, bis = { { spec, pos, slot, class, names } },
+--   inRaid = { [name] = true } or nil outside a raid }
 function Wants:For(itemID)
-	local result = { wish = self:Wishlist(itemID), bis = {} }
-	local entries = self:BisIndex()[itemID]
+	local result = { needs = self:Needs(itemID), wish = self:Wishlist(itemID), bis = {} }
+	local members = raidByClass()
+	if next(members) then
+		result.inRaid = {}
+		for _, names in pairs(members) do
+			for _, name in ipairs(names) do
+				result.inRaid[name] = true
+			end
+		end
+	end
+	local entries = not onGuildLists(itemID) and self:BisIndex()[itemID]
 	if entries then
-		local members = raidByClass()
 		for _, e in ipairs(entries) do
 			result.bis[#result.bis + 1] = { spec = e.spec, pos = e.pos, slot = e.slot, class = e.class, names = members[e.class] or {} }
 		end
@@ -107,6 +151,15 @@ end
 function Wants:Lines(itemID, withRaid)
 	local wants = self:For(itemID)
 	local lines = {}
+	if #wants.needs > 0 then
+		lines[1] = { "SoT BiS, still needed by:", 0.41, 0.8, 0.94 }
+		for _, p in ipairs(wants.needs) do
+			local away = withRaid and wants.inRaid and not wants.inRaid[p.name]
+			lines[#lines + 1] = { string.format("%s%s|r%s  PR %.2f%s", away and "|cff888888" or color(p.class), p.name,
+				p.spec and (" (" .. p.spec .. ")") or "", p.pr, away and "  not in the raid" or ""),
+				away and 0.53 or 0.85, away and 0.53 or 0.85, away and 0.53 or 0.85 }
+		end
+	end
 	if #wants.wish > 0 then
 		lines[#lines + 1] = { "SoT wishlist: " .. table.concat(wants.wish, ", "), 1, 0.82, 0 }
 	end
@@ -143,16 +196,35 @@ function Wants:Button(frame)
 			GameTooltip:AddLine(line[1], line[2], line[3], line[4], true)
 		end
 		if #lines == 0 then
-			GameTooltip:AddLine("Nobody's wishlist, on no pre-raid BiS list.", 0.55, 0.55, 0.55, true)
+			GameTooltip:AddLine("Nobody needs it: on no raider's BiS list or wishlist.", 0.55, 0.55, 0.55, true)
 		end
-		if not WFBIS_DATA then
-			GameTooltip:AddLine("BiS lists: install WoW Forever BiS.", 0.55, 0.55, 0.55, true)
+		if type(SoT_WebData) ~= "table" or type(SoT_WebData.bisNeeds) ~= "table" then
+			GameTooltip:AddLine("No BiS lists from the website yet: open SoT Companion, then /reload.", 0.55, 0.55, 0.55, true)
 		end
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", GameTooltip_Hide)
 	self.button = b
 	return b
+end
+
+-- How many people need it or wished for it - in a raid, of those in it.
+function Wants:Count(itemID)
+	local wants = self:For(itemID)
+	local seen, n = {}, 0
+	local function add(name)
+		if not seen[name] and (not wants.inRaid or wants.inRaid[name]) then
+			seen[name] = true
+			n = n + 1
+		end
+	end
+	for _, p in ipairs(wants.needs) do
+		add(p.name)
+	end
+	for _, name in ipairs(wants.wish) do
+		add(name)
+	end
+	return n
 end
 
 function Wants:Refresh()
@@ -167,12 +239,7 @@ function Wants:Refresh()
 		b:Hide()
 		return
 	end
-	local wants = self:For(itemID)
-	local inRaid = 0
-	for _, entry in ipairs(wants.bis) do
-		inRaid = inRaid + #entry.names
-	end
-	b:SetText(string.format("Wants %d/%d", #wants.wish, inRaid))
+	b:SetText("Wants " .. self:Count(itemID))
 	b:Show()
 end
 
@@ -185,11 +252,23 @@ function Wants:Init()
 	end
 end
 
--- Item tooltips: the wishlist only (the BiS addons add their own lines).
+local TOOLTIP_NAMES = 8
+
+-- Item tooltips: who still needs it and the wishlist, one line each (which
+-- specs it is BiS for is SoT's own line, Bis.lua).
 function Wants:AddTooltipLines(tooltip, data)
 	local id = data and data.id
 	if not tooltip or not tooltip.AddLine or ns.IsSecret(id) or type(id) ~= "number" then
 		return
+	end
+	local needs = self:Needs(id)
+	if #needs > 0 then
+		local names = {}
+		for i = 1, math.min(#needs, TOOLTIP_NAMES) do
+			names[i] = color(needs[i].class) .. needs[i].name .. "|r"
+		end
+		local more = #needs - #names
+		tooltip:AddLine("Still need it: " .. table.concat(names, ", ") .. (more > 0 and (" +" .. more) or ""), 0.41, 0.8, 0.94, true)
 	end
 	local wish = self:Wishlist(id)
 	if #wish > 0 then

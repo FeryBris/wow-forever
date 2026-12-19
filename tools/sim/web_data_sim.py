@@ -1,5 +1,5 @@
-"""SoT_WebData features: SoT_EPGP Wants (wishlist + WoW Forever BiS) and
-SoT /sotraid invite, with stubbed game APIs. Run from the game folder:
+"""SoT_WebData features: SoT_EPGP Wants (BiS needs, wishlist, WoW Forever BiS),
+SoT's BiS tooltip (Bis.lua) and /sotraid invite, with stubbed game APIs. Run from the game folder:
 PYTHONPATH=<lupa> python3 tools/sim/web_data_sim.py"""
 from lupa import lua51
 
@@ -129,8 +129,61 @@ assert(added[1] == "SoT wishlist: Blue Black, Other One")
 added = {}
 tooltipHook({ AddLine = function(_, t) added[#added+1] = t end }, { id = 1 })
 assert(#added == 0)
+-- the guild's lists: needs by PR, the third-party list left out
+local pr = { ["Blue Black"] = 1.5, ["Holy Guy"] = 2, ["Away One"] = 3 }
+ns.db = {}; ns.Ledger = { StandingOf = function(_, n) return { pr = pr[n] or 0 } end }
+SoT_WebData = { wishlist = { [warriorItem] = { "Blue Black", "Wish Only" } }, bis = { [warriorItem] = { {} } },
+  bisNeeds = { [warriorItem] = { { name = "Blue Black", class = "Warrior", spec = "Fury" }, { name = "Holy Guy", class = "Priest" }, { name = "Away One", class = "Warrior", spec = "Arms" } } } }
+lines, wants = ns.Wants:Lines(warriorItem, true)
+assert(#wants.bis == 0 and #lines == 5, #lines)
+assert(lines[2][1]:find("Away One") and lines[2][1]:find("not in the raid"), lines[2][1])
+assert(lines[3][1]:find("Holy Guy|r  PR 2.00"), lines[3][1])
+assert(lines[4][1]:find("Blue Black|r %(Fury%)  PR 1.50"), lines[4][1])
+assert(ns.Wants:Count(warriorItem) == 2)       -- in the raid; Blue Black once
+inRaid = false
+assert(ns.Wants:Count(warriorItem) == 4)
+added = {}
+tooltipHook({ AddLine = function(_, t) added[#added+1] = t end }, { id = warriorItem })
+assert(#added == 2 and added[1]:find("^Still need it: .*Away One.*Holy Guy.*Blue Black"), added[1])
 -- no BiS addon, no web data: nothing, no error
 WFBIS_DATA = nil; SoT_WebData = nil
+assert(#ns.Wants:Lines(1, true) == 0 and ns.Wants:Count(1) == 0)
 ''')
 print(L.eval('lastLines'))
 print('wants ok')
+
+# --- SoT's BiS tooltip -----------------------------------------------------
+L = runtime()
+L.execute(r'''
+SoT = { commands = {}, raid = {} }; SoTDB = {}
+said = {}; function SoT.Print(m) said[#said+1] = m end
+TooltipDataProcessor = { AddTooltipPostCall = function(_, f) tooltipHook = f end }
+Enum = { TooltipDataType = { Item = 0 } }
+bags = {}
+C_Item = { GetItemCount = function(id) return bags[id] or 0 end }
+function UnitClass() return "Warrior", "WARRIOR" end
+''')
+load = L.eval('function(src, name) local f = assert(loadstring(src, name)); f("SoT", SoT) end')
+for f in ['SoT/Raid/Util.lua', 'SoT/Bis.lua']:
+    load(open(A + f).read(), f)
+L.execute(r'''
+local function tip(id) local t = {} tooltipHook({ AddLine = function(_, x) t[#t+1] = x end }, { id = id }) return t end
+assert(#tip(5) == 0)                                  -- no data at all
+SoT_WebData = { bis = {
+  [5] = { { class = "Hunter", spec = "Melee", slot = "Ring" }, { class = "Warrior", spec = "Fury", slot = "Ring" }, { class = "Warrior", spec = "Fury", slot = "Ring" }, { class = "Warrior", spec = "Arms", slot = "Ring" } },
+  [6] = { { class = "Priest", spec = "Holy", slot = "Head", piece = "Halo" }, { class = "Warrior", spec = "Fury", slot = "Head", piece = "Helm" } } },
+  myBis = { ["Me Self"] = { spec = "Fury", items = { [5] = "missing", [6] = "token" } } } }
+local t = tip(5)
+assert(#t == 3 and t[1] == "SoT BiS (Fury): you need it", t[1])
+assert(t[2]:find("Warrior|r: Fury, Arms$") and t[3]:find("Hunter|r: Melee$"), t[2])
+bags[5] = 1
+assert(tip(5)[1] == "SoT BiS (Fury): you have it")
+t = tip(6)
+assert(t[1] == "SoT BiS (Fury): you won the token" and t[2]:find("Helm") and t[3]:find("Halo"))
+SoT_WebData.myBis = {}
+assert(tip(5)[1] == "SoT BiS")
+SoT.commands.bis("off"); assert(#tip(5) == 0)
+SoT.commands.bis("on"); assert(#tip(5) == 3)
+assert(#tip(7) == 0)
+''')
+print('bis tooltip ok')
