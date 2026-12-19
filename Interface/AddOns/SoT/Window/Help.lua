@@ -23,6 +23,11 @@ function Window.HelpPage(parent, sections)
 			page:Select(i)
 		end)
 		b:SetPoint("TOPLEFT", 0, -(i - 1) * 28)
+		-- Below each other: the open one's line is on the right, by its text.
+		b.line:ClearAllPoints()
+		b.line:SetPoint("TOPRIGHT")
+		b.line:SetPoint("BOTTOMRIGHT")
+		b.line:SetWidth(2)
 		page.buttons[i] = b
 	end
 	local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
