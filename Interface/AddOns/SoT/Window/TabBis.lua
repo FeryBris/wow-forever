@@ -98,7 +98,7 @@ function Tab:Row(i)
 end
 
 local STATUS = {
-	has = "|cff1eff00Have|r",
+	has = Window.CHECK,
 	token = "|cffff9919Token won|r",
 	missing = "|cffffd100Need|r",
 }

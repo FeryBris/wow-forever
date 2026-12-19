@@ -96,7 +96,7 @@ function Me:RefreshBis()
 		local row = self.slots[i]
 		if row then
 			Window.FillItem(row, item)
-			row.side:SetText(status == "has" and "|cff1eff00have|r" or status == "token" and "|cffff9919token won|r"
+			row.side:SetText(status == "has" and Window.CHECK or status == "token" and "|cffff9919token won|r"
 				or Window.From(item))
 		end
 	end

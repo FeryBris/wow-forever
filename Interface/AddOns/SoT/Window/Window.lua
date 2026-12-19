@@ -20,6 +20,9 @@ Window.HEIGHT = 600
 Window.PAD = 14
 local TAB_ORDER = { "me", "bis", "raids", "settings" }
 
+-- The game's green ready check, in a text: the character has the item.
+Window.CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:16:16|t"
+
 -- Shared widgets -------------------------------------------------------------
 
 function Window.Text(parent, font, width)
