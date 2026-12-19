@@ -43,12 +43,12 @@ local COLUMNS = {
 	slot = { 0, 86 },
 	name = { 116, 232 },
 	source = { 356, 250 },
-	enchant = { 614, 150 },
-	status = { 770, 100 },
+	enchant = { 614, 308 },
+	status = { 930, 100 },
 }
 -- Wowhead: a short rank, then the slot's next items as icons; with more than
 -- ALTS of them the last place says how many (the row's tooltip names them all).
-local RANK_WIDTH, ALTS_X, ALT_SIZE, ALTS = 60, 676, 20, 9
+local RANK_WIDTH, ALTS_X, ALT_SIZE, ALTS = 78, 696, 20, 17
 
 local function lists()
 	local data = SoT_WebData

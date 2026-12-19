@@ -7,7 +7,7 @@ local Window, Bis = SoT.window, SoT.bis
 local Me = { title = "My character" }
 Window.tabs.me = Me
 
-local LEFT, RIGHT = 440, 460 -- the left column's width; where the right one starts
+local LEFT, RIGHT = 520, 540 -- the left column's width; where the right one starts
 local ROW = 22
 local SLOTS, LOOT = 17, 10 -- the longest list has 17 items
 
@@ -85,9 +85,9 @@ function Me:Create(panel)
 	back:SetAllPoints()
 	back:SetColorTexture(1, 1, 1, 0.08)
 	self.bar = bar
-	self.slots = rows(panel, SLOTS, 0, -92, LEFT - 10, 200)
+	self.slots = rows(panel, SLOTS, 0, -92, LEFT - 10, 240)
 	for _, row in ipairs(self.slots) do
-		addEnchantMark(row, ROW + 204)
+		addEnchantMark(row, ROW + 244)
 	end
 	self.bisText = Window.Text(panel, "GameFontDisable", LEFT - 10)
 	self.bisText:SetPoint("TOPLEFT", 0, -94)
@@ -104,12 +104,12 @@ function Me:Create(panel)
 	self.more:SetPoint("BOTTOMLEFT", 312, 9)
 
 	heading(panel, "My recent loot", RIGHT, -54)
-	self.loot = rows(panel, LOOT, RIGHT, -76, 410, 210)
+	self.loot = rows(panel, LOOT, RIGHT, -76, 510, 260)
 	self.lootText = Window.Text(panel, "GameFontDisable")
 	self.lootText:SetPoint("TOPLEFT", RIGHT, -78)
 
 	heading(panel, "Your character on the website", RIGHT, -336)
-	self.saved = Window.Text(panel, "GameFontHighlightSmall", 410)
+	self.saved = Window.Text(panel, "GameFontHighlightSmall", 510)
 	self.saved:SetPoint("TOPLEFT", RIGHT, -356)
 	self.saved:SetWordWrap(true)
 	Window.Button(panel, 110, "Save now", function()

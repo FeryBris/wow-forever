@@ -9,7 +9,7 @@ local Raids = { title = "Raids" }
 Window.tabs.raids = Raids
 
 local COMING = 5
-local COLUMN = 215
+local COLUMN = 263
 local NAMES = 16 -- names a column shows
 local COLUMNS = { { "Tank", "Tanks" }, { "Healer", "Healers" }, { "Damage", "Damage" }, { "other", "Not coming / maybe" } }
 local ANSWER = {
@@ -27,7 +27,7 @@ function Raids:Create(panel)
 	self.coming = {}
 	for i = 1, COMING do
 		local line = {}
-		for j, c in ipairs({ { 0, 130 }, { 134, 340 }, { 480, 110 }, { 596, 270 } }) do
+		for j, c in ipairs({ { 0, 130 }, { 134, 340 }, { 480, 110 }, { 596, 450 } }) do
 			line[j] = Window.Text(panel, "GameFontHighlight", c[2])
 			line[j]:SetPoint("TOPLEFT", c[1], -20 - (i - 1) * 20)
 		end

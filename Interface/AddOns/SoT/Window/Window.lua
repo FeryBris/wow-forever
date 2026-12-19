@@ -15,7 +15,7 @@ local _, SoT = ...
 local Window = { tabs = {} }
 SoT.window = Window
 
-Window.WIDTH = 900
+Window.WIDTH = 1080
 Window.HEIGHT = 600
 Window.PAD = 14
 local TAB_ORDER = { "me", "bis", "raids", "settings" }
