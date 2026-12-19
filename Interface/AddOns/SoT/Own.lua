@@ -182,12 +182,17 @@ function Own:Set(key, id, itemName)
 	end
 end
 
+-- Tooltip addons show an Icon ID beside the item's ID: easy to mix up.
+function Own.Unknown(id)
+	return "No item has ID " .. id .. ". Use the tooltip's \"ID\", not its \"Icon ID\"."
+end
+
 -- Puts the item in its slot: `picked` when it fits there, else its usual one
 -- (of two, the empty one). Returns the slot's key, or nil and why not.
 function Own:Add(id, picked)
 	local itemID, _, _, equipLoc = C_Item.GetItemInfoInstant(id)
 	if not itemID then
-		return nil, "The game doesn't know an item with ID " .. id .. "."
+		return nil, Own.Unknown(id)
 	end
 	local fits = FITS[equipLoc]
 	if not fits then
@@ -234,20 +239,27 @@ end
 
 -- Items by an item link, an ID or a part of the name. The client can't look
 -- up every item by name: names only find what is on the website's lists.
--- `picked`: only that slot's items, for names.
+-- A number that is no item's ID is tried as an icon's ID, on the same lists.
+-- `picked`: only that slot's items, for names and icons.
 function Own:Search(text, max, picked)
 	local id = tonumber(text:match("item:(%d+)") or text:match("^%s*(%d+)%s*$"))
-	if id then
+	if id and (known()[id] or C_Item.GetItemInfoInstant(id)) then
 		return { known()[id] or { id = id } }
 	end
 	local word = text:lower():match("^%s*(.-)%s*$")
-	if #word < 2 then
+	if not id and #word < 2 then
 		return {}
 	end
 	local base = picked and picked:match("^%a+")
 	local out = {}
 	for _, item in pairs(known()) do
-		if type(item.name) == "string" and (not base or item.key == base) and item.name:lower():find(word, 1, true) then
+		local hit
+		if id then
+			hit = C_Item.GetItemIconByID(item.id) == id
+		else
+			hit = type(item.name) == "string" and item.name:lower():find(word, 1, true)
+		end
+		if hit and (not base or item.key == base) then
 			out[#out + 1] = item
 		end
 	end
@@ -256,7 +268,7 @@ function Own:Search(text, max, picked)
 			return a.own
 		end
 		if a.name ~= b.name then
-			return a.name < b.name
+			return (a.name or "") < (b.name or "")
 		end
 		return a.id < b.id
 	end)

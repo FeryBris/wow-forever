@@ -226,8 +226,10 @@ function Tab:RefreshResults()
 			row:Hide()
 		end
 	end
-	self.resultBox:SetHeight(#found * ROW_HEIGHT + 8)
-	self.resultBox:SetShown(#found > 0)
+	local id = self.source == "mine" and #found == 0 and text:match("^%s*(%d+)%s*$")
+	self.noResult:SetText(id and Own.Unknown(id) or "")
+	self.resultBox:SetHeight(math.max(#found, 1) * ROW_HEIGHT + 8)
+	self.resultBox:SetShown(#found > 0 or id and true or false)
 end
 
 function Tab:RefreshMine()
@@ -383,7 +385,7 @@ function Tab:CreateEntry(panel)
 		local first = Tab.results[1].item
 		if first then
 			Tab:AddItem(first.id)
-		end
+		end -- else the box says why
 	end)
 	input:SetScript("OnReceiveDrag", function()
 		Tab:Receive()
@@ -407,6 +409,8 @@ function Tab:CreateEntry(panel)
 	back:SetAllPoints()
 	back:SetColorTexture(0.05, 0.05, 0.05, 0.97)
 	self.resultBox, self.results = box, {}
+	self.noResult = Window.Text(box, "GameFontHighlightSmall", 404)
+	self.noResult:SetPoint("TOPLEFT", 8, -10)
 	for i = 1, RESULTS do
 		local row = Window.ItemRow(box, 412, ROW_HEIGHT, 4)
 		row:SetPoint("TOPLEFT", 4, -4 - (i - 1) * ROW_HEIGHT)

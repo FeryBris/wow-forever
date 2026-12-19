@@ -312,6 +312,12 @@ T.input.text = "hel"; T.input.scripts.OnTextChanged()
 assert(T.resultBox.visible and T.results[1].item.id == 6 and not T.results[2].visible)
 T.input.scripts.OnEnterPressed()
 assert(T.rows[1].name.text:find("Helm") and T.rows[1].enchant.text:find("Ench") and T.rows[1].remove.visible and not T.resultBox.visible)
+-- an icon's ID: the listed items with it, else why there is none
+local icons = C_Item.GetItemIconByID; C_Item.GetItemIconByID = function(id) return id == 6 and 7699250 or nil end
+T.input.text = "7699250"; T.input.scripts.OnTextChanged(); assert(T.results[1].item.id == 6 and not T.results[2].visible and T.noResult.text == "")
+T.input.text = "7699251"; T.input.scripts.OnTextChanged(); assert(T.resultBox.visible and not T.results[1].visible and T.noResult.text:find("Icon ID"))
+T.input.text = "5"; T.input.scripts.OnTextChanged(); assert(T.results[1].item.id == 5 and T.noResult.text == "")
+T.input.text = ""; T.input.scripts.OnTextChanged(); assert(not T.resultBox.visible); C_Item.GetItemIconByID = icons
 cursor = 5; T.rows[4].scripts.OnReceiveDrag(T.rows[4]); assert(cursor == nil and T.rows[11].item.id == 5)  -- a ring dropped on the cloak
 ChatFrameUtil.InsertLink("|Hitem:5|h"); assert(T.rows[12].item.id == 5)                                  -- the second ring
 T.rows[16].onPick(T.rows[16]); assert(T.slot == "offHand" and T.rows[16].picked.visible)
