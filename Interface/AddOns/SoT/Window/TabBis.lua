@@ -7,7 +7,7 @@
 -- class's first.
 --
 -- A row: slot, item (hover: its tooltip, shift-click: link), where it comes
--- from, enchant, and on the character's own list whether it has the item.
+-- from, enchant (own list: is the slot enchanted), and on the character's own list whether it has the item.
 
 local _, SoT = ...
 local Bis = SoT.bis
@@ -107,7 +107,8 @@ function Tab:FillRow(row, item, mine)
 	Window.FillItem(row, item)
 	row.slot:SetText(item.slot or "")
 	row.source:SetText(Window.From(item))
-	row.enchant:SetText(item.enchant or "")
+	local mark = mine and Window.EnchantMark(item) or ""
+	row.enchant:SetText(mark .. (mark ~= "" and " " or "") .. (item.enchant or ""))
 	row.status:SetText(mine and STATUS[Bis:Mine(item.id)] or "")
 end
 
@@ -121,7 +122,8 @@ function Tab:Refresh()
 	local list = self.list
 	local mine = list and isMine(list)
 	self.empty:SetShown(not list)
-	self.header:SetText(list and string.format("%s%s - %s|r%s", Bis.ClassColor(list.class), list.class, list.spec,
+	self.header:SetText(list and string.format("%s%s%s%s - %s|r%s", Bis.ClassIcon(list.class, 20),
+		Bis.SpecIcon(list.class, list.spec, 20), Bis.ClassColor(list.class), list.class, list.spec,
 		mine and "  |cff888888your list|r" or "") or "")
 
 	for _, b in pairs(self.classButtons) do
@@ -142,7 +144,7 @@ function Tab:Refresh()
 		b:SetWidth(width - 2)
 		b:ClearAllPoints()
 		b:SetPoint("TOPLEFT", (i - 1) * width, 0)
-		b:SetText(Bis.ClassColor(class) .. class .. "|r")
+		b:SetText(Bis.ClassIcon(class, 14) .. Bis.ClassColor(class) .. class .. "|r")
 		b:SetAlpha(list and list.class == class and 1 or 0.6)
 		b:Show()
 	end
@@ -162,7 +164,7 @@ function Tab:Refresh()
 			b.list = own[i]
 			b:SetShown(own[i] ~= nil)
 			if own[i] then
-				b:SetText(own[i].spec)
+				b:SetText(Bis.SpecIcon(own[i].class, own[i].spec, 14) .. own[i].spec)
 				b:SetAlpha(own[i] == list and 1 or 0.6)
 			end
 		end

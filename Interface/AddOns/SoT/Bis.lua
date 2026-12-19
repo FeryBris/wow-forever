@@ -48,6 +48,85 @@ function Bis.ClassColor(name)
 	return classColor(classFile(name))
 end
 
+-- Icons, as text. Classes: the client's classicon-<class> atlases (ForeverPlus
+-- draws the same ones). Specs: the talent trees' icons as in WoWForeverBiS and
+-- ForeverAuras; a list that is one build of a tree gets that build's ability.
+local ICONS = "Interface\\Icons\\"
+local SPEC_ICONS = {
+	WARRIOR = { Arms = "Ability_Warrior_SavageBlow", Fury = "Ability_Warrior_InnerRage",
+		["Fury 2H"] = "Ability_Warrior_InnerRage", Protection = "Ability_Warrior_DefensiveStance" },
+	PALADIN = { Holy = "Spell_Holy_HolyBolt", Protection = "Spell_Holy_DevotionAura", Retribution = "Spell_Holy_AuraOfLight" },
+	HUNTER = { ["Beast Mastery"] = "Ability_Hunter_BeastTaming", Marksmanship = "Ability_Marksmanship",
+		Turret = "Ability_Marksmanship", Survival = "Ability_Hunter_SwiftStrike", Weave = "Ability_Hunter_SwiftStrike",
+		Melee = "Ability_Hunter_SwiftStrike" },
+	ROGUE = { Assassination = "Ability_Rogue_Eviscerate", Mutilate = "Ability_Rogue_ShadowStrikes", Combat = "Ability_BackStab",
+		Backstab = "Ability_BackStab", ["Sinister Strike"] = "Spell_Shadow_RitualOfSacrifice", Subtlety = "Ability_Stealth",
+		Hemorrhage = "Spell_Shadow_LifeDrain" },
+	PRIEST = { Discipline = "Spell_Holy_WordFortitude", Holy = "Spell_Holy_GuardianSpirit", Shadow = "Spell_Shadow_ShadowWordPain" },
+	SHAMAN = { Elemental = "Spell_Nature_Lightning", Enhancement = "Spell_Nature_LightningShield",
+		Restoration = "Spell_Nature_MagicImmunity" },
+	MAGE = { Arcane = "Spell_Holy_MagicalSentry", Fire = "Spell_Fire_FireBolt02", Frost = "Spell_Frost_FrostBolt02" },
+	WARLOCK = { Affliction = "Spell_Shadow_DeathCoil", Demonology = "Spell_Shadow_Metamorphosis",
+		["Demo Shadow"] = "Spell_Shadow_Metamorphosis", ["Demo Fire"] = "Spell_Fire_FireBolt02",
+		Destruction = "Spell_Shadow_RainOfFire" },
+	DRUID = { Balance = "Spell_Nature_StarFall", ["Feral Combat"] = "Ability_Druid_CatForm", ["Feral DPS"] = "Ability_Druid_CatForm",
+		["Feral Tank"] = "Ability_Racial_BearForm", Restoration = "Spell_Nature_HealingTouch" },
+}
+
+-- "" when the client has no such atlas.
+function Bis.ClassIcon(name, size)
+	local file = classFile(name)
+	local atlas = file and "classicon-" .. file:lower()
+	local ok, info = pcall(function()
+		return atlas and C_Texture.GetAtlasInfo(atlas)
+	end)
+	return ok and info and string.format("|A:%s:%d:%d|a ", atlas, size, size) or ""
+end
+
+-- "" for a list this version doesn't know. Cropped: no icon border.
+function Bis.SpecIcon(class, spec, size)
+	local icons = SPEC_ICONS[classFile(class) or ""]
+	local icon = icons and icons[spec]
+	return icon and string.format("|T%s%s:%d:%d:0:0:64:64:5:59:5:59|t ", ICONS, icon, size, size) or ""
+end
+
+-- The website's slot names -> inventory slots. Rings, trinkets and swap
+-- weapons are left out: the lists have no enchants there, or the item isn't
+-- the worn one.
+local INVENTORY = {
+	Head = 1, Neck = 2, Shoulder = 3, Chest = 5, Waist = 6, Legs = 7, Feet = 8, Wrist = 9, Hands = 10, Back = 15,
+	["Main Hand"] = 16, ["Two-Hand"] = 16, ["Off Hand"] = 17, Ranged = 18,
+}
+local ENCHANT_LINE = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.ItemEnchantmentPermanent or 15
+
+-- The enchant on what is worn in the list's slot: nil - can't tell, "empty" -
+-- nothing worn, "none" - not enchanted, "enchanted" and its text if the
+-- tooltip has it ("+8 Agility"). Whether it's the list's own enchant can't be
+-- told: the list has names, the game effects.
+function Bis:WornEnchant(slotName)
+	local slot = INVENTORY[slotName]
+	if not slot then
+		return nil
+	end
+	local link = GetInventoryItemLink("player", slot)
+	if SoT.raid.IsSecret(link) then
+		return nil
+	elseif not link then
+		return "empty"
+	end
+	local enchant = tonumber((link:match("item:%d+:(%d*)")))
+	if not enchant or enchant == 0 then
+		return "none"
+	end
+	local ok, data = pcall(C_TooltipInfo.GetInventoryItem, "player", slot)
+	for _, line in ipairs(ok and type(data) == "table" and data.lines or {}) do
+		if line.type == ENCHANT_LINE and not SoT.raid.IsSecret(line.leftText) then
+			return "enchanted", line.leftText
+		end
+	end
+	return "enchanted"
+end
+
 function Bis:Enabled()
 	return not (SoTDB and SoTDB.bisTooltip == false)
 end

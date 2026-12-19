@@ -22,6 +22,14 @@ local TAB_ORDER = { "me", "bis", "raids", "settings" }
 
 -- The game's green ready check, in a text: the character has the item.
 Window.CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:16:16|t"
+Window.CROSS = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:16:16|t"
+
+-- The list has an enchant for the item: whether what is worn in its slot is
+-- enchanted. "" when the list has none or it can't be told.
+function Window.EnchantMark(item)
+	local state = item.enchant and item.enchant ~= "" and SoT.bis:WornEnchant(item.slot)
+	return state and (state == "enchanted" and Window.CHECK or Window.CROSS) or ""
+end
 
 -- Shared widgets -------------------------------------------------------------
 
@@ -205,7 +213,7 @@ function Window:Create()
 		end)
 	end)
 	for _, event in ipairs({ "ITEM_DATA_LOAD_RESULT", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
-		"GUILD_ROSTER_UPDATE", "GROUP_ROSTER_UPDATE" }) do
+		"UNIT_INVENTORY_CHANGED", "GUILD_ROSTER_UPDATE", "GROUP_ROSTER_UPDATE" }) do
 		pcall(frame.RegisterEvent, frame, event)
 	end
 end

@@ -18,6 +18,42 @@ local function heading(panel, label, x, y)
 	return fs
 end
 
+local function enchantTooltip(mark)
+	local item = mark.row.item
+	if not item or not item.enchant then
+		return
+	end
+	local state, text = Bis:WornEnchant(item.slot)
+	GameTooltip:SetOwner(mark, "ANCHOR_RIGHT")
+	GameTooltip:SetText("Enchant: " .. item.slot)
+	GameTooltip:AddLine("On the list: " .. item.enchant, 0.41, 0.8, 0.94, true)
+	if state == "enchanted" then
+		GameTooltip:AddLine("You have: " .. (text or "an enchant"), 0.12, 1, 0.12, true)
+	else
+		GameTooltip:AddLine(state == "empty" and "Nothing worn in this slot" or "What you wear isn't enchanted", 1, 0.3, 0.3, true)
+	end
+	GameTooltip:Show()
+end
+
+-- Between the item and where it drops: is the slot enchanted.
+local function addEnchantMark(row, x)
+	local mark = CreateFrame("Frame", nil, row)
+	mark:SetSize(ROW, ROW)
+	mark:SetPoint("LEFT", x, 0)
+	mark:EnableMouse(true)
+	mark.row = row
+	mark.text = Window.Text(mark)
+	mark.text:SetPoint("CENTER")
+	mark:SetScript("OnEnter", enchantTooltip)
+	mark:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	row.enchant = mark
+	row.side:ClearAllPoints()
+	row.side:SetPoint("LEFT", x + ROW + 6, 0)
+	row.side:SetWidth(LEFT - 10 - x - ROW - 8)
+end
+
 local function rows(panel, count, x, y, width, nameWidth)
 	local out = {}
 	for i = 1, count do
@@ -50,6 +86,9 @@ function Me:Create(panel)
 	back:SetColorTexture(1, 1, 1, 0.08)
 	self.bar = bar
 	self.slots = rows(panel, SLOTS, 0, -92, LEFT - 10, 200)
+	for _, row in ipairs(self.slots) do
+		addEnchantMark(row, ROW + 204)
+	end
 	self.bisText = Window.Text(panel, "GameFontDisable", LEFT - 10)
 	self.bisText:SetPoint("TOPLEFT", 0, -94)
 	self.bisText:SetWordWrap(true)
@@ -96,11 +135,14 @@ function Me:RefreshBis()
 		local row = self.slots[i]
 		if row then
 			Window.FillItem(row, item)
+			local mark = Window.EnchantMark(item)
+			row.enchant.text:SetText(mark)
+			row.enchant:SetShown(mark ~= "")
 			row.side:SetText(status == "has" and Window.CHECK or status == "token" and "|cffff9919token won|r"
 				or Window.From(item))
 		end
 	end
-	self.bisTitle:SetText(string.format("BiS - %s: %d of %d", list.spec, have, #list.items))
+	self.bisTitle:SetText(string.format("%sBiS - %s: %d of %d", Bis.SpecIcon(list.class, list.spec, 16), list.spec, have, #list.items))
 	self.bar:SetMinMaxValues(0, math.max(#list.items, 1))
 	self.bar:SetValue(have)
 	self.bar:Show()

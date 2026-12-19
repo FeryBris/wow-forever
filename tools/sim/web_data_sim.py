@@ -192,10 +192,17 @@ C_Item.GetItemIconByID = function() end
 asked = {}; C_Item.RequestLoadItemDataByID = function(id) asked[#asked+1] = id end
 ITEM_QUALITY_COLORS = { [4] = { hex = "|cffa335ee" } }
 function IsModifiedClick() return true end
+C_Texture = { GetAtlasInfo = function(a) return a ~= "classicon-hunter" and {} or nil end }
+worn = { [1] = "|Hitem:9:2543:0|h" }; function GetInventoryItemLink(_, s) return worn[s] end
+C_TooltipInfo = { GetInventoryItem = function() return { lines = { { type = 0, leftText = "Old Helm" }, { type = 15, leftText = "+8 Agility" } } } end }
 ChatFrameUtil = { InsertLink = function(l) linked = l end }
 ''')
 for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings', 'Minimap')]:
     load(open(A + f).read(), f)
+L.execute("""LISTS = { Warrior = { "Fury", "Fury 2H", "Arms", "Protection" }, Hunter = { "Weave", "Turret", "Melee" }, Mage = { "Arcane", "Fire", "Frost" },
+  Rogue = { "Mutilate", "Backstab", "Sinister Strike", "Hemorrhage" }, Shaman = { "Elemental", "Enhancement", "Restoration" },
+  Paladin = { "Retribution", "Protection", "Holy" }, Warlock = { "Affliction", "Demo Shadow", "Demo Fire", "Destruction" },
+  Druid = { "Balance", "Feral DPS", "Feral Tank", "Restoration" }, Priest = { "Discipline", "Holy", "Shadow" } }""")
 L.execute(r'''
 local function tip(id) local t = {} tooltipHook({ AddLine = function(_, x) t[#t+1] = x end }, { id = id }) return t end
 assert(#tip(5) == 0)                                  -- no data at all
@@ -251,10 +258,21 @@ SoT_WebData.myLoot = { { character = "Me Self", id = 5, name = "Ring", at = cloc
 SoTDB.chars = { characters = { ["Me Self"] = { updatedAt = clock - 90 } } }
 SoT.commands.me()
 assert(Me.name.text == "|cffc69b6dMe Self|r" and Me.standing.text:find("640") and Me.standing.text:find("2.29"), Me.standing.text)
-assert(Me.bisTitle.text == "BiS - Fury: 1 of 2" and Me.bar.value == 1, Me.bisTitle.text)
+assert(Me.bisTitle.text:find("InnerRage.*|t BiS %- Fury: 1 of 2$") and Me.bar.value == 1, Me.bisTitle.text)
 assert(Me.slots[1].side.text == W.CHECK and Me.slots[2].name.text:find("Helm") and Me.slots[2].side.text == "Vendor" and not Me.slots[3].visible)
 assert(Me.loot[2].side.text == "  Alt Self" and not Me.loot[3].visible and not Me.lootText.visible)
 assert(Me.saved.text:find("^Saved 1 min ago"), Me.saved.text)
+-- enchants: the helm's slot has one, then not, then nothing worn
+assert(Me.slots[2].enchant.text.text == W.CHECK and Me.slots[2].enchant.visible and not Me.slots[1].enchant.visible)
+local function hover() GameTooltip.lines = {} Me.slots[2].enchant.scripts.OnEnter(Me.slots[2].enchant) return table.concat(GameTooltip.lines, "|") end
+assert(hover() == "On the list: Ench|You have: +8 Agility", hover())
+worn[1] = "|Hitem:9::0|h"; W:Refresh()
+assert(Me.slots[2].enchant.text.text == W.CROSS and hover():find("isn't enchanted"))
+worn[1] = nil; assert(hover():find("Nothing worn"))
+-- icons: every list of the website has a spec icon
+assert(T.classButtons[2].text:find("^|A:classicon%-warrior:14:14|a ") and not T.classButtons[1].text:find("|A"))
+assert(T.listButtons[2].text:find("InnerRage") and T.header.text:find("InnerRage"))
+for class, specs in pairs(LISTS) do for _, spec in ipairs(specs) do assert(SoT.bis.SpecIcon(class, spec, 14) ~= "", class .. spec) end end
 -- raids
 SoT_WebData.raids = { { title = "Hyjal", instance = "Hyjal Summit", startsAt = clock + 3600, coming = 23, answer = "late", character = "Me Self" }, { title = "Onyxia", startsAt = clock + 9e5 } }
 SoT_WebData.raid = { title = "Hyjal", startsAt = clock + 3600, signups = {
