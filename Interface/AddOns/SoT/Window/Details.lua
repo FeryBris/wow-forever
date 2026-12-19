@@ -140,11 +140,27 @@ local function addGivers(lines, label, givers)
 	end
 end
 
+-- The lists only name an item's token; its ID is in SoT_WebData.bis, with the
+-- piece it buys.
+local function tokenOf(item)
+	local bis = type(SoT_WebData) == "table" and SoT_WebData.bis
+	for id, uses in pairs(item.name and type(bis) == "table" and bis or {}) do
+		for _, use in ipairs(uses) do
+			if use.piece == item.name then
+				return id
+			end
+		end
+	end
+end
+
 local function linesOf(item)
 	local lines = {}
 	local from = Window.From(item)
 	add(lines, "From", from ~= "" and { text = from })
-	add(lines, "Token", item.token and item.token ~= "" and { text = item.token })
+	if item.token and item.token ~= "" then
+		local id = tokenOf(item)
+		add(lines, "Token", { item = id, text = id and Window.ItemName({ id = id, name = item.token }) or item.token })
+	end
 
 	for _, questID in pairs(get("Item", item.id, "questRewards") or {}) do
 		if forPlayer(questID) and get("Quest", questID, "name") then

@@ -283,7 +283,12 @@ local got = {} for i, l in ipairs(D.lines) do got[i] = l.label.text .. ":" .. l.
 assert(#D.lines == 4 and got:find("Quest:.*Ring Quest.*quest log.*Starts:Gorn.*Durotar.* 45, 12.*Vendor:Gorn") and not got:find("Human"), got)
 GameTooltip.lines = {}; D.lines[2].scripts.OnEnter(D.lines[2]); assert(table.concat(GameTooltip.lines, "|"):find("Ring Quest.*Level 60.*First: Before"))
 local opened; OpenWorldMap = function(m) opened = m end; D.lines[3].scripts.OnClick(D.lines[3]); assert(opened == 1411)
-W:Refresh(); D.frame:Hide(); IsModifiedClick = shift
+W:Refresh(); D.frame:Hide()
+-- a token's line has the token's own tooltip
+local shown; GameTooltip.SetItemByID = function(_, id) shown = id end
+D:Toggle({ id = 4242, name = "Helm", token = "Tok" }); assert(D.lines[1].label.text == "Token" and D.lines[1].data.item == 6); D.lines[1].scripts.OnEnter(D.lines[1]); assert(shown == 6)
+D:Toggle({ id = 4243, name = "Other", token = "Tok" }); assert(D.lines[1].text.text == "Tok" and not D.lines[1].data.item)
+D.frame:Hide(); GameTooltip.SetItemByID = nil; IsModifiedClick = shift
 
 SoT.commands.bis("hun")
 assert(T.list.class == "Hunter" and not T.rows[2].visible and T.rows[1].status.text == "")
