@@ -6,7 +6,7 @@
 -- in the sheet's order. Opens on this character's own list (myBis), else its
 -- class's first.
 --
--- Guild | Wowhead: SoT_WebData.wowheadLists has the Wowhead guides' lists, to
+-- Sub-tabs Guild | Wowhead | Mine. Wowhead: SoT_WebData.wowheadLists has the Wowhead guides' lists, to
 -- look at only: { id, slot, name, source, rank, alts = { { id, name, source,
 -- rank } } } - the slot's top pick, hover for the next ones. Tooltips, My
 -- character and the council's Wants stay with the guild's lists.
@@ -351,7 +351,7 @@ function Tab:Refresh()
 	self.entry:SetShown(isOwn)
 	if isOwn then
 		for _, b in ipairs(self.sourceButtons) do
-			b:SetAlpha(b.source == self.source and 1 or 0.6)
+			b:SetActive(b.source == self.source)
 		end
 		for _, buttons in ipairs({ self.classButtons, self.listButtons }) do
 			for _, b in pairs(buttons) do
@@ -384,7 +384,7 @@ function Tab:Refresh()
 	self.empty:SetText((self.source == "wowheadLists" and "No Wowhead lists from the website yet" or "No lists yet")
 		.. ": open SoT Companion, then /reload.")
 	for _, b in ipairs(self.sourceButtons) do
-		b:SetAlpha(b.source == self.source and 1 or 0.6)
+		b:SetActive(b.source == self.source)
 	end
 	self.header:SetText(list and string.format("%s%s%s%s - %s|r%s", Bis.ClassIcon(list.class, 20),
 		Bis.SpecIcon(list.class, list.spec, 20), Bis.ClassColor(list.class), list.class, list.spec,
@@ -532,7 +532,7 @@ function Tab:CreateOwnTools(panel)
 		Own:Delete(list.uid)
 		Tab:PickOwn(nil)
 	end)
-	self.delete:SetPoint("TOPRIGHT", 0, 0)
+	self.delete:SetPoint("TOPRIGHT", 0, 3)
 	self.rename = Window.Button(panel, 90, "Rename", function()
 		if Tab.renaming then
 			Tab:EndRename(true)
@@ -540,7 +540,7 @@ function Tab:CreateOwnTools(panel)
 			Tab:StartRename()
 		end
 	end)
-	self.rename:SetPoint("TOPRIGHT", -114, 0)
+	self.rename:SetPoint("TOPRIGHT", -114, 3)
 	self.duplicate = Window.Button(panel, 90, "Duplicate", function()
 		local uid, why = Own:Duplicate(Tab:OwnList().uid)
 		if not uid then
@@ -549,7 +549,7 @@ function Tab:CreateOwnTools(panel)
 		end
 		Tab:PickOwn(uid)
 	end)
-	self.duplicate:SetPoint("TOPRIGHT", -208, 0)
+	self.duplicate:SetPoint("TOPRIGHT", -208, 3)
 	self.ownTools = { self.delete, self.rename, self.duplicate }
 
 	local box = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
@@ -577,13 +577,20 @@ function Tab:Create(panel)
 	self.header:SetPoint("TOPLEFT", 0, -TITLE)
 	self.sourceButtons = {}
 	for i, source in ipairs(SOURCES) do
-		local b = Window.Button(panel, 90, source.label, function()
+		local b = Window.Tab(panel, 90, source.label, function()
 			Tab:SetSource(source.key)
 		end)
+		b:SetHeight(22)
+		b.label:SetFontObject("GameFontNormalSmall")
 		b:SetPoint("TOPLEFT", (i - 1) * 92, 0)
 		b.source = source.key
 		self.sourceButtons[i] = b
 	end
+	local rule = panel:CreateTexture(nil, "ARTWORK")
+	rule:SetPoint("TOPLEFT", 0, -22)
+	rule:SetPoint("TOPRIGHT", 0, -22)
+	rule:SetHeight(1)
+	rule:SetColorTexture(1, 0.82, 0, 0.2)
 	self.copy = Window.Button(panel, 110, "Copy to Mine", function()
 		local uid, why = Own:Copy(Tab.list, Tab.list.spec .. (Tab.source == "wowheadLists" and " (Wowhead)" or ""))
 		if not uid then
@@ -593,7 +600,7 @@ function Tab:Create(panel)
 		Tab:SetSource("mine")
 		Tab:PickOwn(uid)
 	end)
-	self.copy:SetPoint("TOPRIGHT", 0, 0)
+	self.copy:SetPoint("TOPRIGHT", 0, 3)
 	self:CreateOwnTools(panel)
 	self:CreateEntry(panel)
 	self.empty = Window.Text(panel)

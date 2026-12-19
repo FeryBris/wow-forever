@@ -69,7 +69,8 @@ SlashCmdList = {}
 loader = lua.eval('function(src, name) local f, err = loadstring(src, name); if not f then error(err) end; f("SoT", ns) end')
 for line in open(os.path.join(A, 'SoT.toc')):
     line = line.strip().replace('\\', '/')
-    if line.endswith('.lua'):
+    # WebData.lua is this PC's live data: web_data_sim.py has its own for that
+    if line.endswith('.lua') and line != 'WebData.lua':
         loader(open(os.path.join(A, line), encoding='utf-8').read(), '@' + line)
 lua.execute(r'''
 -- The game loads the saved data after the files: the old SoTRaid stub's, no SoT file yet.
