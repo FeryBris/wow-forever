@@ -80,7 +80,7 @@ alone = not lua.eval('SoT.commands.raid or SoT.commands.config or SoT.commands.i
 assert alone, 'SoT by itself records or inspects'
 for line in ['SoT_EPGP/Raid/%s.lua' % f for f in ('Tracker', 'Known', 'Export', 'Options', 'Commands')] + ['SoT_Guild/Inspect.lua', 'SoT_Logs/Core.lua']:
     loader(open(os.path.join(A, '..', line), encoding='utf-8').read(), '@' + line)
-assert lua.eval('SoT.commands.inspect ~= nil and #SoT.window.tabs.settings.options == 3')
+assert lua.eval('SoT.commands.inspect ~= nil and #SoT.window.tabs.settings.options == 2 and #SoT.councilOptions == 1')
 lua.execute(r'''
 -- The game loads the saved data after the files: the old SoTRaid stub's, no SoT file yet.
 SoTRaidDB = { raids = { old1 = { raidJson = '{"zone":"Old raid"}' } }, records = {}, settings = { minQuality = 3, benchGroups = { 8 } } }

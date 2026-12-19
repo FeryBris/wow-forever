@@ -30,7 +30,7 @@ local OPTIONS = {
 	},
 }
 
--- SoT_Guild adds its own (before the window is first opened).
+-- SoT_Guild before 1.1.1 adds its own here; now it's in the council window.
 Settings.options = OPTIONS
 
 function Settings:Create(panel)

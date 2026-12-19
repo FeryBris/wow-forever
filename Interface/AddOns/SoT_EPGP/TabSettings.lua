@@ -1,5 +1,6 @@
 -- Settings tab: the raid recording's (this account's own; Raid\Options.lua has
--- the values) and a button to EPGP's, which the officers share (Options.lua).
+-- the values) and a button to EPGP's, which the officers share (Options.lua). SoT_Guild's checkbox comes in
+-- SoT.councilOptions, when that addon is there.
 
 local _, ns = ...
 
@@ -65,6 +66,19 @@ function Tab:Holder()
 	epgp:SetScript("OnClick", function()
 		ns.Options:Open()
 	end)
+
+	self.others = {}
+	local others = _G.SoT.councilOptions or {}
+	if #others > 0 then
+		text(holder, "GameFontNormalLarge", 4, -292, "Guild")
+	end
+	for i, option in ipairs(others) do
+		local y = -314 - (i - 1) * 44
+		local check = ns.CheckBox(holder, option.label, option.get(), option.set)
+		check:SetPoint("TOPLEFT", 2, y)
+		text(holder, "GameFontDisableSmall", 30, y - 24, option.hint)
+		self.others[i] = { check = check, option = option }
+	end
 	return holder
 end
 
@@ -73,5 +87,8 @@ function Tab:Refresh()
 	self.quality:SetText(options.quality.values[options.quality.get()] or "Epic")
 	for group, check in ipairs(self.bench) do
 		check:SetChecked(options.bench.get(nil, group))
+	end
+	for _, other in ipairs(self.others) do
+		other.check:SetChecked(other.option.get())
 	end
 end

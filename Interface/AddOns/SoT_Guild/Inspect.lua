@@ -321,9 +321,12 @@ ns.On("PLAYER_LOGOUT", function()
 	end
 end)
 
-table.insert(SoT.window.tabs.settings.options, {
+-- A checkbox in the council window's Settings tab (SoT_EPGP\TabSettings.lua);
+-- without SoT_EPGP it's only /sot inspect on | off.
+SoT.councilOptions = SoT.councilOptions or {}
+table.insert(SoT.councilOptions, {
 	label = "Read the gear of guild members near you",
-	hint = "For the website, so it also knows the gear of members without SoT. Never in combat. From SoT Guild.",
+	hint = "For the website, so it also knows the gear of members without SoT. Never in combat. Only for you. /sot inspect",
 	get = Enabled,
 	set = function(on)
 		SoTDB.chars = SoTDB.chars or {}
