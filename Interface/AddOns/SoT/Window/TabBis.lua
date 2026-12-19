@@ -1,7 +1,8 @@
 -- The guild's BiS lists: the SoT window's BiS tab. /sotbis, /sot bis, /bis
 -- (other BiS addons use /bis too; the game gives it to one of them).
 --
--- SoT_WebData.bisLists = { { class = "Warrior", spec = "Fury", items = { { id,
+-- SoT_WebData.bisLists = { { phase (0: pre-raid), class = "Warrior", spec =
+-- "Fury", items = { { id,
 -- slot, name, source, zone, token, enchant, note } } } } - from the website,
 -- in the sheet's order. Opens on this character's own list (myBis), else its
 -- class's first.
@@ -10,9 +11,9 @@
 -- wowforever.be), Mine. SoT_WebData.guideLists has theirs, to look at only:
 -- { source, phase (0: pre-raid), class, spec, tree, items = { { id, slot, key,
 -- rank, alts = { { id, rank } } } } } - the slot's top pick, the next ones as
--- icons on the right; guideItems[id] = { name, source }. The button on the
--- right picks the phase. Tooltips, My character and the council's Wants stay
--- with the guild's lists.
+-- icons on the right; guideItems[id] = { name, source }. The dropdown on the
+-- right picks the phase, the guild's too. Tooltips, My character and the
+-- council's Wants stay with the guild's newest phase.
 --
 -- Mine: the lists the player made (Own.lua), a button each where the classes
 -- are, a row a slot. Click a slot, then type a name or ID, shift-click an item
@@ -105,10 +106,10 @@ local function phaseLabel(phase)
 	return phase == 0 and "Pre-raid" or "Phase " .. phase
 end
 
--- The phases a guide has a list of this spec for, the newest first.
+-- The phases a source has a list of this spec for, the newest first.
 local function phasesOf(list)
 	local out = {}
-	for _, other in ipairs(list and GUIDES[Tab.source] and lists() or {}) do
+	for _, other in ipairs(list and Tab.source ~= "mine" and lists() or {}) do
 		if other.class == list.class and other.spec == list.spec then
 			out[#out + 1] = other.phase or 0
 		end
@@ -150,7 +151,7 @@ end
 
 -- Whether it's the list the website has this character on.
 local function isMine(list)
-	return Tab.source == "bisLists" and Bis.ClassFile(list.class) == Bis.PlayerClass() and list.spec == Bis:MySpec()
+	return Tab.source == "bisLists" and list == Bis:MyList()
 end
 
 function Tab:Default()
@@ -501,7 +502,7 @@ function Tab:Refresh()
 	self.list = self.list or self:Default()
 	local list = self.list
 	self.copy:SetShown(list ~= nil and Bis.ClassFile(list.class) == Bis.PlayerClass())
-	self.phase:SetShown(list ~= nil and GUIDES[self.source] ~= nil)
+	self.phase:SetShown(list ~= nil and list.phase ~= nil) -- nil: from a website before phases
 	self.phase:OverrideText(list and phaseLabel(list.phase or 0) or "")
 	local mine = list and isMine(list)
 	-- Every guild list of the class (a second spec's) says what the character has.
@@ -718,8 +719,8 @@ function Tab:Create(panel)
 	Window.SubRule(panel)
 	self.copy = Window.Button(panel, 110, "Copy to Mine", function()
 		local guide = GUIDES[Tab.source]
-		local uid, why = Own:Copy(Tab.list, Tab.list.spec .. (guide and ((Tab.list.phase or 0) == 0 and " Pre-raid" or "")
-			.. " (" .. guide .. ")" or ""))
+		local uid, why = Own:Copy(Tab.list, Tab.list.spec .. (Tab.list.phase == 0 and " Pre-raid" or "")
+			.. (guide and " (" .. guide .. ")" or ""))
 		if not uid then
 			SoT.Print(why)
 			return

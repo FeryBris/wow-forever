@@ -332,6 +332,16 @@ SoT_WebData.bisLists[1].tree = "Arms"; SoT_WebData.bisLists[2].tree = "Fury"
 SoT.commands.bis("warr"); T:Select(SoT_WebData.bisLists[2])
 T.sourceButtons[2].scripts.OnClick(); assert(T.empty.visible and T.header.text == "" and not T.rows[1].visible)
 T.sourceButtons[1].scripts.OnClick(); assert(T.list.spec == "Fury" and not T.phase.visible)
+-- the guild's phases: the newest is the character's, the one before to look at
+do
+  local L = SoT_WebData.bisLists; for _, l in ipairs(L) do l.phase = 1 end
+  table.insert(L, 1, { phase = 0, class = "Warrior", spec = "Fury", items = { { id = 8, slot = "Main Hand", key = "mainHand", name = "Axe" } } })
+  T.list = nil; T:Refresh(); assert(T.list == L[3] and T.phase.visible and T.phase.text == "Phase 1" and T.header.text:find("your list") and #T.listButtons == 2)
+  local radios = T.phase:Open(); assert(#radios == 2 and radios[1].on); radios[2].pick()
+  assert(T.list == L[1] and T.phase.text == "Pre-raid" and not T.header.text:find("your list") and SoT.bis:MyList() == L[3])
+  T.phase:Open()[1].pick(); assert(T.list == L[3] and SoTDB.bisPhase == nil)
+  table.remove(L, 1); for _, l in ipairs(L) do l.phase = nil end; T.list = nil; T:Refresh()
+end
 local many = {} for i = 1, 24 do many[i] = { id = 100 + i, rank = "Good" } end
 SoT_WebData.guideItems = { [5] = { name = "Ring", source = "Boss" }, [8] = { name = "Axe" } } for i = 1, 24 do SoT_WebData.guideItems[100 + i] = { name = "Alt " .. i, source = "Boss" } end
 SoT_WebData.guideLists = { { source = "wowhead", phase = 0, class = "Warrior", spec = "Arms", tree = "Arms", items = {} },

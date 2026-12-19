@@ -216,15 +216,17 @@ function Bis:MySpec()
 	return list and list.spec
 end
 
--- The whole list this character is on ({ class, spec, items }); nil: none.
+-- The whole list this character is on ({ class, spec, phase, items }), its
+-- newest phase: the one that counts; nil: none.
 function Bis:MyList()
-	local spec, class = self:MySpec(), Bis.PlayerClass()
+	local spec, class, newest = self:MySpec(), Bis.PlayerClass(), nil
 	for _, list in ipairs(spec and webTable("bisLists") or {}) do
-		if list.spec == spec and classFile(list.class) == class and type(list.items) == "table" then
-			return list
+		if list.spec == spec and classFile(list.class) == class and type(list.items) == "table"
+			and (not newest or (list.phase or 0) > (newest.phase or 0)) then
+			newest = list
 		end
 	end
-	return nil
+	return newest
 end
 
 -- "has" | "token" | "missing" and the list's name; nil when the item isn't
