@@ -27,7 +27,9 @@ local Tab = { title = "BiS lists" }
 Window.tabs.bis = Tab
 
 local WIDTH = Window.WIDTH - 2 * Window.PAD
-local ROW_HEIGHT, TOP = 23, 82 -- 18 rows at most (Wowhead's)
+-- From the top: whose lists, the classes, the specs, the title, the rows.
+local CLASSES, SPECS, TITLE, TOP = 28, 54, 84, 108
+local ROW_HEIGHT = 22 -- 18 rows at most (Wowhead's)
 local LIST_WIDTH = 136
 -- Whose lists: SoT_WebData's key and the button's label.
 local SOURCES = { { key = "bisLists", label = "Guild" }, { key = "wowheadLists", label = "Wowhead" },
@@ -206,9 +208,10 @@ function Tab:SetSource(source)
 	self:Refresh()
 end
 
--- This character's list: the guild's, or (mine) the player's own.
-function Tab:OpenOwn(mine)
-	self.source, self.list, self.copyAsked = mine and "mine" or "bisLists", nil, nil
+-- This character's list: the guild's (off: for its off-spec), or (mine) the
+-- player's own.
+function Tab:OpenOwn(mine, off)
+	self.source, self.list, self.copyAsked = mine and "mine" or "bisLists", off and Bis:MyList(true) or nil, nil
 	Window:Select("bis")
 end
 
@@ -288,12 +291,14 @@ function Tab:Refresh()
 		have = have + (Bis:Status(item.id) == "has" and 1 or 0)
 	end
 	self.empty:SetShown(not list)
+	self.empty:SetText((self.source == "wowheadLists" and "No Wowhead lists from the website yet" or "No lists yet")
+		.. ": open SoT Companion, then /reload.")
 	for _, b in ipairs(self.sourceButtons) do
 		b:SetAlpha(b.source == self.source and 1 or 0.6)
 	end
 	self.header:SetText(list and string.format("%s%s%s%s - %s|r%s", Bis.ClassIcon(list.class, 20),
 		Bis.SpecIcon(list.class, list.spec, 20), Bis.ClassColor(list.class), list.class, list.spec,
-		own and string.format("  |cff888888%d of %d%s|r", have, #list.items, mine and ", your list" or "") or "") or "")
+		own and string.format("  |cff888888%d of %d%s|r", have, #list.items, mine and ", your list" or own and list.spec == Bis:OffSpec() and ", your off-spec" or "") or "") or "")
 
 	for _, b in pairs(self.classButtons) do
 		b:Hide()
@@ -312,7 +317,7 @@ function Tab:Refresh()
 		b.class = class
 		b:SetWidth(width - 2)
 		b:ClearAllPoints()
-		b:SetPoint("TOPLEFT", (i - 1) * width, 0)
+		b:SetPoint("TOPLEFT", (i - 1) * width, -CLASSES)
 		b:SetText(Bis.ClassIcon(class, 14) .. Bis.ClassColor(class) .. class .. "|r")
 		b:SetAlpha(list and list.class == class and 1 or 0.6)
 		b:Show()
@@ -323,7 +328,7 @@ function Tab:Refresh()
 		local b = self.listButtons[i]
 		if specs[i] and not b then
 			b = Window.Button(self.panel, LIST_WIDTH)
-			b:SetPoint("TOPLEFT", (i - 1) * (LIST_WIDTH + 2), -26)
+			b:SetPoint("TOPLEFT", (i - 1) * (LIST_WIDTH + 2), -SPECS)
 			b:SetScript("OnClick", function(self)
 				Tab:Select(self.list)
 			end)
@@ -355,7 +360,7 @@ end
 -- Mine: the search box, what it found, and how to add an item.
 function Tab:CreateEntry(panel)
 	local entry = CreateFrame("Frame", nil, panel)
-	entry:SetPoint("TOPLEFT")
+	entry:SetPoint("TOPLEFT", 0, -CLASSES)
 	entry:SetSize(WIDTH, 48)
 	self.entry = entry
 	local input = CreateFrame("EditBox", nil, entry, "InputBoxTemplate")
@@ -425,13 +430,13 @@ end
 function Tab:Create(panel)
 	self.rows, self.classButtons, self.listButtons = {}, {}, {}
 	self.header = Window.Text(panel, "GameFontNormalLarge")
-	self.header:SetPoint("TOPLEFT", 0, -56)
+	self.header:SetPoint("TOPLEFT", 0, -TITLE)
 	self.sourceButtons = {}
 	for i, source in ipairs(SOURCES) do
 		local b = Window.Button(panel, 90, source.label, function()
 			Tab:SetSource(source.key)
 		end)
-		b:SetPoint("TOPRIGHT", (i - #SOURCES) * 92, -52)
+		b:SetPoint("TOPLEFT", (i - 1) * 92, 0)
 		b.source = source.key
 		self.sourceButtons[i] = b
 	end
@@ -449,11 +454,10 @@ function Tab:Create(panel)
 			SoT.Print("The website's data is too old for this: open SoT Companion, then /reload.")
 		end
 	end)
-	self.copy:SetPoint("TOPRIGHT", -#SOURCES * 92 - 6, -52)
+	self.copy:SetPoint("TOPRIGHT", 0, 0)
 	self:CreateEntry(panel)
 	self.empty = Window.Text(panel)
 	self.empty:SetPoint("TOPLEFT", 0, -TOP)
-	self.empty:SetText("No lists yet: open SoT Companion, then /reload.")
 end
 
 -- "" toggles the window on this tab; "on" / "off": the tooltips; "warr":

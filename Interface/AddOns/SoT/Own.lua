@@ -105,7 +105,7 @@ local function statusOf(key, id)
 	if web and web.id == id and (web.status == "has" or web.status == "token") then
 		return web.status
 	end
-	return Bis:Mine(id) or "missing"
+	return Bis:Mine(id) or Bis:OffMine(id) or "missing"
 end
 
 -- Every slot: { key, slot = its label, id, name, status, source, ... }, an

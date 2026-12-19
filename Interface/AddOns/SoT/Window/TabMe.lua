@@ -1,5 +1,5 @@
 -- My character: EP / GP and recent loot (the website's), how far its BiS
--- list (its own when the player made one, else the guild's) is slot by slot, and when the addon last saved the character.
+-- list (its own when the player made one, the guild's for the main spec or the off-spec) is slot by slot, and when the addon last saved the character.
 
 local _, SoT = ...
 local Window, Bis = SoT.window, SoT.bis
@@ -93,10 +93,10 @@ function Me:Create(panel)
 	self.bisText:SetPoint("TOPLEFT", 0, -94)
 	self.bisText:SetWordWrap(true)
 	Window.Button(panel, 110, "Whole list", function()
-		Window.tabs.bis:OpenOwn(Me.isOwn)
+		Window.tabs.bis:OpenOwn(Me.isOwn, Me.isOff)
 	end):SetPoint("BOTTOMLEFT", 0, 4)
 	self.switch = Window.Button(panel, 130, nil, function()
-		SoTDB.meGuildList = Me.isOwn or nil
+		SoTDB.meList = Me.nextList
 		Window:Refresh()
 	end)
 	self.switch:SetPoint("BOTTOMLEFT", 114, 4)
@@ -119,11 +119,27 @@ function Me:Create(panel)
 end
 
 function Me:RefreshBis()
-	local guild, own = Bis:MyList(), SoT.own:List()
-	local list = own and not (SoTDB.meGuildList and guild) and own or guild
-	self.isOwn = list ~= nil and list == own
-	self.switch:SetShown(guild ~= nil and own ~= nil)
-	self.switch:SetText(self.isOwn and "Show the guild's" or "Show mine")
+	-- The lists there are, the button goes round them; SoTDB.meList: the last
+	-- one picked.
+	local lists, at = {}, 1
+	for _, kind in ipairs({
+		{ key = "mine", label = "Show mine", list = SoT.own:List() },
+		{ key = "main", label = "Show main spec", list = Bis:MyList() },
+		{ key = "off", label = "Show off-spec", list = Bis:MyList(true) },
+	}) do
+		if kind.list then
+			lists[#lists + 1] = kind
+			if kind.key == SoTDB.meList then
+				at = #lists
+			end
+		end
+	end
+	local open, following = lists[at], lists[at % math.max(#lists, 1) + 1]
+	local list = open and open.list
+	self.isOwn, self.isOff = open ~= nil and open.key == "mine", open ~= nil and open.key == "off"
+	self.nextList = following and following.key
+	self.switch:SetShown(#lists > 1)
+	self.switch:SetText(following and following.label or "")
 	for _, row in ipairs(self.slots) do
 		row:Hide()
 	end
@@ -137,7 +153,7 @@ function Me:RefreshBis()
 	end
 	local have = 0
 	for i, item in ipairs(list.items) do
-		local status = item.status or Bis:Mine(item.id)
+		local status = item.status or self.isOff and Bis:OffMine(item.id) or Bis:Mine(item.id)
 		if status == "has" then
 			have = have + 1
 		end
@@ -151,7 +167,7 @@ function Me:RefreshBis()
 				or Window.From(item))
 		end
 	end
-	self.bisTitle:SetText(string.format("%sBiS - %s: %d of %d", list.own and "" or Bis.SpecIcon(list.class, list.spec, 16), list.spec, have, #list.items))
+	self.bisTitle:SetText(string.format("%sBiS%s - %s: %d of %d", list.own and "" or Bis.SpecIcon(list.class, list.spec, 16), self.isOff and " off-spec" or "", list.spec, have, #list.items))
 	self.bar:SetMinMaxValues(0, math.max(#list.items, 1))
 	self.bar:SetValue(have)
 	self.bar:Show()

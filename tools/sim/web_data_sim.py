@@ -141,7 +141,9 @@ assert(lines[3][1]:find("Holy Guy|r  PR 2.00"), lines[3][1])
 assert(lines[4][1]:find("Blue Black|r %(Fury%)  PR 1.50"), lines[4][1])
 SoT_WebData.bisOwn = { [warriorItem] = { { name = "Own One", class = "Warrior" } } }
 lines = ns.Wants:Lines(warriorItem, true); assert(#lines == 6 and lines[6][1] == "On their own list: Own One")
-SoT_WebData.bisOwn = nil
+SoT_WebData.bisOff = { [warriorItem] = { { name = "Off Low", class = "Warrior", spec = "Arms" }, { name = "Holy Guy", class = "Priest" } } }
+lines = ns.Wants:Lines(warriorItem, true); assert(#lines == 7 and lines[6][1] == "Off-spec: Holy Guy, Off Low (Arms)", lines[6][1])
+SoT_WebData.bisOwn, SoT_WebData.bisOff = nil, nil
 assert(ns.Wants:Count(warriorItem) == 2)       -- in the raid; Blue Black once
 inRaid = false
 assert(ns.Wants:Count(warriorItem) == 4)
@@ -356,6 +358,16 @@ T:Select(SoT_WebData.bisLists[2]); assert(T.header.text:find("2 of 2, your list"
 bags[7], bags[99] = 1, 1; SoT_WebData.bis[7] = { { class = "Warrior", spec = "Fury", piece = "P" } }; SoT_WebData.bis[99] = { { class = "Hunter" } }
 assert(table.concat(Own:Has("Me Self"), ",") == "5,6,7")
 bags[7], bags[99], bags[6], bagLinks, SoT_WebData.bis[7], SoT_WebData.bis[99] = nil, nil, nil, nil, nil, nil
+-- the off-spec: its own line, round the lists on My character
+SoTDB.meList = nil
+SoT_WebData.myBis["Me Self"].off = { spec = "Arms", items = { [5] = "token" } }; bags[5] = nil
+local tt = tip(5); assert(tt[1] == "SoT BiS (Fury): you need it" and tt[2] == "SoT BiS off-spec (Arms): you won the token", tt[2])
+W:Show("me"); assert(not Me.isOff and Me.bisTitle.text:find("BiS %- Fury") and Me.switch.text == "Show off-spec")
+Me.switch.scripts.OnClick(); assert(Me.isOff and Me.bisTitle.text:find("BiS off%-spec %- Arms: 0 of 1") and Me.slots[1].side.text:find("token won") and Me.switch.text == "Show main spec", Me.bisTitle.text)
+T:OpenOwn(Me.isOwn, Me.isOff); assert(T.list.spec == "Arms" and T.header.text:find("your off%-spec"))
+Me.switch.scripts.OnClick(); W:Show("me"); assert(not Me.isOff)
+SoT_WebData.myBis["Me Self"].off, bags[5] = nil, 1; W:Show("me"); assert(not Me.switch.visible)
+W:Show("bis"); T:Select(SoT_WebData.bisLists[2])
 -- icons: every list of the website has a spec icon
 assert(T.classButtons[2].text:find("^|A:classicon%-warrior:14:14|a ") and not T.classButtons[1].text:find("|A"))
 assert(T.listButtons[2].text:find("InnerRage") and T.header.text:find("InnerRage"))

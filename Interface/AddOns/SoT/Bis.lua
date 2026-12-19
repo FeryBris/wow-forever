@@ -4,7 +4,8 @@
 --                  piece = "Crown..." }, ... } - a T1 token says which piece
 --                  it buys
 --   myBis[name]  = { spec = "Fury 2H", items = { [itemID] = "has" | "token"
---                  | "missing" } } - the player's own characters
+--                  | "missing" }, off = { spec, items } } - the player's own
+--                  characters; off: the off-spec's list, when one is picked
 --
 -- First this character's own line, then the lists by class, its own class
 -- first. /sot bis on | off. The lists: Window\TabBis.lua. Hooked as SoT_EPGP's Wants: TooltipDataProcessor
@@ -203,14 +204,28 @@ local function myList()
 	return type(list) == "table" and list or nil
 end
 
+local function myOff()
+	local list = myList()
+	return list and type(list.off) == "table" and list.off or nil
+end
+
 function Bis:MySpec()
 	local list = myList()
 	return list and list.spec
 end
 
--- The whole list this character is on ({ class, spec, items }); nil: none.
-function Bis:MyList()
+function Bis:OffSpec()
+	local off = myOff()
+	return off and off.spec
+end
+
+-- The whole list this character is on ({ class, spec, items }), or its
+-- off-spec's; nil: none.
+function Bis:MyList(off)
 	local spec, class = self:MySpec(), Bis.PlayerClass()
+	if off then
+		spec = self:OffSpec()
+	end
 	for _, list in ipairs(spec and webTable("bisLists") or {}) do
 		if list.spec == spec and classFile(list.class) == class and type(list.items) == "table" then
 			return list
@@ -221,8 +236,7 @@ end
 
 -- "has" | "token" | "missing" and the list's name; nil when the item isn't
 -- on this character's list.
-function Bis:Mine(itemID)
-	local list = myList()
+local function statusIn(list, itemID)
 	local status = list and type(list.items) == "table" and list.items[itemID]
 	if not STATUS[status] then
 		return nil
@@ -233,10 +247,19 @@ function Bis:Mine(itemID)
 	return status, list.spec
 end
 
+function Bis:Mine(itemID)
+	return statusIn(myList(), itemID)
+end
+
+-- The same for the off-spec's list.
+function Bis:OffMine(itemID)
+	return statusIn(myOff(), itemID)
+end
+
 -- The same for any list: of one this character isn't on, by what it has now
 -- (worn, bags, bank).
 function Bis:Status(itemID)
-	return self:Mine(itemID) or owned(itemID) and "has" or "missing"
+	return self:Mine(itemID) or self:OffMine(itemID) or owned(itemID) and "has" or "missing"
 end
 
 -- { text, r, g, b } for each line; empty when no list has the item.
@@ -248,10 +271,16 @@ function Bis:Lines(itemID)
 	end
 	local lines = {}
 	local status, spec = self:Mine(itemID)
+	local offStatus, offSpec = self:OffMine(itemID)
 	if status then
 		local s = STATUS[status]
 		lines[1] = { string.format("SoT BiS (%s): %s", spec, s[1]), s[2], s[3], s[4] }
-	else
+	end
+	if offStatus then
+		local s = STATUS[offStatus]
+		lines[#lines + 1] = { string.format("SoT BiS off-spec (%s): %s", offSpec, s[1]), s[2], s[3], s[4] }
+	end
+	if #lines == 0 then
 		lines[1] = { "SoT BiS", 0.41, 0.8, 0.94 }
 	end
 
