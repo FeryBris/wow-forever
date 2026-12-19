@@ -275,6 +275,7 @@ function Tab:Refresh()
 		end
 		self.empty:Hide()
 		self.copy:Hide()
+		self.off:Hide()
 		self:RefreshMine()
 		return
 	end
@@ -282,6 +283,10 @@ function Tab:Refresh()
 	self.list = self.list or self:Default()
 	local list = self.list
 	self.copy:SetShown(list ~= nil and Bis.ClassFile(list.class) == Bis.PlayerClass())
+	-- The off-spec: a guild list of the class that isn't the one it follows.
+	local isOff = list ~= nil and list.spec == Bis:OffSpec()
+	self.off:SetShown(self.source == "bisLists" and self.copy:IsShown() and list.spec ~= Bis:MySpec())
+	self.off:SetText(isOff and "Not my off-spec" or "Set as off-spec")
 	self.copy:SetText(self.copyAsked == list and list and "Replace mine?" or "Copy to Mine")
 	local mine = list and isMine(list)
 	-- Every guild list of the class (a second spec's) says what the character has.
@@ -455,6 +460,11 @@ function Tab:Create(panel)
 		end
 	end)
 	self.copy:SetPoint("TOPRIGHT", 0, 0)
+	self.off = Window.Button(panel, 130, "Set as off-spec", function()
+		Bis:PickOff(Tab.list.spec ~= Bis:OffSpec() and Tab.list.spec or nil)
+		Tab:Refresh()
+	end)
+	self.off:SetPoint("TOPRIGHT", -114, 0)
 	self:CreateEntry(panel)
 	self.empty = Window.Text(panel)
 	self.empty:SetPoint("TOPLEFT", 0, -TOP)

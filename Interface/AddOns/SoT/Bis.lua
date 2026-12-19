@@ -5,7 +5,9 @@
 --                  it buys
 --   myBis[name]  = { spec = "Fury 2H", items = { [itemID] = "has" | "token"
 --                  | "missing" }, off = { spec, items } } - the player's own
---                  characters; off: the off-spec's list, when one is picked
+--                  characters; off: the off-spec's list, when one is
+--                  picked, offAt: when (there or here, the newer pick wins)
+--   SoTDB.offBis[name] = { spec = "Arms" | "" (none), at } - picked here
 --
 -- First this character's own line, then the lists by class, its own class
 -- first. /sot bis on | off. The lists: Window\TabBis.lua. Hooked as SoT_EPGP's Wants: TooltipDataProcessor
@@ -204,9 +206,45 @@ local function myList()
 	return type(list) == "table" and list or nil
 end
 
+-- A list picked here, until the website answers with it: every item missing
+-- (statusIn sees what the character has).
+local pickedSpec, pickedItems
+local function itemsOf(spec)
+	if pickedSpec == spec then
+		return pickedItems
+	end
+	local items = {}
+	for _, list in ipairs(webTable("bisLists") or {}) do
+		if list.spec == spec and classFile(list.class) == Bis.PlayerClass() then
+			for _, item in ipairs(list.items or {}) do
+				items[item.id] = "missing"
+			end
+		end
+	end
+	pickedSpec, pickedItems = spec, items
+	return items
+end
+
+-- The pick made here when it is the newer one; nil: the website's counts.
+local function offHere(name)
+	local mine = name and SoTDB and SoTDB.offBis and SoTDB.offBis[name]
+	local web = webTable("myBis")
+	web = web and web[name]
+	local webAt = type(web) == "table" and type(web.offAt) == "number" and web.offAt or 0
+	return type(mine) == "table" and mine.at > webAt and mine or nil, webAt
+end
+
+-- { spec, items } of the off-spec; nil: none, or the list it follows anyway.
 local function myOff()
 	local list = myList()
-	return list and type(list.off) == "table" and list.off or nil
+	local off = list and type(list.off) == "table" and list.off or nil
+	local here = offHere(SoT.raid.UnitFullName("player"))
+	if here and here.spec == "" then
+		return nil
+	elseif here and not (off and off.spec == here.spec) then
+		off = { spec = here.spec, items = itemsOf(here.spec) }
+	end
+	return off and not (list and off.spec == list.spec) and off or nil
 end
 
 function Bis:MySpec()
@@ -217,6 +255,26 @@ end
 function Bis:OffSpec()
 	local off = myOff()
 	return off and off.spec
+end
+
+-- nil: no off-spec. Goes to the website with the character.
+function Bis:PickOff(spec)
+	local name = SoT.raid.UnitFullName("player")
+	if not name then
+		return
+	end
+	local _, webAt = offHere(name)
+	SoTDB.offBis = SoTDB.offBis or {}
+	SoTDB.offBis[name] = { spec = spec or "", at = math.max(time(), webAt + 1) }
+	local saved = SoTDB.chars and SoTDB.chars.characters and SoTDB.chars.characters[name]
+	if saved then
+		saved.offBis = self:ExportOff(name)
+	end
+end
+
+function Bis:ExportOff(name)
+	local here = offHere(name)
+	return here and { spec = here.spec, at = here.at } or nil
 end
 
 -- The whole list this character is on ({ class, spec, items }), or its

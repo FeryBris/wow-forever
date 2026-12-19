@@ -366,6 +366,18 @@ W:Show("me"); assert(not Me.isOff and Me.bisTitle.text:find("BiS %- Fury") and M
 Me.switch.scripts.OnClick(); assert(Me.isOff and Me.bisTitle.text:find("BiS off%-spec %- Arms: 0 of 1") and Me.slots[1].side.text:find("token won") and Me.switch.text == "Show main spec", Me.bisTitle.text)
 T:OpenOwn(Me.isOwn, Me.isOff); assert(T.list.spec == "Arms" and T.header.text:find("your off%-spec"))
 Me.switch.scripts.OnClick(); W:Show("me"); assert(not Me.isOff)
+-- picked in the game: over the website's, until that is newer
+local my = SoT_WebData.myBis["Me Self"]; SoTDB.chars = { characters = { ["Me Self"] = {} } }
+T:OpenOwn(); assert(T.list.spec == "Fury" and not T.off.visible)
+T:SetSource("wowheadLists"); assert(not T.off.visible); T:SetSource("mine"); assert(not T.off.visible); T:SetSource("bisLists")
+T:Select(SoT_WebData.bisLists[1]); assert(T.off.visible and T.off.text == "Not my off-spec")
+my.offAt = clock + 50; T.off.scripts.OnClick()
+local out = SoTDB.chars.characters["Me Self"].offBis; assert(B:OffSpec() == nil and out.spec == "" and out.at == clock + 51 and T.off.text == "Set as off-spec")
+my.off = nil; T.off.scripts.OnClick(); assert(B:OffSpec() == "Arms" and B:OffMine(5) == "missing" and T.header.text:find("your off%-spec"))
+bags[5] = 1; assert(B:OffMine(5) == "has"); bags[5] = nil
+my.offAt = clock + 99; assert(B:OffSpec() == nil and B:ExportOff("Me Self") == nil)   -- the website's newer "none"
+T:Select(SoT_WebData.bisLists[3]); assert(not T.off.visible)                          -- another class
+SoTDB.offBis, my.offAt, SoTDB.chars = nil, nil, { characters = {} }
 SoT_WebData.myBis["Me Self"].off, bags[5] = nil, 1; W:Show("me"); assert(not Me.switch.visible)
 W:Show("bis"); T:Select(SoT_WebData.bisLists[2])
 -- icons: every list of the website has a spec icon
