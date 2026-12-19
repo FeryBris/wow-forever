@@ -26,6 +26,11 @@ Window.CROSS = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:16:16|t"
 
 local WHERE = { equipped = "Equipped", bags = "In bags", bank = "In bank" }
 
+-- The border of an item's icon when the character has it: worn, or only in
+-- the bags or the bank.
+Window.HAVE = { equipped = { 0.12, 1, 0.12, hex = "|cff1eff1e" }, bags = { 0.1, 0.8, 1, hex = "|cff1accff" } }
+Window.HAVE.bank = Window.HAVE.bags
+
 -- The check, and where the item is.
 function Window.HasText(itemID)
 	return Window.CHECK .. " |cff1eff1e" .. (WHERE[SoT.bis.Where(itemID)] or "Not on you") .. "|r"
@@ -132,6 +137,10 @@ local function showTooltip(row)
 	end
 	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 	GameTooltip:SetItemByID(item.id)
+	local where = SoT.bis.Owned(item.id) and SoT.bis.Where(item.id)
+	if where then
+		GameTooltip:AddLine(Window.HAVE[where].hex .. WHERE[where] .. "|r")
+	end
 	local function extra(label, value)
 		if value and value ~= "" then
 			GameTooltip:AddLine(label .. value, 0.41, 0.8, 0.94, true)
@@ -214,6 +223,19 @@ function Window.ItemRow(parent, width, height, iconX)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(height - 4, height - 4)
 	row.icon:SetPoint("LEFT", iconX, 0)
+	row.edges = {}
+	for i, e in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+		local edge = row:CreateTexture(nil, "OVERLAY")
+		edge:SetPoint(e[1], row.icon, e[1])
+		edge:SetPoint(e[2], row.icon, e[2])
+		if i <= 2 then
+			edge:SetHeight(2)
+		else
+			edge:SetWidth(2)
+		end
+		edge:Hide()
+		row.edges[i] = edge
+	end
 	row:SetScript("OnEnter", showTooltip)
 	row:SetScript("OnLeave", function()
 		GameTooltip:Hide()
@@ -233,6 +255,20 @@ function Window.ItemRow(parent, width, height, iconX)
 	return row
 end
 
+-- The icon's border: where the character has the item; nil: no border.
+function Window.MarkHave(row, itemID)
+	-- Where() goes through the bags: only for what the character has.
+	local where = itemID and SoT.bis.Owned(itemID) and SoT.bis.Where(itemID)
+	local color = where and Window.HAVE[where]
+	row.have = where or nil
+	for _, edge in ipairs(row.edges) do
+		if color then
+			edge:SetColorTexture(color[1], color[2], color[3], 1)
+		end
+		edge:SetShown(color ~= nil and color ~= false)
+	end
+end
+
 -- The client's own name and quality once it knows the item; asked for here,
 -- ITEM_DATA_LOAD_RESULT refreshes the window.
 local asked = {}
@@ -249,6 +285,7 @@ function Window.FillItem(row, item)
 	end
 	local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
 	row.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+	Window.MarkHave(row, item.id)
 	if row.name then -- none: just an icon
 		row.name:SetText((color and color.hex or "|cffffffff") .. (name or item.name or "?") .. "|r")
 	end

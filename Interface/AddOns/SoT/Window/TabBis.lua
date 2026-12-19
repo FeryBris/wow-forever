@@ -355,6 +355,7 @@ function Tab:RefreshMine()
 		else
 			row.item = nil
 			row.icon:SetTexture("Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+			Window.MarkHave(row)
 			row.slot:SetText(item.slot)
 			row.name:SetText("|cff666666Empty|r")
 			row.source:SetText("")
@@ -603,6 +604,9 @@ function Tab:Create(panel)
 	self.rows, self.classButtons, self.listButtons, self.ownButtons = {}, {}, {}, {}
 	self.header = Window.Text(panel, "GameFontNormalLarge")
 	self.header:SetPoint("TOPLEFT", 0, -TITLE)
+	local legend = Window.Text(panel, "GameFontDisableSmall")
+	legend:SetPoint("TOPRIGHT", 0, -TITLE - 4)
+	legend:SetText("Icon border: " .. Window.HAVE.equipped.hex .. "equipped|r, " .. Window.HAVE.bags.hex .. "in bags or bank|r")
 	self.sourceButtons = {}
 	for i, source in ipairs(SOURCES) do
 		local b = Window.Tab(panel, 90, source.label, function()
