@@ -139,11 +139,9 @@ assert(#wants.bis == 0 and #lines == 5, #lines)
 assert(lines[2][1]:find("Away One") and lines[2][1]:find("not in the raid"), lines[2][1])
 assert(lines[3][1]:find("Holy Guy|r  PR 2.00"), lines[3][1])
 assert(lines[4][1]:find("Blue Black|r %(Fury%)  PR 1.50"), lines[4][1])
-SoT_WebData.bisOwn = { [warriorItem] = { { name = "Own One", class = "Warrior" } } }
-lines = ns.Wants:Lines(warriorItem, true); assert(#lines == 6 and lines[6][1] == "On their own list: Own One")
-SoT_WebData.bisOff = { [warriorItem] = { { name = "Off Low", class = "Warrior", spec = "Arms" }, { name = "Holy Guy", class = "Priest" } } }
-lines = ns.Wants:Lines(warriorItem, true); assert(#lines == 7 and lines[6][1] == "Off-spec: Holy Guy, Off Low (Arms)", lines[6][1])
-SoT_WebData.bisOwn, SoT_WebData.bisOff = nil, nil
+SoT_WebData.bisOwn = { [warriorItem] = { { name = "Own One", class = "Warrior", spec = "PvP" }, { name = "Own Two" } } }
+lines = ns.Wants:Lines(warriorItem, true); assert(#lines == 6 and lines[6][1] == "On their own lists: Own One (PvP), Own Two")
+SoT_WebData.bisOwn = nil
 assert(ns.Wants:Count(warriorItem) == 2)       -- in the raid; Blue Black once
 inRaid = false
 assert(ns.Wants:Count(warriorItem) == 4)
@@ -304,13 +302,16 @@ T:OpenOwn(); assert(T.source == "bisLists" and T.list.spec == "Fury" and T.heade
 -- Mine: empty, filled by name, ID, link and drag; the newer edit wins
 local Own = SoT.own
 SoT_WebData.bisLists[2].items[1].key = "ring"; SoT_WebData.bisLists[2].items[2].key = "head"
-assert(Own:List() == nil and Own:Export() == nil and T.copy.visible)
+local function open() return T:OwnList().uid end
+assert(#Own:Lists() == 0 and Own:List() == nil and Own:Export() == nil and T.copy.visible)
 T.sourceButtons[3].scripts.OnClick()
 assert(T.source == "mine" and T.entry.visible and not T.classButtons[1].visible and not T.copy.visible)
+assert(T.header.text:find("^No list of your own") and T.ownButtons[1].text == "+ New list" and not T.delete.visible)
 assert(#T.rows >= 17 and T.rows[17].visible and T.rows[1].name.text:find("Empty") and not T.rows[1].remove.visible)
 T.input.text = "hel"; T.input.scripts.OnTextChanged()
 assert(T.resultBox.visible and T.results[1].item.id == 6 and not T.results[2].visible)
 T.input.scripts.OnEnterPressed()
+assert(#Own:Lists() == 1 and T.header.text:find("^My list") and T.ownButtons[1].text == "My list" and T.delete.visible)  -- made by the first item
 assert(T.rows[1].name.text:find("Helm") and T.rows[1].enchant.text:find("Ench") and T.rows[1].remove.visible and not T.resultBox.visible)
 -- an icon's ID: the listed items with it, else why there is none
 local icons = C_Item.GetItemIconByID; C_Item.GetItemIconByID = function(id) return id == 6 and 7699250 or nil end
@@ -324,30 +325,60 @@ T.rows[16].onPick(T.rows[16]); assert(T.slot == "offHand" and T.rows[16].picked.
 T:AddItem(7); assert(T.rows[16].item.id == 7 and T.slot == nil and not T.rows[15].item)                  -- a two-hander where picked
 local n = #said; T:AddItem(9); assert(#said == n + 1); T:AddItem(12345); assert(#said == n + 2)
 assert(T.header.text:find("2 of 4"), T.header.text)                                                       -- 5 is in the bags
-assert(tip(6)[1] == "On your own list: you need it")
+assert(tip(6)[1] == "On your list My list: you need it")
 T.rows[16].remove.scripts = T.rows[16].remove.scripts; T.rows[16].remove.scripts.OnClick()
 assert(not T.rows[16].item)
 SoTDB.chars = { characters = { ["Me Self"] = {} } }
-Own:Set("offHand", 8, "Axe")
-local out = SoTDB.chars.characters["Me Self"].ownBis
+Own:Set(open(), "offHand", 8, "Axe")
+local lists = SoTDB.chars.characters["Me Self"].ownBisLists; local out = lists[1].slots
+assert(#lists == 1 and lists[1].name == "My list" and lists[1].uid:find("^g%x+$") and #lists[1].uid == 13)
 assert(#out == 4 and out[1].slot == "head" and out[1].itemId == 6 and out[4].slot == "offHand" and out[4].itemId == 8 and out[4].name == "Axe")
-Own:Set("offHand"); out = SoTDB.chars.characters["Me Self"].ownBis; assert(#out == 4 and out[4].itemId == 0)
-SoT_WebData.myOwnBis = { ["Me Self"] = { offHand = { id = 8, name = "Axe", at = clock + 50, status = "token" }, head = { id = 5, at = 1 } } }
+Own:Set(open(), "offHand"); out = SoTDB.chars.characters["Me Self"].ownBisLists[1].slots; assert(#out == 4 and out[4].itemId == 0)
+SoT_WebData.myOwnLists = { ["Me Self"] = { { uid = open(), name = "My list", made = clock, at = 1, slots = { offHand = { id = 8, name = "Axe", at = clock + 50, status = "token" }, head = { id = 5, at = 1 } } } } }
 T:Refresh(); assert(T.rows[16].item.id == 8 and T.rows[16].status.text:find("Token") and T.rows[1].item.id == 6)
-Own:Set("offHand"); assert(not Own:Slots()[16].id)                                                        -- after the website's, its clock ahead
+Own:Set(open(), "offHand"); assert(not Own:Slots(open())[16].id)                                                        -- after the website's, its clock ahead
 -- My character goes by it, with the way back to the guild's
-SoT.commands.me(); assert(Me.isOwn and Me.bisTitle.text == "BiS - Mine: 2 of 3" and Me.switch.visible, Me.bisTitle.text)
-Me.switch.scripts.OnClick(); assert(not Me.isOwn and Me.bisTitle.text:find("Fury"))
-Me.switch.scripts.OnClick(); assert(Me.isOwn)
+SoT.commands.me(); assert(Me.ownId == open() and Me.bisTitle.text == "BiS - My list: 2 of 3" and Me.switch.visible and Me.switch.text == "Show: Guild's", Me.bisTitle.text)
+Me.switch.scripts.OnClick(); assert(not Me.ownId and Me.bisTitle.text:find("Fury") and Me.switch.text == "Show: My list")
+Me.switch.scripts.OnClick(); assert(Me.ownId)
 assert(W.buttons.me.active and not W.buttons.bis.active)
--- copying: asks before it replaces
-T:OpenOwn(); assert(T.source == "bisLists" and T.copy.visible and not T.rows[1].remove.visible)
-T.copy.scripts.OnClick(); assert(T.copy.text == "Replace mine?" and T.source == "bisLists")
-T.copy.scripts.OnClick(); assert(T.source == "mine")
-local slots, filled = Own:Slots(); assert(filled == 2 and slots[1].id == 6 and slots[11].id == 5 and not slots[12].id)
-T:SetSource("bisLists"); assert(T.list.spec == "Fury"); T:SetSource("mine"); SoT.commands.bis("hun"); assert(T.source == "bisLists" and T.list.class == "Hunter")
-SoT_WebData.bisLists[1].items[1].key = nil; assert(Own:Copy(SoT_WebData.bisLists[1]) == false)
-SoTDB.ownBis, SoT_WebData.myOwnBis, SoTDB.chars = nil, nil, { characters = {} }
+-- copying makes another list
+T:OpenOwn(); assert(T.source == "bisLists" and T.copy.visible and not T.rows[1].remove.visible and not T.delete.visible and not T.ownButtons[1].visible)
+T.copy.scripts.OnClick(); assert(T.source == "mine" and T.header.text:find("^Fury") and #Own:Lists() == 2)
+local fury = open()
+local slots, filled = Own:Slots(fury); assert(filled == 2 and slots[1].id == 6 and slots[11].id == 5 and not slots[12].id)
+assert(tip(6)[1] == "On your lists My list, Fury: you need it", tip(6)[1])
+T:SetSource("wowheadLists"); T.list.items[1].key = "ring"; T:Refresh(); T.copy.scripts.OnClick(); assert(T.header.text:find("^Fury %(Wowhead%)") and #Own:Lists() == 3)
+-- rename: Enter saves, Esc doesn't; a name has no "|"
+T:PickOwn(fury); T.rename.scripts.OnClick(); assert(T.nameBox.visible and not T.header.visible and T.nameBox.text == "Fury")
+T.nameBox.text = "x"; T.nameBox.scripts.OnEscapePressed(); assert(T.header.visible and T.header.text:find("^Fury"))
+T.rename.scripts.OnClick(); T.nameBox.text = " Pv|cffP  "; T.nameBox.scripts.OnEnterPressed(); assert(T.header.text:find("^PvcffP") and Own:Get(fury).name == "PvcffP" and T.ownButtons[2].text == "PvcffP")
+T.duplicate.scripts.OnClick(); assert(T.header.text:find("^PvcffP 2") and select(2, Own:Slots(open())) == 2)
+local long = string.rep("\195\169", 40); Own:Rename(open(), long); assert(Own:Get(open()).name == string.rep("\195\169", 30))
+T.duplicate.scripts.OnClick(); assert(Own:Get(open()).name == string.rep("\195\169", 27) .. " 2")
+-- the website's newer name, its own list, its delete
+local web = SoT_WebData.myOwnLists["Me Self"]
+web[2] = { uid = fury, name = "From web", made = 1, at = clock + 9, slots = {} }; web[3] = { uid = "wabc123", name = "Web made", made = clock + 99, at = clock, slots = { head = { id = 6, name = "Helm", at = clock, status = "token" } } }
+assert(Own:Get(fury).name == "From web" and Own:Lists()[1].uid == fury and Own:Get("wabc123"))
+Own:Rename(fury, "Back"); assert(Own:Get(fury).name == "Back" and SoTDB.ownLists["Me Self"][fury].at == clock + 10)
+Own:Set("wabc123", "neck", 5, "N"); assert(select(2, Own:Slots("wabc123")) == 2 and Own:Slots("wabc123")[1].status == "token")
+web[2] = { uid = fury, deleted = true }; assert(not Own:Get(fury)); Own:Export(); assert(SoTDB.ownLists["Me Self"][fury] == nil)
+-- delete here: the second click; told to the website
+T:PickOwn("wabc123"); T.delete.scripts.OnClick(); assert(T.delete.text == "Really delete?" and Own:Get("wabc123"))
+T.delete.scripts.OnClick(); assert(not Own:Get("wabc123") and T.delete.text == "Delete")
+local ex = SoTDB.chars.characters["Me Self"].ownBisLists; assert(ex[#ex].uid == "wabc123" and ex[#ex].deleted)
+SoTDB.ownLists["Me Self"]["gold"] = { deleted = true, at = clock - 31 * 86400 }; Own:Export(); assert(SoTDB.ownLists["Me Self"]["gold"] == nil and SoTDB.ownLists["Me Self"]["wabc123"])
+-- ten at most
+while #Own:Lists() < 9 do assert(Own:Create("New list")) end
+T:NewOwn(); assert(#Own:Lists() == 10 and T.nameBox.visible and T.ownButtons[10].visible and (not T.ownButtons[11] or not T.ownButtons[11].visible))
+n = #said; T.duplicate.scripts.OnClick(); T:NewOwn(); assert(#Own:Lists() == 10 and #said == n + 2 and said[#said]:find("10 lists"))
+W:Show("me"); W:Show("bis")
+-- made before 1.12.0
+SoTDB.ownLists, SoT_WebData.myOwnLists = nil, nil; SoTDB.ownBis = { ["Me Self"] = { head = { id = 6, name = "Helm", at = 5 }, neck = { id = 0, at = 6 } } }
+assert(#Own:Lists() == 1 and Own:Lists()[1].name == "My list" and Own:Slots(Own:Lists()[1].uid)[1].id == 6 and not SoTDB.ownBis["Me Self"])
+T:SetSource("bisLists"); T:SetSource("mine"); SoT.commands.bis("hun"); assert(T.source == "bisLists" and T.list.class == "Hunter")
+SoT_WebData.bisLists[1].items[1].key = nil; assert(Own:Copy(SoT_WebData.bisLists[1]) == nil)
+SoTDB.ownBis, SoTDB.ownLists, SoTDB.meList, SoTDB.chars = nil, nil, nil, { characters = {} }
 T:Select(SoT_WebData.bisLists[2])
 -- the item itself before what is worn: in the bags (another spec's), in the bank
 local B = SoT.bis
@@ -364,27 +395,7 @@ T:Select(SoT_WebData.bisLists[2]); assert(T.header.text:find("2 of 2, your list"
 bags[7], bags[99] = 1, 1; SoT_WebData.bis[7] = { { class = "Warrior", spec = "Fury", piece = "P" } }; SoT_WebData.bis[99] = { { class = "Hunter" } }
 assert(table.concat(Own:Has("Me Self"), ",") == "5,6,7")
 bags[7], bags[99], bags[6], bagLinks, SoT_WebData.bis[7], SoT_WebData.bis[99] = nil, nil, nil, nil, nil, nil
--- the off-spec: its own line, round the lists on My character
-SoTDB.meList = nil
-SoT_WebData.myBis["Me Self"].off = { spec = "Arms", items = { [5] = "token" } }; bags[5] = nil
-local tt = tip(5); assert(tt[1] == "SoT BiS (Fury): you need it" and tt[2] == "SoT BiS off-spec (Arms): you won the token", tt[2])
-W:Show("me"); assert(not Me.isOff and Me.bisTitle.text:find("BiS %- Fury") and Me.switch.text == "Show off-spec")
-Me.switch.scripts.OnClick(); assert(Me.isOff and Me.bisTitle.text:find("BiS off%-spec %- Arms: 0 of 1") and Me.slots[1].side.text:find("token won") and Me.switch.text == "Show main spec", Me.bisTitle.text)
-T:OpenOwn(Me.isOwn, Me.isOff); assert(T.list.spec == "Arms" and T.header.text:find("your off%-spec"))
-Me.switch.scripts.OnClick(); W:Show("me"); assert(not Me.isOff)
--- picked in the game: over the website's, until that is newer
-local my = SoT_WebData.myBis["Me Self"]; SoTDB.chars = { characters = { ["Me Self"] = {} } }
-T:OpenOwn(); assert(T.list.spec == "Fury" and not T.off.visible)
-T:SetSource("wowheadLists"); assert(not T.off.visible); T:SetSource("mine"); assert(not T.off.visible); T:SetSource("bisLists")
-T:Select(SoT_WebData.bisLists[1]); assert(T.off.visible and T.off.text == "Not my off-spec")
-my.offAt = clock + 50; T.off.scripts.OnClick()
-local out = SoTDB.chars.characters["Me Self"].offBis; assert(B:OffSpec() == nil and out.spec == "" and out.at == clock + 51 and T.off.text == "Set as off-spec")
-my.off = nil; T.off.scripts.OnClick(); assert(B:OffSpec() == "Arms" and B:OffMine(5) == "missing" and T.header.text:find("your off%-spec"))
-bags[5] = 1; assert(B:OffMine(5) == "has"); bags[5] = nil
-my.offAt = clock + 99; assert(B:OffSpec() == nil and B:ExportOff("Me Self") == nil)   -- the website's newer "none"
-T:Select(SoT_WebData.bisLists[3]); assert(not T.off.visible)                          -- another class
-SoTDB.offBis, my.offAt, SoTDB.chars = nil, nil, { characters = {} }
-SoT_WebData.myBis["Me Self"].off, bags[5] = nil, 1; W:Show("me"); assert(not Me.switch.visible)
+W:Show("me"); assert(not Me.switch.visible)
 W:Show("bis"); T:Select(SoT_WebData.bisLists[2])
 -- icons: every list of the website has a spec icon
 assert(T.classButtons[2].text:find("^|A:classicon%-warrior:14:14|a ") and not T.classButtons[1].text:find("|A"))

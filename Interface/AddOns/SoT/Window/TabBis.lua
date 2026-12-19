@@ -11,9 +11,10 @@
 -- rank } } } - the slot's top pick, hover for the next ones. Tooltips, My
 -- character and the council's Wants stay with the guild's lists.
 --
--- Mine: the player's own list (Own.lua), a row a slot. Click a slot, then type
--- a name or ID, shift-click an item or drag it onto the window; "Copy to Mine"
--- on the other two starts it from that list.
+-- Mine: the lists the player made (Own.lua), a button each where the classes
+-- are, a row a slot. Click a slot, then type a name or ID, shift-click an item
+-- or drag it onto the window; "Copy to Mine" on the other two makes a new one
+-- from that list. Top right: Duplicate, Rename, Delete.
 --
 -- A row: slot, item (hover: its tooltip, shift-click: link), where it comes
 -- from, enchant (own list: is the slot enchanted), and on the character's own list whether it has the item.
@@ -106,12 +107,19 @@ function Tab:Receive(key)
 	return true
 end
 
+-- The own list that is open: the one picked, else the first; nil: none yet.
+function Tab:OwnList()
+	return Own:Get(self.ownId) or Own:Lists()[1]
+end
+
 function Tab:AddItem(id, key)
-	local added, why = Own:Add(id, key or self.slot)
+	local list = self:OwnList()
+	local added, uid = Own:Add(list and list.uid, id, key or self.slot)
 	if not added then
-		SoT.Print(why)
+		SoT.Print(uid) -- why not
 		return
 	end
+	self.ownId = uid
 	self.slot = nil
 	self.input:SetText("")
 	self:Refresh()
@@ -139,7 +147,7 @@ function Tab:Row(i)
 	row.picked:SetAllPoints()
 	row.picked:SetColorTexture(1, 0.82, 0, 0.12)
 	row.remove = Window.Button(row, 22, "x", function()
-		Own:Set(row.key)
+		Own:Set(Tab:OwnList().uid, row.key)
 		Tab:Refresh()
 	end)
 	row.remove:SetPoint("RIGHT", 0, 0)
@@ -187,7 +195,7 @@ end
 -- The other source's list for the same spec, else the same talent tree, else
 -- the class's first.
 function Tab:SetSource(source)
-	self.copyAsked, self.slot = nil, nil
+	self.deleteAsked, self.renaming, self.slot = nil, nil, nil
 	if source == "mine" then
 		self.source = source -- self.list stays, for going back
 		self:Refresh()
@@ -208,10 +216,10 @@ function Tab:SetSource(source)
 	self:Refresh()
 end
 
--- This character's list: the guild's (off: for its off-spec), or (mine) the
--- player's own.
-function Tab:OpenOwn(mine, off)
-	self.source, self.list, self.copyAsked = mine and "mine" or "bisLists", off and Bis:MyList(true) or nil, nil
+-- This character's list: the guild's, or (its uid) one the player made.
+function Tab:OpenOwn(uid)
+	self.source, self.list, self.ownId = uid and "mine" or "bisLists", nil, uid or self.ownId
+	self.deleteAsked, self.renaming = nil, nil
 	Window:Select("bis")
 end
 
@@ -232,8 +240,83 @@ function Tab:RefreshResults()
 	self.resultBox:SetShown(#found > 0 or id and true or false)
 end
 
+-- The own lists' buttons, and the one for a new list.
+function Tab:RefreshOwnButtons(lists, open)
+	local count = #lists + (#lists < Own.MAX and 1 or 0)
+	local width = math.min(130, math.floor(WIDTH / count))
+	for i = 1, math.max(count, #self.ownButtons) do
+		local b = self.ownButtons[i]
+		if not b then
+			b = Window.Button(self.panel, width)
+			b:SetScript("OnClick", function(self)
+				if self.uid then
+					Tab:PickOwn(self.uid)
+				else
+					Tab:NewOwn()
+				end
+			end)
+			self.ownButtons[i] = b
+		end
+		local list = lists[i]
+		b.uid = list and list.uid
+		b:SetWidth(width - 2)
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", (i - 1) * width, -CLASSES)
+		b:SetText(list and Own.Short(list.name, math.floor(width / 9)) or "+ New list")
+		b:SetAlpha(list and open and list.uid == open.uid and 1 or 0.6)
+		b:SetShown(i <= count)
+	end
+end
+
+function Tab:PickOwn(uid)
+	self.ownId, self.deleteAsked, self.renaming, self.slot = uid, nil, nil, nil
+	self:Refresh()
+end
+
+-- The new list's name is asked for right away.
+function Tab:NewOwn()
+	local uid, why = Own:Create("New list")
+	if not uid then
+		SoT.Print(why)
+		return
+	end
+	self:PickOwn(uid)
+	self:StartRename()
+end
+
+function Tab:StartRename()
+	local list = self:OwnList()
+	self.renaming, self.deleteAsked = list and list.uid, nil
+	self:Refresh()
+	if list then
+		self.nameBox:SetText(list.name)
+		self.nameBox:SetFocus()
+		self.nameBox:HighlightText()
+	end
+end
+
+function Tab:EndRename(save)
+	local uid = self.renaming
+	self.renaming = nil
+	self.nameBox:ClearFocus()
+	if uid and save and self.nameBox:GetText():find("%S") then
+		Own:Rename(uid, self.nameBox:GetText())
+	end
+	self:Refresh()
+end
+
 function Tab:RefreshMine()
-	local slots, filled = Own:Slots()
+	local lists, open = Own:Lists(), self:OwnList()
+	self:RefreshOwnButtons(lists, open)
+	for _, b in ipairs(self.ownTools) do
+		b:SetShown(open ~= nil)
+	end
+	self.delete:SetText(open and self.deleteAsked == open.uid and "Really delete?" or "Delete")
+	local naming = open ~= nil and self.renaming == open.uid
+	self.nameBox:SetShown(naming)
+	self.nameHint:SetShown(naming)
+	self.header:SetShown(not naming)
+	local slots, filled = Own:Slots(open and open.uid)
 	local have = 0
 	for i, item in ipairs(slots) do
 		local row = self:Row(i)
@@ -259,7 +342,7 @@ function Tab:RefreshMine()
 		self.rows[i].item = nil
 		self.rows[i]:Hide()
 	end
-	self.header:SetText("My own list" .. (filled > 0 and string.format("  |cff888888%d of %d|r", have, filled) or ""))
+	self.header:SetText((open and open.name or "No list of your own yet: add an item, or copy one") .. (filled > 0 and string.format("  |cff888888%d of %d|r", have, filled) or ""))
 	self:RefreshResults()
 end
 
@@ -277,19 +360,19 @@ function Tab:Refresh()
 		end
 		self.empty:Hide()
 		self.copy:Hide()
-		self.off:Hide()
 		self:RefreshMine()
 		return
 	end
+	for _, widgets in ipairs({ self.ownButtons, self.ownTools, { self.nameBox, self.nameHint } }) do
+		for _, w in ipairs(widgets) do
+			w:Hide()
+		end
+	end
+	self.header:Show()
 	self.resultBox:Hide()
 	self.list = self.list or self:Default()
 	local list = self.list
 	self.copy:SetShown(list ~= nil and Bis.ClassFile(list.class) == Bis.PlayerClass())
-	-- The off-spec: a guild list of the class that isn't the one it follows.
-	local isOff = list ~= nil and list.spec == Bis:OffSpec()
-	self.off:SetShown(self.source == "bisLists" and self.copy:IsShown() and list.spec ~= Bis:MySpec())
-	self.off:SetText(isOff and "Not my off-spec" or "Set as off-spec")
-	self.copy:SetText(self.copyAsked == list and list and "Replace mine?" or "Copy to Mine")
 	local mine = list and isMine(list)
 	-- Every guild list of the class (a second spec's) says what the character has.
 	local own = list and self.source == "bisLists" and Bis.ClassFile(list.class) == Bis.PlayerClass()
@@ -305,7 +388,7 @@ function Tab:Refresh()
 	end
 	self.header:SetText(list and string.format("%s%s%s%s - %s|r%s", Bis.ClassIcon(list.class, 20),
 		Bis.SpecIcon(list.class, list.spec, 20), Bis.ClassColor(list.class), list.class, list.spec,
-		own and string.format("  |cff888888%d of %d%s|r", have, #list.items, mine and ", your list" or own and list.spec == Bis:OffSpec() and ", your off-spec" or "") or "") or "")
+		own and string.format("  |cff888888%d of %d%s|r", have, #list.items, mine and ", your list" or "") or "") or "")
 
 	for _, b in pairs(self.classButtons) do
 		b:Hide()
@@ -367,8 +450,8 @@ end
 -- Mine: the search box, what it found, and how to add an item.
 function Tab:CreateEntry(panel)
 	local entry = CreateFrame("Frame", nil, panel)
-	entry:SetPoint("TOPLEFT", 0, -CLASSES)
-	entry:SetSize(WIDTH, 48)
+	entry:SetPoint("TOPLEFT", 0, -SPECS)
+	entry:SetSize(WIDTH, 26)
 	self.entry = entry
 	local input = CreateFrame("EditBox", nil, entry, "InputBoxTemplate")
 	input:SetSize(300, 22)
@@ -394,11 +477,11 @@ function Tab:CreateEntry(panel)
 		Tab:Receive()
 	end)
 	self.input = input
-	local hint = Window.Text(entry, "GameFontDisableSmall", WIDTH)
-	hint:SetPoint("TOPLEFT", 0, -26)
+	local hint = Window.Text(entry, "GameFontDisableSmall", WIDTH - 320)
+	hint:SetPoint("TOPLEFT", 320, 2)
 	hint:SetWordWrap(true)
 	hint:SetText("Type a name or item ID, shift-click an item into the box or drag it here. Click a slot first to choose which one. "
-		.. "Names find items on the Guild and Wowhead lists.")
+		.. "Names find what is on the Guild and Wowhead lists.")
 
 	local box = CreateFrame("Frame", nil, entry)
 	box:SetPoint("TOPLEFT", 0, -24)
@@ -436,8 +519,60 @@ function Tab:CreateEntry(panel)
 	end
 end
 
+-- Mine: what to do with the open list, and the box for its name.
+function Tab:CreateOwnTools(panel)
+	-- A second click: nothing brings the list back.
+	self.delete = Window.Button(panel, 110, "Delete", function()
+		local list = Tab:OwnList()
+		if Tab.deleteAsked ~= list.uid then
+			Tab.deleteAsked = list.uid
+			Tab:Refresh()
+			return
+		end
+		Own:Delete(list.uid)
+		Tab:PickOwn(nil)
+	end)
+	self.delete:SetPoint("TOPRIGHT", 0, 0)
+	self.rename = Window.Button(panel, 90, "Rename", function()
+		if Tab.renaming then
+			Tab:EndRename(true)
+		else
+			Tab:StartRename()
+		end
+	end)
+	self.rename:SetPoint("TOPRIGHT", -114, 0)
+	self.duplicate = Window.Button(panel, 90, "Duplicate", function()
+		local uid, why = Own:Duplicate(Tab:OwnList().uid)
+		if not uid then
+			SoT.Print(why)
+			return
+		end
+		Tab:PickOwn(uid)
+	end)
+	self.duplicate:SetPoint("TOPRIGHT", -208, 0)
+	self.ownTools = { self.delete, self.rename, self.duplicate }
+
+	local box = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
+	box:SetSize(240, 22)
+	box:SetPoint("TOPLEFT", 6, -TITLE + 3)
+	box:SetAutoFocus(false)
+	box:SetMaxLetters(Own.NAME_LENGTH)
+	box:SetScript("OnEnterPressed", function()
+		Tab:EndRename(true)
+	end)
+	box:SetScript("OnEscapePressed", function()
+		Tab:EndRename(false)
+	end)
+	box:Hide()
+	self.nameBox = box
+	self.nameHint = Window.Text(panel, "GameFontDisableSmall")
+	self.nameHint:SetPoint("TOPLEFT", 256, -TITLE - 2)
+	self.nameHint:SetText("The list's name: Enter saves it, Esc leaves it.")
+	self.nameHint:Hide()
+end
+
 function Tab:Create(panel)
-	self.rows, self.classButtons, self.listButtons = {}, {}, {}
+	self.rows, self.classButtons, self.listButtons, self.ownButtons = {}, {}, {}, {}
 	self.header = Window.Text(panel, "GameFontNormalLarge")
 	self.header:SetPoint("TOPLEFT", 0, -TITLE)
 	self.sourceButtons = {}
@@ -449,26 +584,17 @@ function Tab:Create(panel)
 		b.source = source.key
 		self.sourceButtons[i] = b
 	end
-	-- A second click when there is a list to lose.
 	self.copy = Window.Button(panel, 110, "Copy to Mine", function()
-		local _, filled = Own:Slots()
-		if filled > 0 and Tab.copyAsked ~= Tab.list then
-			Tab.copyAsked = Tab.list
-			Tab:Refresh()
+		local uid, why = Own:Copy(Tab.list, Tab.list.spec .. (Tab.source == "wowheadLists" and " (Wowhead)" or ""))
+		if not uid then
+			SoT.Print(why)
 			return
 		end
-		if Own:Copy(Tab.list) then
-			Tab:SetSource("mine")
-		else
-			SoT.Print("The website's data is too old for this: open SoT Companion, then /reload.")
-		end
+		Tab:SetSource("mine")
+		Tab:PickOwn(uid)
 	end)
 	self.copy:SetPoint("TOPRIGHT", 0, 0)
-	self.off = Window.Button(panel, 130, "Set as off-spec", function()
-		Bis:PickOff(Tab.list.spec ~= Bis:OffSpec() and Tab.list.spec or nil)
-		Tab:Refresh()
-	end)
-	self.off:SetPoint("TOPRIGHT", -114, 0)
+	self:CreateOwnTools(panel)
 	self:CreateEntry(panel)
 	self.empty = Window.Text(panel)
 	self.empty:SetPoint("TOPLEFT", 0, -TOP)

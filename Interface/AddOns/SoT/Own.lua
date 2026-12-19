@@ -1,19 +1,27 @@
--- The player's own BiS list, one item a slot. Made in the window's BiS tab
--- (Mine) or on the website's /me; per slot the newer edit wins.
+-- The player's own BiS lists ("Fury", "PvP"), up to MAX a character, one item
+-- a slot. Made in the window's BiS tab (Mine) or on the website's /me; per
+-- name and per slot the newer edit wins, and a deleted list stays deleted.
 --
---   SoTDB.ownBis[character][slot] = { id, name, at } - id 0: emptied
---   SoT_WebData.myOwnBis[character][slot] = the same from the website, with
---     status ("has" | "token" | "missing")
+--   SoTDB.ownLists[character][uid] = { name, made, at (of the name), slots =
+--     { [slot] = { id, name, at } - id 0: emptied } } | { deleted = true, at }
+--   SoT_WebData.myOwnLists[character] = { { uid, name, made, at, slots } |
+--     { uid, deleted } } from the website; its slots have a status ("has" |
+--     "token" | "missing")
 --
 -- Up: Own:Export() goes with the character (Characters\Export.lua,
--- characters[name].ownBis), which SoT Companion uploads as it is.
--- Slot keys are the website's (Services\Bis\OwnBis::SLOTS).
+-- characters[name].ownBisLists), which SoT Companion uploads as it is.
+-- Slot keys and the limits are the website's (Services\Bis\OwnBis).
 
 local _, SoT = ...
 local Bis = SoT.bis
 
 local Own = {}
 SoT.own = Own
+
+Own.MAX = 10
+Own.NAME_LENGTH = 30
+local MAX_DELETED = 50
+local KEEP_DELETED = 30 * 86400 -- seconds, for a list the website never had
 
 Own.SLOTS = {
 	{ key = "head", label = "Head" }, { key = "neck", label = "Neck" }, { key = "shoulder", label = "Shoulder" },
@@ -45,21 +53,204 @@ local function valid(entry)
 	return type(entry) == "table" and type(entry.id) == "number" and type(entry.at) == "number" and entry or nil
 end
 
-local function webSlot(name, key)
+-- The first `n` letters (UTF-8).
+function Own.Short(text, n)
+	local out, count = {}, 0
+	for letter in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+		count = count + 1
+		if count > n then
+			return table.concat(out) .. ".."
+		end
+		out[count] = letter
+	end
+	return text
+end
+
+-- "|" starts a colour or a picture in the game's texts.
+local function cleanName(text)
+	text = (text or ""):gsub("[|%c]", ""):match("^%s*(.-)%s*$")
+	local short = Own.Short(text, Own.NAME_LENGTH)
+	if short ~= text then
+		short = short:sub(1, -3):match("^(.-)%s*$")
+	end
+	return short ~= "" and short or "My list"
+end
+
+-- uid -> the website's answer about the character's lists.
+local function webLists(name)
 	local data = SoT_WebData
-	local lists = type(data) == "table" and type(data.myOwnBis) == "table" and data.myOwnBis
-	local mine = lists and lists[name]
-	return type(mine) == "table" and valid(mine[key]) or nil
+	local all = type(data) == "table" and type(data.myOwnLists) == "table" and data.myOwnLists
+	local mine, out = all and name and all[name], {}
+	for _, list in ipairs(type(mine) == "table" and mine or {}) do
+		if type(list) == "table" and type(list.uid) == "string" then
+			out[list.uid] = list
+		end
+	end
+	return out
+end
+
+local function newUid(taken)
+	local uid
+	repeat
+		uid = string.format("g%08x%04x", time(), math.random(0, 65535))
+	until not taken[uid]
+	return uid
+end
+
+-- uid -> what was made or changed here.
+local function hereLists(name)
+	SoTDB.ownLists = SoTDB.ownLists or {}
+	local lists = SoTDB.ownLists[name] or {}
+	SoTDB.ownLists[name] = lists
+	-- Before 1.12.0: one list, without a name.
+	local old = SoTDB.ownBis and SoTDB.ownBis[name]
+	if old then
+		SoTDB.ownBis[name] = nil
+		local slots, filled = {}, false
+		for key, entry in pairs(old) do
+			slots[key] = valid(entry)
+			filled = filled or valid(entry) ~= nil and entry.id > 0
+		end
+		if filled then
+			lists[newUid(lists)] = { name = "My list", made = time(), at = time(), slots = slots }
+		end
+	end
+	return lists
+end
+
+-- The character's lists, the oldest first: { uid, name, made, at, here, web }.
+-- The first one is open when nothing was picked.
+function Own:Lists(name)
+	name = name or me()
+	local out = {}
+	if not name then
+		return out
+	end
+	local here, web = hereLists(name), webLists(name)
+	local function add(uid)
+		local h, w = here[uid], web[uid]
+		if h and h.deleted or w and w.deleted then
+			return
+		end
+		local newer = h and w and ((w.at or 0) > (h.at or 0) and w or h) or h or w
+		out[#out + 1] = { uid = uid, name = newer.name or "My list", at = newer.at or 0,
+			made = w and w.made or h and h.made or 0, here = h, web = w }
+	end
+	for uid in pairs(here) do
+		add(uid)
+	end
+	for uid in pairs(web) do
+		if not here[uid] then
+			add(uid)
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.made ~= b.made then
+			return a.made < b.made
+		end
+		return a.uid < b.uid
+	end)
+	return out
+end
+
+-- One of them, by uid; nil: there is no such list.
+function Own:Get(uid, name)
+	for _, list in ipairs(uid and self:Lists(name) or {}) do
+		if list.uid == uid then
+			return list
+		end
+	end
+	return nil
+end
+
+local function webSlot(list, key)
+	local slots = list.web and list.web.slots
+	return type(slots) == "table" and valid(slots[key]) or nil
 end
 
 -- The slot's newest edit, here or on the website; nil: never set.
-local function slotOf(name, key)
-	local here = SoTDB.ownBis and SoTDB.ownBis[name] and valid(SoTDB.ownBis[name][key])
-	local web = webSlot(name, key)
+local function slotOf(list, key)
+	local here = list.here and valid(list.here.slots[key])
+	local web = webSlot(list, key)
 	if here and web then
 		return web.at > here.at and web or here
 	end
 	return here or web
+end
+
+-- Into the saved character right away: it needs no new save of the gear.
+local function changed(name)
+	local saved = SoTDB.chars and SoTDB.chars.characters and SoTDB.chars.characters[name]
+	if saved then
+		saved.ownBisLists = Own:Export(name)
+	end
+end
+
+-- The list's part that is kept here, to change it.
+local function hereOf(name, list)
+	local here = hereLists(name)
+	if not here[list.uid] then
+		here[list.uid] = { name = list.name, made = list.made, at = list.at, slots = {} }
+	end
+	return here[list.uid]
+end
+
+-- "Fury", and "Fury 2" when there is one.
+local function freeName(wanted)
+	local taken = {}
+	for _, list in ipairs(Own:Lists()) do
+		taken[list.name] = true
+	end
+	wanted = cleanName(wanted)
+	local name, n = wanted, 2
+	while taken[name] do
+		local base = Own.Short(wanted, Own.NAME_LENGTH - 3)
+		name = (base == wanted and base or base:sub(1, -3)) .. " " .. n
+		n = n + 1
+	end
+	return name
+end
+
+-- items: { [slot] = { id, name } }. Returns the new list's uid, or nil and
+-- why not.
+function Own:Create(wanted, items)
+	local name = me()
+	if not name then
+		return nil, "Your character isn't known yet, try again in a moment."
+	end
+	if #self:Lists() >= self.MAX then
+		return nil, "You have " .. self.MAX .. " lists: delete one first."
+	end
+	local here, now = hereLists(name), time()
+	local uid = newUid(here)
+	local slots = {}
+	for key, item in pairs(items or {}) do
+		slots[key] = { id = item.id, name = item.name, at = now }
+	end
+	-- `made` after the last one's: they stay in the order they were made.
+	local lists = self:Lists()
+	local last = lists[#lists]
+	here[uid] = { name = freeName(wanted), made = math.max(now, last and last.made + 1 or 0), at = now, slots = slots }
+	changed(name)
+	return uid
+end
+
+function Own:Rename(uid, wanted)
+	local name, list = me(), self:Get(uid)
+	if not list or cleanName(wanted) == list.name then
+		return
+	end
+	local here = hereOf(name, list)
+	here.name, here.at = cleanName(wanted), math.max(time(), list.at + 1)
+	changed(name)
+end
+
+function Own:Delete(uid)
+	local name = me()
+	if name and self:Get(uid) then
+		hereLists(name)[uid] = { deleted = true, at = time() }
+		changed(name)
+	end
 end
 
 -- What the website's lists know of an item: itemID -> { id, name, key,
@@ -97,30 +288,31 @@ local function known()
 end
 
 -- "has" | "token" | "missing"
-local function statusOf(key, id)
+local function statusOf(list, key, id)
 	if Bis.Owned(id) then
 		return "has"
 	end
-	local web = webSlot(me(), key)
+	local web = webSlot(list, key)
 	if web and web.id == id and (web.status == "has" or web.status == "token") then
 		return web.status
 	end
-	return Bis:Mine(id) or Bis:OffMine(id) or "missing"
+	return Bis:Mine(id) or "missing"
 end
 
--- Every slot: { key, slot = its label, id, name, status, source, ... }, an
--- empty one without id. The second value: how many have an item.
-function Own:Slots()
+-- Every slot of a list: { key, slot = its label, id, name, status, source,
+-- ... }, an empty one without id. The second value: how many have an item.
+-- No such list: every slot empty.
+function Own:Slots(uid)
 	local out, filled = {}, 0
-	local name = me()
+	local list = self:Get(uid)
 	for i, slot in ipairs(self.SLOTS) do
-		local entry = name and slotOf(name, slot.key)
+		local entry = list and slotOf(list, slot.key)
 		local row = { key = slot.key, slot = slot.label }
 		if entry and entry.id > 0 then
 			local info = known()[entry.id] or {}
 			row.id, row.name = entry.id, entry.name or info.name
 			row.source, row.zone, row.token, row.enchant = info.source, info.zone, info.token, info.enchant
-			row.status = statusOf(slot.key, entry.id)
+			row.status = statusOf(list, slot.key, entry.id)
 			filled = filled + 1
 		end
 		out[i] = row
@@ -128,11 +320,12 @@ function Own:Slots()
 	return out, filled
 end
 
--- As the guild's lists: { spec, items }, only the slots with an item; nil
--- when the player has none.
-function Own:List()
-	local slots, filled = self:Slots()
-	if filled == 0 then
+-- As the guild's lists: { spec = its name, items }, only the slots with an
+-- item; nil: no such list, or an empty one.
+function Own:List(uid)
+	local list = self:Get(uid)
+	local slots, filled = self:Slots(uid)
+	if not list or filled == 0 then
 		return nil
 	end
 	local items = {}
@@ -141,45 +334,68 @@ function Own:List()
 			items[#items + 1] = row
 		end
 	end
-	return { spec = "Mine", own = true, items = items }
+	return { spec = list.name, own = true, uid = uid, items = items }
 end
 
--- For the website: every slot ever set, in slot order; nil: none.
+-- For the website: every list with every slot ever set, in slot order, then
+-- the deleted ones; nil: none.
 function Own:Export(name)
 	name = name or me()
+	if not name then
+		return nil
+	end
 	local out = {}
-	for _, slot in ipairs(self.SLOTS) do
-		local entry = name and slotOf(name, slot.key)
-		if entry then
-			local row = { slot = slot.key, itemId = entry.id, at = entry.at }
-			if entry.id > 0 then
-				local itemName, _, quality = C_Item.GetItemInfo(entry.id)
-				row.name = itemName or entry.name
-				row.quality = quality and SoT.chars and SoT.chars.ITEM_QUALITY_NAMES and SoT.chars.ITEM_QUALITY_NAMES[quality]
-				row.iconId = C_Item.GetItemIconByID(entry.id)
+	for _, list in ipairs(self:Lists(name)) do
+		local slots = {}
+		for _, slot in ipairs(self.SLOTS) do
+			local entry = slotOf(list, slot.key)
+			if entry then
+				local row = { slot = slot.key, itemId = entry.id, at = entry.at }
+				if entry.id > 0 then
+					local itemName, _, quality = C_Item.GetItemInfo(entry.id)
+					row.name = itemName or entry.name
+					row.quality = quality and SoT.chars and SoT.chars.ITEM_QUALITY_NAMES and SoT.chars.ITEM_QUALITY_NAMES[quality]
+					row.iconId = C_Item.GetItemIconByID(entry.id)
+				end
+				slots[#slots + 1] = row
 			end
-			out[#out + 1] = row
 		end
+		out[#out + 1] = { uid = list.uid, name = list.name, made = list.made, at = list.at, slots = slots }
+	end
+	-- Deleted on the website: nothing to keep here. Deleted here: kept until
+	-- the website says so too, or long enough that it never had the list.
+	local here, web, deleted = hereLists(name), webLists(name), {}
+	for uid, w in pairs(web) do
+		if w.deleted then
+			here[uid] = nil
+		end
+	end
+	for uid, h in pairs(here) do
+		if h.deleted and not web[uid] and h.at < time() - KEEP_DELETED then
+			here[uid] = nil
+		elseif h.deleted then
+			deleted[#deleted + 1] = { uid = uid, deleted = true, at = h.at }
+		end
+	end
+	table.sort(deleted, function(a, b)
+		return a.at > b.at
+	end)
+	for i = 1, math.min(#deleted, MAX_DELETED) do
+		out[#out + 1] = deleted[i]
 	end
 	return #out > 0 and out or nil
 end
 
 -- id nil or 0 empties the slot.
-function Own:Set(key, id, itemName)
-	local name = me()
-	if not name then
+function Own:Set(uid, key, id, itemName)
+	local name, list = me(), self:Get(uid)
+	if not list then
 		return
 	end
-	local before = slotOf(name, key)
-	SoTDB.ownBis = SoTDB.ownBis or {}
-	SoTDB.ownBis[name] = SoTDB.ownBis[name] or {}
+	local before = slotOf(list, key)
 	-- After the edit it replaces, also when the website's clock is ahead.
-	SoTDB.ownBis[name][key] = { id = id or 0, name = itemName, at = math.max(time(), before and before.at + 1 or 0) }
-	-- Into the saved character right away: it needs no new save of the gear.
-	local saved = SoTDB.chars and SoTDB.chars.characters and SoTDB.chars.characters[name]
-	if saved then
-		saved.ownBis = self:Export(name)
-	end
+	hereOf(name, list).slots[key] = { id = id or 0, name = itemName, at = math.max(time(), before and before.at + 1 or 0) }
+	changed(name)
 end
 
 -- Tooltip addons show an Icon ID beside the item's ID: easy to mix up.
@@ -188,8 +404,9 @@ function Own.Unknown(id)
 end
 
 -- Puts the item in its slot: `picked` when it fits there, else its usual one
--- (of two, the empty one). Returns the slot's key, or nil and why not.
-function Own:Add(id, picked)
+-- (of two, the empty one). No such list (the player has none): into a new one.
+-- Returns the slot's key and the list's uid, or nil and why not.
+function Own:Add(uid, id, picked)
 	local itemID, _, _, equipLoc = C_Item.GetItemInfoInstant(id)
 	if not itemID then
 		return nil, Own.Unknown(id)
@@ -198,9 +415,17 @@ function Own:Add(id, picked)
 	if not fits then
 		return nil, "That item can't be worn in a BiS slot."
 	end
+	local list = self:Get(uid)
+	if not list then
+		local made, why = self:Create("My list")
+		if not made then
+			return nil, why
+		end
+		uid, list = made, self:Get(made)
+	end
 	local key = fits[1]
 	if fits[2] then
-		local first, second = slotOf(me(), fits[1]), slotOf(me(), fits[2])
+		local first, second = slotOf(list, fits[1]), slotOf(list, fits[2])
 		if equipLoc ~= "INVTYPE_2HWEAPON" and first and first.id > 0 and not (second and second.id > 0) then
 			key = fits[2]
 		end
@@ -212,13 +437,13 @@ function Own:Add(id, picked)
 	if not itemName then
 		pcall(C_Item.RequestLoadItemDataByID, itemID)
 	end
-	self:Set(key, itemID, itemName)
-	return key
+	self:Set(uid, key, itemID, itemName)
+	return key, uid
 end
 
--- Starts over from a guild or Wowhead list: its first item of each slot (two
--- rings and trinkets). False: the website's data is from before it had this.
-function Own:Copy(list)
+-- A new list from a guild or Wowhead one: its first item of each slot (two
+-- rings and trinkets). Returns its uid, or nil and why not.
+function Own:Copy(list, name)
 	local bySlot = {}
 	for _, item in ipairs(list.items or {}) do
 		if item.key then
@@ -227,14 +452,23 @@ function Own:Copy(list)
 		end
 	end
 	if not next(bySlot) then
-		return false
+		return nil, "The website's data is too old for this: open SoT Companion, then /reload."
 	end
+	local items = {}
 	for _, slot in ipairs(self.SLOTS) do
 		local base, nth = slot.key:match("^(%a+)(%d?)$")
-		local item = bySlot[base] and bySlot[base][tonumber(nth) or 1]
-		self:Set(slot.key, item and item.id, item and item.name)
+		items[slot.key] = bySlot[base] and bySlot[base][tonumber(nth) or 1]
 	end
-	return true
+	return self:Create(name or list.spec, items)
+end
+
+-- A copy of an own list.
+function Own:Duplicate(uid)
+	local list, items = self:Get(uid), {}
+	for _, row in ipairs(list and self:Slots(uid) or {}) do
+		items[row.key] = row.id and row or nil
+	end
+	return self:Create(list and list.name, items)
 end
 
 -- Items by an item link, an ID or a part of the name. The client can't look
@@ -279,7 +513,7 @@ function Own:Search(text, max, picked)
 end
 
 -- For the website: which items of the class's lists (T1 tokens too) and of the
--- own list the character has - worn, in the bags or in the bank. Only those:
+-- own lists the character has - worn, in the bags or in the bank. Only those:
 -- nothing else of the bags leaves the game. nil: no lists to go by.
 function Own:Has(name)
 	local class, ids = Bis.PlayerClass(), {}
@@ -294,10 +528,12 @@ function Own:Has(name)
 			end
 		end
 	end
-	for _, slot in ipairs(self.SLOTS) do
-		local entry = slotOf(name, slot.key)
-		if entry and entry.id > 0 then
-			ids[entry.id] = true
+	for _, list in ipairs(self:Lists(name)) do
+		for _, slot in ipairs(self.SLOTS) do
+			local entry = slotOf(list, slot.key)
+			if entry and entry.id > 0 then
+				ids[entry.id] = true
+			end
 		end
 	end
 	if not next(ids) then
@@ -334,14 +570,19 @@ for _, event in ipairs({ "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "PLAYERBANKSL
 	pcall(watcher.RegisterEvent, watcher, event)
 end
 
--- The status of an item that is on the own list; nil: it isn't.
+-- The status of an item and the names of the own lists it is on; nil: none.
 function Own:Mine(itemID)
-	local name = me()
-	for _, slot in ipairs(name and self.SLOTS or {}) do
-		local entry = slotOf(name, slot.key)
-		if entry and entry.id == itemID then
-			return statusOf(slot.key, itemID)
+	local status, names = nil, {}
+	for _, list in ipairs(self:Lists()) do
+		for _, slot in ipairs(self.SLOTS) do
+			local entry = slotOf(list, slot.key)
+			if entry and entry.id == itemID then
+				local now = statusOf(list, slot.key, itemID)
+				status = (not status or status == "missing") and now or status
+				names[#names + 1] = list.name
+				break
+			end
 		end
 	end
-	return nil
+	return status, names
 end
