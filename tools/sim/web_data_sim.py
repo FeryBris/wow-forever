@@ -289,19 +289,19 @@ SoT_WebData.bisLists[1].tree = "Arms"; SoT_WebData.bisLists[2].tree = "Fury"
 SoT.commands.bis("warr"); T:Select(SoT_WebData.bisLists[2])
 T.sourceButtons[2].scripts.OnClick(); assert(T.empty.visible and T.header.text == "" and not T.rows[1].visible)
 T.sourceButtons[1].scripts.OnClick(); assert(T.list.spec == "Fury")
-local many = {} for i = 1, 20 do many[i] = { id = 100 + i, name = "Alt " .. i, rank = "Good", source = "Boss" } end
+local many = {} for i = 1, 24 do many[i] = { id = 100 + i, name = "Alt " .. i, rank = "Good", source = "Boss" } end
 SoT_WebData.wowheadLists = { { class = "Warrior", spec = "Arms", tree = "Arms", items = {} },
   { class = "Warrior", spec = "Fury", tree = "Fury", items = { { id = 5, slot = "Ring", name = "Ring", rank = "BiS", source = "Boss", alts = many } } } }
 T.list = { class = "Warrior", spec = "Fury 2H", tree = "Fury" }
 T.sourceButtons[2].scripts.OnClick()
 assert(T.list == SoT_WebData.wowheadLists[2] and not T.header.text:find("your list"))
-assert(T.rows[1].enchant.text == "BiS" and T.rows[1].moreAlts.text == "+4" and #T.rows[1].alts == 16 and T.rows[1].alts[16].item.id == 116 and not T.rows[2].visible)
+assert(T.rows[1].enchant.text == "" and T.rows[1].moreAlts.text == "+4" and #T.rows[1].alts == 20 and T.rows[1].alts[20].item.id == 120 and not T.rows[2].visible)
 GameTooltip.lines = {}; T.rows[1].scripts.OnEnter(T.rows[1])
-assert(#GameTooltip.lines == 23 and GameTooltip.lines[4]:find("Alt 1|r.*Good.*Boss") and GameTooltip.lines[23]:find("Alt 20"), table.concat(GameTooltip.lines, "~"))
+assert(#GameTooltip.lines == 27 and GameTooltip.lines[4]:find("Alt 1|r.*Good.*Boss") and GameTooltip.lines[27]:find("Alt 24"), table.concat(GameTooltip.lines, "~"))
 GameTooltip.lines = {}; T.rows[1].alts[2].scripts.OnEnter(T.rows[1].alts[2])
 assert(table.concat(GameTooltip.lines, "~") == "From: Boss~Wowhead: Good")
 for i = 1, 3 do many[#many] = nil end; W:Refresh()
-assert(T.rows[1].alts[17].visible and T.rows[1].moreAlts.text == "")
+assert(T.rows[1].alts[21].visible and T.rows[1].moreAlts.text == "")
 T:OpenOwn(); assert(not T.rows[1].alts[1].visible); assert(T.source == "bisLists" and T.list.spec == "Fury" and T.header.text:find("your list"))
 -- Mine: empty, filled by name, ID, link and drag; the newer edit wins
 local Own = SoT.own

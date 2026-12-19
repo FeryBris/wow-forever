@@ -46,9 +46,9 @@ local COLUMNS = {
 	enchant = { 614, 308 },
 	status = { 930, 100 },
 }
--- Wowhead: a short rank, then the slot's next items as icons; with more than
+-- Wowhead: the slot's next items as icons (ranks are in the tooltips); with more than
 -- ALTS of them the last place says how many (the row's tooltip names them all).
-local RANK_WIDTH, ALTS_X, ALT_SIZE, ALTS = 78, 696, 20, 17
+local ALTS_X, ALT_SIZE, ALTS = 614, 20, 21
 
 local function lists()
 	local data = SoT_WebData
@@ -208,9 +208,8 @@ function Tab:FillRow(row, item, mine)
 	row.enchant:SetText(mark .. (mark ~= "" and " " or "") .. (item.enchant or ""))
 	row.status:SetText(mine and statusText(Bis:Status(item.id), item.id) or "")
 	local wowhead = self.source == "wowheadLists"
-	row.enchant:SetWidth(wowhead and RANK_WIDTH or COLUMNS.enchant[2])
 	if wowhead then
-		row.enchant:SetText(item.rank or "")
+		row.enchant:SetText("") -- the icons' place
 	end
 	self:FillAlts(row, wowhead and item.alts)
 end
