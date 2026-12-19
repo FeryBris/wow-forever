@@ -204,6 +204,7 @@ function Tab:FillRow(row, item, mine)
 	Window.FillItem(row, item)
 	row.slot:SetText(item.slot or "")
 	row.source:SetText(Window.From(item))
+	row.marksEnchant = mine
 	local mark = mine and Window.EnchantMark(item) or ""
 	row.enchant:SetText(mark .. (mark ~= "" and " " or "") .. (item.enchant or ""))
 	row.status:SetText(mine and statusText(Bis:Status(item.id), item.id) or "")

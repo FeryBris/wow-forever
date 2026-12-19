@@ -281,6 +281,10 @@ assert(Me.saved.text:find("^Saved 1 min ago"), Me.saved.text)
 assert(Me.slots[2].enchant.text.text == W.CHECK and Me.slots[2].enchant.visible and not Me.slots[1].enchant.visible)
 local function hover() GameTooltip.lines = {} Me.slots[2].enchant.scripts.OnEnter(Me.slots[2].enchant) return table.concat(GameTooltip.lines, "|") end
 assert(hover() == "On the list: Ench|You have: +8 Agility", hover())
+SoT.ENCHANTS = { Ench = { 7, 8 } }; W:Refresh()     -- 2543 isn't the list's
+assert(Me.slots[2].enchant.text.text == W.OTHER and hover() == "On the list: Ench|You have another one: +8 Agility", hover())
+SoT.ENCHANTS.Ench[2] = 2543; W:Refresh(); assert(Me.slots[2].enchant.text.text == W.CHECK and hover():find("You have: "))
+SoT.ENCHANTS = nil
 worn[1] = "|Hitem:9::0|h"; W:Refresh()
 assert(Me.slots[2].enchant.text.text == W.CROSS and hover():find("isn't enchanted"))
 worn[1] = nil; assert(hover():find("Nothing worn"))

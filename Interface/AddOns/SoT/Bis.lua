@@ -122,10 +122,11 @@ end
 -- The enchant of the list's item where the character has it - worn or in the
 -- bags (another spec's gear) - else of what is worn in its slot: nil - can't tell, "empty" -
 -- nothing worn, "none" - not enchanted, "enchanted" and its text if the
--- tooltip has it ("+8 Agility"). Whether it's the list's own enchant can't be
--- told: the list has names, the game effects. "bank": it's there, and its link
+-- tooltip has it ("+8 Agility"); "other" - as "enchanted", but not with the
+-- enchant named `wanted` (Enchants.lua; a name it doesn't know: "enchanted").
+-- "bank": it's there, and its link
 -- can't be read from here. The third value: it was found in the bags.
-function Bis:WornEnchant(slotName, itemID)
+function Bis:WornEnchant(slotName, itemID, wanted)
 	local slot = INVENTORY[slotName]
 	if not slot then
 		return nil
@@ -150,6 +151,13 @@ function Bis:WornEnchant(slotName, itemID)
 	if not enchant or enchant == 0 then
 		return "none", nil, bagged ~= nil
 	end
+	local state, ids = "enchanted", wanted and SoT.ENCHANTS and SoT.ENCHANTS[wanted]
+	if ids then
+		state = "other"
+		for _, id in ipairs(ids) do
+			state = id == enchant and "enchanted" or state
+		end
+	end
 	local ok, data
 	if bagged then
 		ok, data = pcall(C_TooltipInfo.GetBagItem, bagged.bag, bagged.slot)
@@ -158,10 +166,10 @@ function Bis:WornEnchant(slotName, itemID)
 	end
 	for _, line in ipairs(ok and type(data) == "table" and data.lines or {}) do
 		if line.type == ENCHANT_LINE and not SoT.raid.IsSecret(line.leftText) then
-			return "enchanted", line.leftText, bagged ~= nil
+			return state, line.leftText, bagged ~= nil
 		end
 	end
-	return "enchanted", nil, bagged ~= nil
+	return state, nil, bagged ~= nil
 end
 
 function Bis:Enabled()

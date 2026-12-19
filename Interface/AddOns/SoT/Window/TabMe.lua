@@ -23,11 +23,13 @@ local function enchantTooltip(mark)
 	if not item or not item.enchant then
 		return
 	end
-	local state, text, bagged = Bis:WornEnchant(item.slot, item.id)
+	local state, text, bagged = Bis:WornEnchant(item.slot, item.id, item.enchant)
 	GameTooltip:SetOwner(mark, "ANCHOR_RIGHT")
 	GameTooltip:SetText("Enchant: " .. item.slot)
 	GameTooltip:AddLine("On the list: " .. item.enchant, 0.41, 0.8, 0.94, true)
-	if state == "enchanted" then
+	if state == "other" then
+		GameTooltip:AddLine((bagged and "The one in your bags has another: " or "You have another one: ") .. (text or "not the list's"), 1, 0.6, 0.1, true)
+	elseif state == "enchanted" then
 		GameTooltip:AddLine((bagged and "In your bags: " or "You have: ") .. (text or "an enchant"), 0.12, 1, 0.12, true)
 	else
 		GameTooltip:AddLine(state == "empty" and "Nothing worn in this slot" or bagged and "The one in your bags isn't enchanted" or "What you wear isn't enchanted", 1, 0.3, 0.3, true)

@@ -22,6 +22,9 @@ local TAB_ORDER = { "me", "bis", "raids", "settings" }
 
 -- The game's green ready check, in a text: the character has the item.
 Window.CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:16:16|t"
+-- Enchanted, but not as the list says. ReadyCheck-Ready is green and can't be
+-- tinted; this one is gold.
+Window.OTHER = "|TInterface\\Buttons\\UI-CheckBox-Check:18:18:0:0:32:32:0:32:0:32:255:140:30|t"
 Window.CROSS = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:16:16|t"
 
 local WHERE = { equipped = "Equipped", bags = "In bags", bank = "In bank" }
@@ -37,11 +40,15 @@ function Window.HasText(itemID)
 end
 
 -- The list has an enchant for the item: whether the character's copy of it is
--- enchanted (worn or in the bags), without one what is worn in its slot. ""
+-- enchanted (worn or in the bags), without one what is worn in its slot; an
+-- orange check for another enchant than the list's. ""
 -- when the list has no enchant or it can't be told (in the bank).
 function Window.EnchantMark(item)
-	local state = item.enchant and item.enchant ~= "" and SoT.bis:WornEnchant(item.slot, item.id)
-	return state and state ~= "bank" and (state == "enchanted" and Window.CHECK or Window.CROSS) or ""
+	local state = item.enchant and item.enchant ~= "" and SoT.bis:WornEnchant(item.slot, item.id, item.enchant)
+	if not state or state == "bank" then
+		return ""
+	end
+	return state == "enchanted" and Window.CHECK or state == "other" and Window.OTHER or Window.CROSS
 end
 
 -- Shared widgets -------------------------------------------------------------
@@ -149,6 +156,12 @@ local function showTooltip(row)
 	extra("From: ", Window.From(item))
 	extra("Token: ", item.token)
 	extra("Enchant: ", item.enchant)
+	if row.marksEnchant and item.enchant and item.enchant ~= "" then
+		local state, text = SoT.bis:WornEnchant(item.slot, item.id, item.enchant)
+		if state == "other" then
+			GameTooltip:AddLine("You have another one: " .. (text or "not the list's"), 1, 0.6, 0.1, true)
+		end
+	end
 	extra("", item.note)
 	extra("Wowhead: ", item.rank)
 	local alts = type(item.alts) == "table" and item.alts or {}
