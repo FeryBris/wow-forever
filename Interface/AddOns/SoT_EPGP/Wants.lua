@@ -4,6 +4,9 @@
 -- - Needs: SoT_WebData.bisNeeds[itemID] = { { name, class, spec } } - raiders
 --   with the item (or the piece a token buys) on their BiS list who don't
 --   have it yet. Council members only get it. Shown by PR, ours (the ledger).
+-- - Own list: SoT_WebData.bisOwn[itemID] = { { name, class } } - raiders who
+--   put it on the list they made themselves, not on the guild's. A note: not
+--   in the button's count.
 -- - Wishlist: SoT_WebData.wishlist[itemID] (SoT's WebData.lua, written by
 --   SoT Companion; council members only get it, and only while wishlists
 --   are on on the website).
@@ -31,6 +34,17 @@ function Wants:Wishlist(itemID)
 	local data = SoT_WebData
 	local list = type(data) == "table" and type(data.wishlist) == "table" and data.wishlist[itemID]
 	return type(list) == "table" and list or {}
+end
+
+-- "On their own list: A, B", nil when nobody has it there.
+function Wants:OwnLine(itemID)
+	local data = SoT_WebData
+	local list = type(data) == "table" and type(data.bisOwn) == "table" and data.bisOwn[itemID]
+	local names = {}
+	for _, p in ipairs(type(list) == "table" and list or {}) do
+		names[#names + 1] = type(p.name) == "string" and p.name or nil
+	end
+	return #names > 0 and "On their own list: " .. table.concat(names, ", ") or nil
 end
 
 -- { { name, class = "WARRIOR", spec, pr } }, best PR first.
@@ -163,6 +177,10 @@ function Wants:Lines(itemID, withRaid)
 	if #wants.wish > 0 then
 		lines[#lines + 1] = { "SoT wishlist: " .. table.concat(wants.wish, ", "), 1, 0.82, 0 }
 	end
+	local own = self:OwnLine(itemID)
+	if own then
+		lines[#lines + 1] = { own, 0.6, 0.6, 0.6 }
+	end
 	for _, b in ipairs(wants.bis) do
 		local text = string.format("%sBiS %d|r %s %s (%s)", b.pos == 1 and "|cffffd100" or "|cffaaaaaa", b.pos,
 			b.spec, b.class:lower():gsub("^%l", string.upper), b.slot)
@@ -273,5 +291,9 @@ function Wants:AddTooltipLines(tooltip, data)
 	local wish = self:Wishlist(id)
 	if #wish > 0 then
 		tooltip:AddLine("SoT wishlist: " .. table.concat(wish, ", "), 1, 0.82, 0, true)
+	end
+	local own = self:OwnLine(id)
+	if own then
+		tooltip:AddLine(own, 0.6, 0.6, 0.6, true)
 	end
 end

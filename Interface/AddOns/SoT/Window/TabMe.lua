@@ -1,5 +1,5 @@
 -- My character: EP / GP and recent loot (the website's), how far its BiS
--- list is slot by slot, and when the addon last saved the character.
+-- list (its own when the player made one, else the guild's) is slot by slot, and when the addon last saved the character.
 
 local _, SoT = ...
 local Window, Bis = SoT.window, SoT.bis
@@ -93,10 +93,15 @@ function Me:Create(panel)
 	self.bisText:SetPoint("TOPLEFT", 0, -94)
 	self.bisText:SetWordWrap(true)
 	Window.Button(panel, 110, "Whole list", function()
-		Window.tabs.bis:OpenOwn()
+		Window.tabs.bis:OpenOwn(Me.isOwn)
 	end):SetPoint("BOTTOMLEFT", 0, 4)
+	self.switch = Window.Button(panel, 130, nil, function()
+		SoTDB.meGuildList = Me.isOwn or nil
+		Window:Refresh()
+	end)
+	self.switch:SetPoint("BOTTOMLEFT", 114, 4)
 	self.more = Window.Text(panel, "GameFontDisableSmall")
-	self.more:SetPoint("BOTTOMLEFT", 118, 9)
+	self.more:SetPoint("BOTTOMLEFT", 252, 9)
 
 	heading(panel, "My recent loot", RIGHT, -54)
 	self.loot = rows(panel, LOOT, RIGHT, -76, 410, 210)
@@ -114,7 +119,11 @@ function Me:Create(panel)
 end
 
 function Me:RefreshBis()
-	local list = Bis:MyList()
+	local guild, own = Bis:MyList(), SoT.own:List()
+	local list = own and not (SoTDB.meGuildList and guild) and own or guild
+	self.isOwn = list ~= nil and list == own
+	self.switch:SetShown(guild ~= nil and own ~= nil)
+	self.switch:SetText(self.isOwn and "Show the guild's" or "Show mine")
 	for _, row in ipairs(self.slots) do
 		row:Hide()
 	end
@@ -122,13 +131,13 @@ function Me:RefreshBis()
 	if not list then
 		self.bisTitle:SetText("BiS")
 		self.bar:Hide()
-		self.bisText:SetText(Window.Web("bisLists") and "No list for this character yet. Pick one on the website's My page."
+		self.bisText:SetText(Window.Web("bisLists") and "No list for this character yet. Pick one on the website's My page, or make your own: BiS lists, Mine."
 			or "No BiS lists from the website yet.")
 		return
 	end
 	local have = 0
 	for i, item in ipairs(list.items) do
-		local status = Bis:Mine(item.id)
+		local status = item.status or Bis:Mine(item.id)
 		if status == "has" then
 			have = have + 1
 		end
@@ -142,7 +151,7 @@ function Me:RefreshBis()
 				or Window.From(item))
 		end
 	end
-	self.bisTitle:SetText(string.format("%sBiS - %s: %d of %d", Bis.SpecIcon(list.class, list.spec, 16), list.spec, have, #list.items))
+	self.bisTitle:SetText(string.format("%sBiS - %s: %d of %d", list.own and "" or Bis.SpecIcon(list.class, list.spec, 16), list.spec, have, #list.items))
 	self.bar:SetMinMaxValues(0, math.max(#list.items, 1))
 	self.bar:SetValue(have)
 	self.bar:Show()

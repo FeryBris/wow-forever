@@ -23,6 +23,8 @@ local ITEM_QUALITY_NAMES = {
 	[4] = "Epic", [5] = "Legendary", [6] = "Artifact", [7] = "Heirloom",
 }
 
+ns.ITEM_QUALITY_NAMES = ITEM_QUALITY_NAMES -- Own.lua
+
 local played -- { total, level, at } from TIME_PLAYED_MSG, once per login
 
 -- Value or nil when secret.
@@ -635,6 +637,7 @@ local function Save(trigger)
 	end
 	character.trigger = trigger
 	character.quests = ns.QuestsForExport and ns.QuestsForExport(character.name) or nil
+	character.ownBis = SoT.own and SoT.own:Export(character.name) or nil -- SoT 1.8.0
 	lastSaveAt = GetTime()
 	unsaved = nil
 	SoTDB.chars.characters = SoTDB.chars.characters or {}

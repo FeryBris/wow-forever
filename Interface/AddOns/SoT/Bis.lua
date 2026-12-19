@@ -142,6 +142,8 @@ local function owned(itemID)
 	return ok and not SoT.raid.IsSecret(n) and type(n) == "number" and n > 0
 end
 
+Bis.Owned = owned
+
 -- The list the website has this character on; nil: none.
 local function myList()
 	local mine = webTable("myBis")
@@ -236,6 +238,11 @@ function Bis:AddTooltipLines(tooltip, data)
 	local id = data and data.id
 	if not self:Enabled() or not tooltip or not tooltip.AddLine or SoT.raid.IsSecret(id) or type(id) ~= "number" then
 		return
+	end
+	local own = SoT.own and SoT.own:Mine(id)
+	if own then
+		local s = STATUS[own]
+		tooltip:AddLine("On your own list: " .. s[1], s[2], s[3], s[4], true)
 	end
 	for _, line in ipairs(self:Lines(id)) do
 		tooltip:AddLine(line[1], line[2], line[3], line[4], true)

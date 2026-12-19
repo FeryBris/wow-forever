@@ -139,6 +139,9 @@ assert(#wants.bis == 0 and #lines == 5, #lines)
 assert(lines[2][1]:find("Away One") and lines[2][1]:find("not in the raid"), lines[2][1])
 assert(lines[3][1]:find("Holy Guy|r  PR 2.00"), lines[3][1])
 assert(lines[4][1]:find("Blue Black|r %(Fury%)  PR 1.50"), lines[4][1])
+SoT_WebData.bisOwn = { [warriorItem] = { { name = "Own One", class = "Warrior" } } }
+lines = ns.Wants:Lines(warriorItem, true); assert(#lines == 6 and lines[6][1] == "On their own list: Own One")
+SoT_WebData.bisOwn = nil
 assert(ns.Wants:Count(warriorItem) == 2)       -- in the raid; Blue Black once
 inRaid = false
 assert(ns.Wants:Count(warriorItem) == 4)
@@ -173,6 +176,10 @@ shown = {}
 local M = {}
 function M:SetText(t) self.text = t end
 function M:SetChecked(v) self.checked = v end
+function M:GetText() return self.text end
+function M:HasFocus() return true end
+function M:IsVisible() return true end
+function M:SetActive(v) self.active = v end
 function M:GetChecked() return self.checked end
 function M:SetValue(v) self.value = v end
 function M:SetHeight(h) self.height = h end
@@ -192,12 +199,17 @@ C_Item.GetItemIconByID = function() end
 asked = {}; C_Item.RequestLoadItemDataByID = function(id) asked[#asked+1] = id end
 ITEM_QUALITY_COLORS = { [4] = { hex = "|cffa335ee" } }
 function IsModifiedClick() return true end
+function hooksecurefunc(t, k, f) local o = t[k]; t[k] = function(...) o(...) f(...) end end
+function GetCursorInfo() if cursor then return "item", cursor end end
+function ClearCursor() cursor = nil end
+LOCS = { [5] = "INVTYPE_FINGER", [6] = "INVTYPE_HEAD", [7] = "INVTYPE_2HWEAPON", [8] = "INVTYPE_WEAPON", [9] = "INVTYPE_BAG" }
+C_Item.GetItemInfoInstant = function(id) if LOCS[id] then return id, "", "", LOCS[id] end end
 C_Texture = { GetAtlasInfo = function(a) return a ~= "classicon-hunter" and {} or nil end }
 worn = { [1] = "|Hitem:9:2543:0|h" }; function GetInventoryItemLink(_, s) return worn[s] end
 C_TooltipInfo = { GetInventoryItem = function() return { lines = { { type = 0, leftText = "Old Helm" }, { type = 15, leftText = "+8 Agility" } } } end }
 ChatFrameUtil = { InsertLink = function(l) linked = l end }
 ''')
-for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings', 'Minimap')]:
+for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua', 'SoT/Own.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings', 'Minimap')]:
     load(open(A + f).read(), f)
 L.execute("""LISTS = { Warrior = { "Fury", "Fury 2H", "Arms", "Protection" }, Hunter = { "Weave", "Turret", "Melee", "Survival Weaving", "Survival Melee", "Beast Mastery", "Marksmanship" }, Mage = { "Arcane", "Fire", "Frost" },
   Rogue = { "Mutilate", "Backstab", "Sinister Strike", "Hemorrhage" }, Shaman = { "Elemental", "Enhancement", "Restoration" },
@@ -284,6 +296,48 @@ assert(T.rows[1].enchant.text == "BiS" and T.rows[1].status.text:find("%+12 more
 GameTooltip.lines = {}; T.rows[1].scripts.OnEnter(T.rows[1])
 assert(#GameTooltip.lines == 14 and GameTooltip.lines[4]:find("Alt 1|r.*Good.*Boss") and GameTooltip.lines[14] == "+2 more", table.concat(GameTooltip.lines, "~"))
 T:OpenOwn(); assert(T.source == "bisLists" and T.list.spec == "Fury" and T.header.text:find("your list"))
+-- Mine: empty, filled by name, ID, link and drag; the newer edit wins
+local Own = SoT.own
+SoT_WebData.bisLists[2].items[1].key = "ring"; SoT_WebData.bisLists[2].items[2].key = "head"
+assert(Own:List() == nil and Own:Export() == nil and T.copy.visible)
+T.sourceButtons[3].scripts.OnClick()
+assert(T.source == "mine" and T.entry.visible and not T.classButtons[1].visible and not T.copy.visible)
+assert(#T.rows >= 17 and T.rows[17].visible and T.rows[1].name.text:find("Empty") and not T.rows[1].remove.visible)
+T.input.text = "hel"; T.input.scripts.OnTextChanged()
+assert(T.resultBox.visible and T.results[1].item.id == 6 and not T.results[2].visible)
+T.input.scripts.OnEnterPressed()
+assert(T.rows[1].name.text:find("Helm") and T.rows[1].enchant.text:find("Ench") and T.rows[1].remove.visible and not T.resultBox.visible)
+cursor = 5; T.rows[4].scripts.OnReceiveDrag(T.rows[4]); assert(cursor == nil and T.rows[11].item.id == 5)  -- a ring dropped on the cloak
+ChatFrameUtil.InsertLink("|Hitem:5|h"); assert(T.rows[12].item.id == 5)                                  -- the second ring
+T.rows[16].onPick(T.rows[16]); assert(T.slot == "offHand" and T.rows[16].picked.visible)
+T:AddItem(7); assert(T.rows[16].item.id == 7 and T.slot == nil and not T.rows[15].item)                  -- a two-hander where picked
+local n = #said; T:AddItem(9); assert(#said == n + 1); T:AddItem(12345); assert(#said == n + 2)
+assert(T.header.text:find("2 of 4"), T.header.text)                                                       -- 5 is in the bags
+assert(tip(6)[1] == "On your own list: you need it")
+T.rows[16].remove.scripts = T.rows[16].remove.scripts; T.rows[16].remove.scripts.OnClick()
+assert(not T.rows[16].item)
+SoTDB.chars = { characters = { ["Me Self"] = {} } }
+Own:Set("offHand", 8, "Axe")
+local out = SoTDB.chars.characters["Me Self"].ownBis
+assert(#out == 4 and out[1].slot == "head" and out[1].itemId == 6 and out[4].slot == "offHand" and out[4].itemId == 8 and out[4].name == "Axe")
+Own:Set("offHand"); out = SoTDB.chars.characters["Me Self"].ownBis; assert(#out == 4 and out[4].itemId == 0)
+SoT_WebData.myOwnBis = { ["Me Self"] = { offHand = { id = 8, name = "Axe", at = clock + 50, status = "token" }, head = { id = 5, at = 1 } } }
+T:Refresh(); assert(T.rows[16].item.id == 8 and T.rows[16].status.text:find("Token") and T.rows[1].item.id == 6)
+Own:Set("offHand"); assert(not Own:Slots()[16].id)                                                        -- after the website's, its clock ahead
+-- My character goes by it, with the way back to the guild's
+SoT.commands.me(); assert(Me.isOwn and Me.bisTitle.text == "BiS - Mine: 2 of 3" and Me.switch.visible, Me.bisTitle.text)
+Me.switch.scripts.OnClick(); assert(not Me.isOwn and Me.bisTitle.text:find("Fury"))
+Me.switch.scripts.OnClick(); assert(Me.isOwn)
+assert(W.buttons.me.active and not W.buttons.bis.active)
+-- copying: asks before it replaces
+T:OpenOwn(); assert(T.source == "bisLists" and T.copy.visible and not T.rows[1].remove.visible)
+T.copy.scripts.OnClick(); assert(T.copy.text == "Replace mine?" and T.source == "bisLists")
+T.copy.scripts.OnClick(); assert(T.source == "mine")
+local slots, filled = Own:Slots(); assert(filled == 2 and slots[1].id == 6 and slots[11].id == 5 and not slots[12].id)
+T:SetSource("bisLists"); assert(T.list.spec == "Fury"); T:SetSource("mine"); SoT.commands.bis("hun"); assert(T.source == "bisLists" and T.list.class == "Hunter")
+SoT_WebData.bisLists[1].items[1].key = nil; assert(Own:Copy(SoT_WebData.bisLists[1]) == false)
+SoTDB.ownBis, SoT_WebData.myOwnBis, SoTDB.chars = nil, nil, { characters = {} }
+T:Select(SoT_WebData.bisLists[2])
 -- icons: every list of the website has a spec icon
 assert(T.classButtons[2].text:find("^|A:classicon%-warrior:14:14|a ") and not T.classButtons[1].text:find("|A"))
 assert(T.listButtons[2].text:find("InnerRage") and T.header.text:find("InnerRage"))

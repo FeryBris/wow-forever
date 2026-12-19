@@ -11,13 +11,17 @@
 -- rank } } } - the slot's top pick, hover for the next ones. Tooltips, My
 -- character and the council's Wants stay with the guild's lists.
 --
+-- Mine: the player's own list (Own.lua), a row a slot. Click a slot, then type
+-- a name or ID, shift-click an item or drag it onto the window; "Copy to Mine"
+-- on the other two starts it from that list.
+--
 -- A row: slot, item (hover: its tooltip, shift-click: link), where it comes
 -- from, enchant (own list: is the slot enchanted), and on the character's own list whether it has the item.
 
 local _, SoT = ...
 local Bis = SoT.bis
 
-local Window = SoT.window
+local Window, Own = SoT.window, SoT.own
 
 local Tab = { title = "BiS lists" }
 Window.tabs.bis = Tab
@@ -26,7 +30,9 @@ local WIDTH = Window.WIDTH - 2 * Window.PAD
 local ROW_HEIGHT, TOP = 23, 82 -- 18 rows at most (Wowhead's)
 local LIST_WIDTH = 136
 -- Whose lists: SoT_WebData's key and the button's label.
-local SOURCES = { { key = "bisLists", label = "Guild" }, { key = "wowheadLists", label = "Wowhead" } }
+local SOURCES = { { key = "bisLists", label = "Guild" }, { key = "wowheadLists", label = "Wowhead" },
+	{ key = "mine", label = "Mine" } }
+local RESULTS = 8
 Tab.source = "bisLists"
 local LIST_BUTTONS = 6
 -- x and width of the columns
@@ -84,6 +90,31 @@ function Tab:Default()
 	return first or lists()[1]
 end
 
+-- The item on the cursor into the own list; true when there was one.
+function Tab:Receive(key)
+	if self.source ~= "mine" then
+		return false
+	end
+	local kind, id = GetCursorInfo()
+	if kind ~= "item" then
+		return false
+	end
+	ClearCursor()
+	self:AddItem(id, key)
+	return true
+end
+
+function Tab:AddItem(id, key)
+	local added, why = Own:Add(id, key or self.slot)
+	if not added then
+		SoT.Print(why)
+		return
+	end
+	self.slot = nil
+	self.input:SetText("")
+	self:Refresh()
+end
+
 local function cell(row, font, column)
 	local fs = Window.Text(row, font, COLUMNS[column][2])
 	fs:SetPoint("LEFT", COLUMNS[column][1], 0)
@@ -102,6 +133,24 @@ function Tab:Row(i)
 	row.source = cell(row, "GameFontHighlightSmall", "source")
 	row.enchant = cell(row, "GameFontDisableSmall", "enchant")
 	row.status = cell(row, "GameFontNormalSmall", "status")
+	row.picked = row:CreateTexture(nil, "BACKGROUND")
+	row.picked:SetAllPoints()
+	row.picked:SetColorTexture(1, 0.82, 0, 0.12)
+	row.remove = Window.Button(row, 22, "x", function()
+		Own:Set(row.key)
+		Tab:Refresh()
+	end)
+	row.remove:SetPoint("RIGHT", 0, 0)
+	row.onPick = function(self)
+		if Tab.source == "mine" and not Tab:Receive(self.key) then
+			Tab.slot = Tab.slot ~= self.key and self.key or nil
+			Tab.input:SetFocus()
+			Tab:Refresh()
+		end
+	end
+	row:SetScript("OnReceiveDrag", function(self)
+		Tab:Receive(self.key)
+	end)
 	self.rows[i] = row
 	return row
 end
@@ -133,6 +182,12 @@ end
 -- The other source's list for the same spec, else the same talent tree, else
 -- the class's first.
 function Tab:SetSource(source)
+	self.copyAsked, self.slot = nil, nil
+	if source == "mine" then
+		self.source = source -- self.list stays, for going back
+		self:Refresh()
+		return
+	end
 	local was = self.list
 	self.source, self.list = source, nil
 	local tree, first
@@ -148,15 +203,80 @@ function Tab:SetSource(source)
 	self:Refresh()
 end
 
--- The guild's list this character is on.
-function Tab:OpenOwn()
-	self.source, self.list = "bisLists", nil
+-- This character's list: the guild's, or (mine) the player's own.
+function Tab:OpenOwn(mine)
+	self.source, self.list, self.copyAsked = mine and "mine" or "bisLists", nil, nil
 	Window:Select("bis")
 end
 
+function Tab:RefreshResults()
+	local text = self.input:GetText() or ""
+	local found = self.source == "mine" and Own:Search(text, RESULTS, self.slot) or {}
+	for i, row in ipairs(self.results) do
+		if found[i] then
+			Window.FillItem(row, found[i])
+		else
+			row.item = nil
+			row:Hide()
+		end
+	end
+	self.resultBox:SetHeight(#found * ROW_HEIGHT + 8)
+	self.resultBox:SetShown(#found > 0)
+end
+
+function Tab:RefreshMine()
+	local slots, filled = Own:Slots()
+	local have = 0
+	for i, item in ipairs(slots) do
+		local row = self:Row(i)
+		row.key = item.key
+		if item.id then
+			self:FillRow(row, item, true)
+			row.status:SetText(item.status == "token" and "|cffff9919Token|r" or STATUS[item.status])
+			have = have + (item.status == "has" and 1 or 0)
+		else
+			row.item = nil
+			row.icon:SetTexture("Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+			row.slot:SetText(item.slot)
+			row.name:SetText("|cff666666Empty|r")
+			row.source:SetText("")
+			row.enchant:SetText("")
+			row.status:SetText("")
+			row:Show()
+		end
+		row.remove:SetShown(item.id ~= nil)
+		row.picked:SetShown(self.slot == item.key)
+	end
+	for i = #slots + 1, #self.rows do
+		self.rows[i].item = nil
+		self.rows[i]:Hide()
+	end
+	self.header:SetText("My own list" .. (filled > 0 and string.format("  |cff888888%d of %d|r", have, filled) or ""))
+	self:RefreshResults()
+end
+
 function Tab:Refresh()
+	local isOwn = self.source == "mine"
+	self.entry:SetShown(isOwn)
+	if isOwn then
+		for _, b in ipairs(self.sourceButtons) do
+			b:SetAlpha(b.source == self.source and 1 or 0.6)
+		end
+		for _, buttons in ipairs({ self.classButtons, self.listButtons }) do
+			for _, b in pairs(buttons) do
+				b:Hide()
+			end
+		end
+		self.empty:Hide()
+		self.copy:Hide()
+		self:RefreshMine()
+		return
+	end
+	self.resultBox:Hide()
 	self.list = self.list or self:Default()
 	local list = self.list
+	self.copy:SetShown(list ~= nil and Bis.ClassFile(list.class) == Bis.PlayerClass())
+	self.copy:SetText(self.copyAsked == list and list and "Replace mine?" or "Copy to Mine")
 	local mine = list and isMine(list)
 	self.empty:SetShown(not list)
 	for _, b in ipairs(self.sourceButtons) do
@@ -212,11 +332,84 @@ function Tab:Refresh()
 
 	local items = list and list.items or {}
 	for i, item in ipairs(items) do
-		self:FillRow(self:Row(i), item, mine)
+		local row = self:Row(i)
+		self:FillRow(row, item, mine)
+		row.remove:Hide()
+		row.picked:Hide()
 	end
 	for i = #items + 1, #self.rows do
 		self.rows[i].item = nil
 		self.rows[i]:Hide()
+	end
+end
+
+-- Mine: the search box, what it found, and how to add an item.
+function Tab:CreateEntry(panel)
+	local entry = CreateFrame("Frame", nil, panel)
+	entry:SetPoint("TOPLEFT")
+	entry:SetSize(WIDTH, 48)
+	self.entry = entry
+	local input = CreateFrame("EditBox", nil, entry, "InputBoxTemplate")
+	input:SetSize(300, 22)
+	input:SetPoint("TOPLEFT", 6, 0)
+	input:SetAutoFocus(false)
+	input:SetScript("OnTextChanged", function()
+		Tab:RefreshResults()
+	end)
+	input:SetScript("OnEscapePressed", function(self)
+		self:SetText("")
+		self:ClearFocus()
+	end)
+	input:SetScript("OnEnterPressed", function()
+		local first = Tab.results[1].item
+		if first then
+			Tab:AddItem(first.id)
+		end
+	end)
+	input:SetScript("OnReceiveDrag", function()
+		Tab:Receive()
+	end)
+	input:SetScript("OnMouseDown", function()
+		Tab:Receive()
+	end)
+	self.input = input
+	local hint = Window.Text(entry, "GameFontDisableSmall", WIDTH)
+	hint:SetPoint("TOPLEFT", 0, -26)
+	hint:SetWordWrap(true)
+	hint:SetText("Type a name or item ID, shift-click an item into the box or drag it here. Click a slot first to choose which one. "
+		.. "Names find items on the Guild and Wowhead lists.")
+
+	local box = CreateFrame("Frame", nil, entry)
+	box:SetPoint("TOPLEFT", 0, -24)
+	box:SetSize(420, 8)
+	box:SetFrameStrata("DIALOG")
+	box:EnableMouse(true)
+	local back = box:CreateTexture(nil, "BACKGROUND")
+	back:SetAllPoints()
+	back:SetColorTexture(0.05, 0.05, 0.05, 0.97)
+	self.resultBox, self.results = box, {}
+	for i = 1, RESULTS do
+		local row = Window.ItemRow(box, 412, ROW_HEIGHT, 4)
+		row:SetPoint("TOPLEFT", 4, -4 - (i - 1) * ROW_HEIGHT)
+		row.name = Window.Text(row, "GameFontHighlight", 370)
+		row.name:SetPoint("LEFT", 30, 0)
+		row.onPick = function(self)
+			Tab:AddItem(self.item.id)
+		end
+		self.results[i] = row
+	end
+
+	-- A link shift-clicked while the box has the cursor (as AceGUI's EditBox).
+	local function onLink(link)
+		local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+		if id and Tab.source == "mine" and input:IsVisible() and input:HasFocus() then
+			Tab:AddItem(id)
+		end
+	end
+	if ChatFrameUtil and ChatFrameUtil.InsertLink then
+		hooksecurefunc(ChatFrameUtil, "InsertLink", onLink)
+	elseif ChatEdit_InsertLink then
+		hooksecurefunc("ChatEdit_InsertLink", onLink)
 	end
 end
 
@@ -233,6 +426,22 @@ function Tab:Create(panel)
 		b.source = source.key
 		self.sourceButtons[i] = b
 	end
+	-- A second click when there is a list to lose.
+	self.copy = Window.Button(panel, 110, "Copy to Mine", function()
+		local _, filled = Own:Slots()
+		if filled > 0 and Tab.copyAsked ~= Tab.list then
+			Tab.copyAsked = Tab.list
+			Tab:Refresh()
+			return
+		end
+		if Own:Copy(Tab.list) then
+			Tab:SetSource("mine")
+		else
+			SoT.Print("The website's data is too old for this: open SoT Companion, then /reload.")
+		end
+	end)
+	self.copy:SetPoint("TOPRIGHT", -#SOURCES * 92 - 6, -52)
+	self:CreateEntry(panel)
 	self.empty = Window.Text(panel)
 	self.empty:SetPoint("TOPLEFT", 0, -TOP)
 	self.empty:SetText("No lists yet: open SoT Companion, then /reload.")
@@ -247,6 +456,9 @@ local function command(input)
 		return
 	end
 	if word ~= "" then
+		if Tab.source == "mine" then
+			Tab.source = "bisLists"
+		end
 		for _, class in ipairs(classesOf()) do
 			if class:lower():find(word, 1, true) == 1 then
 				Tab.list = listsOf(class)[1]

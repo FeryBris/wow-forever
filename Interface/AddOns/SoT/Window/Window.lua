@@ -55,6 +55,38 @@ function Window.Button(parent, width, label, onClick)
 	return b
 end
 
+-- A flat tab: the label, a gold line under the open one. b:SetActive(open).
+function Window.Tab(parent, width, label, onClick)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(width, 26)
+	b.label = Window.Text(b, "GameFontNormal")
+	b.label:SetPoint("CENTER", 0, 1)
+	b.label:SetText(label)
+	b.back = b:CreateTexture(nil, "BACKGROUND")
+	b.back:SetAllPoints()
+	b.back:SetColorTexture(1, 0.82, 0, 0.08)
+	b.line = b:CreateTexture(nil, "ARTWORK")
+	b.line:SetPoint("BOTTOMLEFT")
+	b.line:SetPoint("BOTTOMRIGHT")
+	b.line:SetHeight(2)
+	b.line:SetColorTexture(1, 0.82, 0, 1)
+	local hover = b:CreateTexture(nil, "HIGHLIGHT")
+	hover:SetAllPoints()
+	hover:SetColorTexture(1, 1, 1, 0.06)
+	b:SetScript("OnClick", onClick)
+	function b:SetActive(on)
+		self.active = on
+		self.back:SetShown(on)
+		self.line:SetShown(on)
+		if on then
+			self.label:SetTextColor(1, 1, 1)
+		else
+			self.label:SetTextColor(0.75, 0.62, 0.1)
+		end
+	end
+	return b
+end
+
 local function insertLink(itemID)
 	local _, link = C_Item.GetItemInfo(itemID)
 	if not link then
@@ -135,6 +167,8 @@ function Window.ItemRow(parent, width, height, iconX)
 	row:SetScript("OnClick", function(self)
 		if self.item and self.item.id and IsModifiedClick("CHATLINK") then
 			insertLink(self.item.id)
+		elseif self.onPick then
+			self.onPick(self)
 		end
 	end)
 	return row
@@ -209,12 +243,17 @@ function Window:Create()
 
 	self.frame, self.buttons, self.panels = frame, {}, {}
 	for i, key in ipairs(TAB_ORDER) do
-		local b = Window.Button(frame, 130, self.tabs[key].title, function()
+		local b = Window.Tab(frame, 120, self.tabs[key].title, function()
 			Window:Select(key)
 		end)
-		b:SetPoint("TOPLEFT", self.PAD + (i - 1) * 134, -30)
+		b:SetPoint("TOPLEFT", self.PAD + (i - 1) * 122, -27)
 		self.buttons[key] = b
 	end
+	local rule = frame:CreateTexture(nil, "ARTWORK")
+	rule:SetPoint("TOPLEFT", self.PAD, -53)
+	rule:SetPoint("TOPRIGHT", -self.PAD, -53)
+	rule:SetHeight(1)
+	rule:SetColorTexture(1, 0.82, 0, 0.35)
 
 	local footer = Window.Text(frame, "GameFontDisableSmall")
 	footer:SetPoint("BOTTOMLEFT", self.PAD, 12)
@@ -253,7 +292,7 @@ function Window:Select(key)
 	end
 	self.current = key
 	for k, b in pairs(self.buttons) do
-		b:SetAlpha(k == key and 1 or 0.6)
+		b:SetActive(k == key)
 	end
 	for k, panel in pairs(self.panels) do
 		panel:SetShown(k == key)
