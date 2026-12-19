@@ -582,6 +582,87 @@ function Own:Has(name)
 	return out
 end
 
+-- The gear in the bags and the bank -------------------------------------------
+
+-- Good gear (green and up) of a range of bags: { { id, quality, level } }.
+local function gearIn(first, last)
+	local out = {}
+	if not (C_Container and C_Container.GetContainerItemInfo) then
+		return out
+	end
+	for bag = first, last do
+		for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+			local info = C_Container.GetContainerItemInfo(bag, slot)
+			local id = info and not SoT.raid.IsSecret(info.itemID) and info.itemID
+			local _, _, _, equipLoc = C_Item.GetItemInfoInstant(id or 0)
+			if id and FITS[equipLoc] and (info.quality or 0) >= 2 then
+				local level = C_Item.GetDetailedItemLevelInfo and C_Item.GetDetailedItemLevelInfo(info.hyperlink or id)
+				out[#out + 1] = { id = id, level = level or 0 }
+			end
+		end
+	end
+	return out
+end
+
+-- The bank can only be read while it is open: remembered by character.
+local bankOpen = false
+local function saveBank()
+	local tabs, name = Enum and Enum.BagIndex, me()
+	if not bankOpen or not name or not (tabs and tabs.CharacterBankTab_1) then
+		return
+	end
+	local last = tabs.CharacterBankTab_1
+	while tabs["CharacterBankTab_" .. (last - tabs.CharacterBankTab_1 + 2)] do
+		last = last + 1
+	end
+	SoTDB.bankGear = SoTDB.bankGear or {}
+	SoTDB.bankGear[name] = gearIn(tabs.CharacterBankTab_1, last)
+end
+
+-- { head = { { id, level, where = "bags" | "bank" } }, ring = ... }: what the
+-- character could wear there instead, the highest item level first.
+function Own:Gear()
+	local out, seen, name = {}, {}, me()
+	local function add(items, where)
+		for _, item in ipairs(items or {}) do
+			local _, _, _, equipLoc = C_Item.GetItemInfoInstant(item.id)
+			for _, key in ipairs(not seen[item.id] and FITS[equipLoc] or {}) do
+				local slot = key:match("^%a+")
+				local twice = key:match("2$") or equipLoc == "INVTYPE_2HWEAPON" and key == "offHand"
+				if not twice then
+					out[slot] = out[slot] or {}
+					table.insert(out[slot], { id = item.id, level = item.level, where = where })
+				end
+			end
+			seen[item.id] = true
+		end
+	end
+	add(gearIn(0, 4), "bags")
+	add(name and SoTDB.bankGear and SoTDB.bankGear[name], "bank")
+	for _, items in pairs(out) do
+		table.sort(items, function(a, b)
+			if a.level ~= b.level then
+				return a.level > b.level
+			end
+			return a.id < b.id
+		end)
+	end
+	return out
+end
+
+local bank = CreateFrame("Frame")
+bank:SetScript("OnEvent", function(_, event)
+	if event == "BANKFRAME_CLOSED" then
+		bankOpen = false
+		return
+	end
+	bankOpen = bankOpen or event == "BANKFRAME_OPENED"
+	saveBank()
+end)
+for _, event in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED" }) do
+	pcall(bank.RegisterEvent, bank, event)
+end
+
 -- Bags and bank change without a save of the character: kept up to date here.
 local waiting = false
 local watcher = CreateFrame("Frame")

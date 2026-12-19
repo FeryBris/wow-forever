@@ -334,10 +334,35 @@ function Window.ItemRow(parent, width, height, iconX)
 	return row
 end
 
--- The icon's border: where the character has the item; nil: no border.
-function Window.MarkHave(row, itemID)
+-- `count` of them below each other, hidden until filled: the icon, row.name and
+-- row.side, a small text after it.
+function Window.ItemRows(parent, count, x, y, width, height, nameWidth)
+	local out = {}
+	for i = 1, count do
+		local row = Window.ItemRow(parent, width, height, 0)
+		row:SetPoint("TOPLEFT", x, y - (i - 1) * height)
+		row.name = Window.Text(row, "GameFontHighlight", nameWidth)
+		row.name:SetPoint("LEFT", height + 2, 0)
+		row.side = Window.Text(row, "GameFontDisableSmall", width - nameWidth - height - 10)
+		row.side:SetPoint("LEFT", height + nameWidth + 8, 0)
+		row:Hide()
+		out[i] = row
+	end
+	return out
+end
+
+function Window.Heading(parent, label, x, y)
+	local fs = Window.Text(parent, "GameFontNormal")
+	fs:SetPoint("TOPLEFT", x, y)
+	fs:SetText(label)
+	return fs
+end
+
+-- The icon's border: where the character has the item (`known`: already looked
+-- up); nil: no border.
+function Window.MarkHave(row, itemID, known)
 	-- Where() goes through the bags: only for what the character has.
-	local where = itemID and SoT.bis.Owned(itemID) and SoT.bis.Where(itemID)
+	local where = known or itemID and SoT.bis.Owned(itemID) and SoT.bis.Where(itemID)
 	local color = where and Window.HAVE[where]
 	row.have = where or nil
 	for _, edge in ipairs(row.edges) do

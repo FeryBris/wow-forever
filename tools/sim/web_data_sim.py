@@ -195,6 +195,7 @@ function M:SetScript(e, f) self.scripts[e] = f end
 function M:CreateFontString() return widget() end
 function M:CreateTexture() return widget() end
 function widget() return setmetatable({ scripts = {}, visible = true }, { __index = function(_, k) return M[k] or (k:match("^[A-Z]") and k ~= "TitleText" and k ~= "TitleContainer" and function() end) or nil end }) end
+function M:RegisterEvent(e) if e == "BANKFRAME_CLOSED" then bankFrame = self end end
 function CreateFrame() return widget() end
 UIParent = widget(); UISpecialFrames = {}
 GameTooltip = widget(); function GameTooltip:AddLine(t) self.lines = self.lines or {} table.insert(self.lines, t) end
@@ -250,7 +251,7 @@ assert(#tip(7) == 0)
 local W = SoT.window
 for _, key in ipairs({ "me", "bis", "raids", "settings" }) do W:Show(key) assert(W.panels[key].visible) end
 assert(W.footer.text:find("Nothing from the website"))
-assert(W.tabs.me.standingText.text:find("Not from the website yet") and W.tabs.raids.coming[1][2].text == "Not from the website yet.")
+assert(W.tabs.raids.standingText.text:find("Not from the website yet") and W.tabs.raids.coming[1][2].text == "Not from the website yet.")
 local T, Me, R, S = W.tabs.bis, W.tabs.me, W.tabs.raids, W.tabs.settings
 SlashCmdList.SOTBIS("")
 assert(W.current == "bis" and W.frame:IsShown() and T.empty.visible and not W.panels.me.visible)
@@ -311,21 +312,19 @@ SoT_WebData.myEpgp = { ["Me Self"] = { ep = 640, gp = 180, pr = 2.29 } }
 SoT_WebData.myLoot = { { character = "Me Self", id = 5, name = "Ring", at = clock }, { character = "Alt Self", name = "Old" } }
 SoTDB.chars = { characters = { ["Me Self"] = { updatedAt = clock - 90 } } }
 SoT.commands.me()
-assert(Me.name.text == "|cffc69b6dMe Self|r" and Me.standing[1].value.text == "|cff4de64d640|r" and Me.standing[3].value.text == "|cffffd1002.29|r" and Me.standingText.text == "", Me.standing[3].value.text)
+assert(Me.name.text == "|cffc69b6dMe Self|r" and Me.slots[2].enchant.text.text:find("Ench"))
 assert(Me.bisTitle.text:find("InnerRage.*|t BiS %- Fury: 1 of 2$") and Me.bar.value == 1, Me.bisTitle.text)
 assert(Me.slots[1].side.text:find("In bank") and Me.slots[2].name.text:find("Helm") and Me.slots[2].side.text == "Vendor" and not Me.slots[3].visible)
-assert(Me.loot[2].side.text == "  Alt Self" and not Me.loot[3].visible and not Me.lootText.visible)
-assert(Me.saved.text:find("^Saved 1 min ago"), Me.saved.text)
 -- enchants: the helm's slot has one, then not, then nothing worn
-assert(Me.slots[2].enchant.text.text == W.CHECK and Me.slots[2].enchant.visible and not Me.slots[1].enchant.visible)
+assert(Me.slots[2].enchant.text.text == W.CHECK .. " Ench" and Me.slots[2].enchant.visible and not Me.slots[1].enchant.visible)
 local function hover() GameTooltip.lines = {} Me.slots[2].enchant.scripts.OnEnter(Me.slots[2].enchant) return table.concat(GameTooltip.lines, "|") end
 assert(hover() == "On the list: Ench|You have: +8 Agility", hover())
 SoT.ENCHANTS = { Ench = { 7, 8 } }; W:Refresh()     -- 2543 isn't the list's
-assert(Me.slots[2].enchant.text.text == W.OTHER and hover() == "On the list: Ench|You have another one: +8 Agility", hover())
-SoT.ENCHANTS.Ench[2] = 2543; W:Refresh(); assert(Me.slots[2].enchant.text.text == W.CHECK and hover():find("You have: "))
+assert(Me.slots[2].enchant.text.text == W.OTHER .. " Ench" and hover() == "On the list: Ench|You have another one: +8 Agility", hover())
+SoT.ENCHANTS.Ench[2] = 2543; W:Refresh(); assert(Me.slots[2].enchant.text.text == W.CHECK .. " Ench" and hover():find("You have: "))
 SoT.ENCHANTS = nil
 worn[1] = "|Hitem:9::0|h"; W:Refresh()
-assert(Me.slots[2].enchant.text.text == W.CROSS and hover():find("isn't enchanted"))
+assert(Me.slots[2].enchant.text.text == W.CROSS .. " Ench" and hover():find("isn't enchanted"))
 worn[1] = nil; assert(hover():find("Nothing worn"))
 -- Guild | Wowhead
 SoT_WebData.bisLists[1].tree = "Arms"; SoT_WebData.bisLists[2].tree = "Fury"
@@ -413,6 +412,25 @@ timers = {}; mouseDown = true;
 W.frame.scripts.OnEvent(W.frame); local ran, real = 0, W.Refresh; W.Refresh = function() ran = ran + 1 end
 timers[1][2](); assert(ran == 0 and #timers == 2); mouseDown = false; timers[2][2](); assert(ran == 1 and #timers == 2); W.Refresh = real
 SoT.commands.me()
+-- the other gear for a slot: bags now, the bank as last seen open
+do
+  LOCS[30], LOCS[31], LOCS[32] = "INVTYPE_HEAD", "INVTYPE_HEAD", "INVTYPE_FINGER"
+  local bagsNow, bankNow = { { itemID = 30, quality = 3 }, { itemID = 31, quality = 1 } }, { { itemID = 31, quality = 4 }, { itemID = 32, quality = 2 } }
+  local slots, info = C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo
+  Enum = Enum or {}; Enum.BagIndex = { CharacterBankTab_1 = 6, CharacterBankTab_2 = 7 }
+  C_Container.GetContainerNumSlots = function(b) return (b == 0 or b == 7) and 2 or 0 end
+  C_Container.GetContainerItemInfo = function(b, s) return b == 0 and bagsNow[s] or b == 7 and bankNow[s] or nil end
+  C_Item.GetDetailedItemLevelInfo = function(id) return id end
+  local g = Own:Gear(); assert(#g.head == 1 and g.head[1].id == 30 and not g.ring)
+  bankFrame.scripts.OnEvent(bankFrame, "BAG_UPDATE_DELAYED"); assert(not SoTDB.bankGear)
+  bankFrame.scripts.OnEvent(bankFrame, "BANKFRAME_OPENED"); bankFrame.scripts.OnEvent(bankFrame, "BANKFRAME_CLOSED"); bankNow = {}
+  bankFrame.scripts.OnEvent(bankFrame, "BAG_UPDATE_DELAYED")
+  g = Own:Gear(); assert(#g.head == 2 and g.head[1].id == 31 and g.head[1].where == "bank" and g.head[2].where == "bags" and #g.ring == 1)
+  W:Refresh(); local head; for _, r in ipairs(Me.slots) do if r.item and r.item.key == "head" then head = r end end
+  assert(head.gear[1].item.id == 31 and head.gear[1].have == "bank" and head.gear[2].have == "bags" and head.moreGear.text == "")
+  bagsNow = {}; SoTDB.bankGear = nil; W:Refresh(); assert(not head.gear[1].visible)
+  C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, LOCS[30], LOCS[31], LOCS[32] = slots, info, nil, nil, nil
+end
 local picks = Me.pick:Open(); assert(#picks == 2 and picks[1].t == "Guild" and not picks[1].on and picks[2].t == "My list" and picks[2].on)
 picks[1].pick(); assert(not Me.ownId and Me.bisTitle.text:find("Fury") and Me.pick.text == "Guild")
 picks[2].pick(); assert(Me.ownId); Me.whole.scripts.OnClick(); assert(W.current == "bis" and T.source == "mine"); W:Show("me")
@@ -508,10 +526,21 @@ SoT_WebData.raid = { title = "Hyjal", startsAt = clock + 3600, signups = {
 SoT.commands.signups()
 assert(R.coming[1][3].text == "23 coming" and R.coming[1][4].text:find("late"))
 assert(R.coming[2][4].text:find("no answer yet") and R.coming[3][1].text == "")
-assert(R.columns[1].title.text == "Tanks (1)" and R.columns[1].names[1].text:find("Blue Black"))
-assert(R.columns[2].names[1].text:find("late") and R.columns[2].names[1].text:find("offline"))
-assert(R.columns[3].names[1].text:find("here") and R.columns[4].names[1].text:find("absence"))
-assert(R.invite.visible)
+-- the Guild tab: its left side, and the signups open by themselves on the right
+assert(R.standing[1].value.text == "|cff4de64d640|r" and R.standing[3].value.text == "|cffffd1002.29|r" and R.standingText.text == "", R.standing[3].value.text)
+assert(R.loot[2].side.text == "  Alt Self" and not R.loot[3].visible and not R.lootText.visible)
+SoTDB.chars = { characters = { ["Me Self"] = { updatedAt = clock - 90 } } }; W:Refresh(); assert(R.saved.text:find("^Saved 1 min ago"), R.saved.text)
+assert(R.viewTitle.text:find("^Signed up: Hyjal") and R.invite.visible)
+local function side(key) local t = {} for i, l in ipairs(R.lines) do if l.visible then t[#t + 1] = l[key].text end end return table.concat(t, "~") end
+assert(side("left"):find("Tanks %(1%).*Blue Black.*~~.*Healers %(1%).*Red Off.*late.*offline"), side("left"))
+assert(side("right"):find("Damage %(1%).*here.*Not coming.*Nope One.*absence"), side("right"))
+-- the EPGP history: an alt's is its main's
+R.buttons.history.scripts.OnClick(); assert(R.viewText.text == "Not from the website yet." and side("a") == "" and not R.invite.visible)
+SoT_WebData.myEpgp["Me Self"].of = "Main One"
+SoT_WebData.epgpHistory = { ["Main One"] = { { at = clock, gp = 40, id = 5, name = "Ring", reason = "Won" }, { at = clock, ep = 10, reason = "Kill", boss = "Onyxia" }, { at = clock, ep = -5, gp = -4, reason = "10 % decay" } } }
+W:Refresh(); assert(R.viewTitle.text == "EPGP history: Main One" and R.viewText.text == "" and side("b") == "|cffff8c33+40 GP|r~|cff4de64d+10 EP|r~|cffff4d4d-5 EP|r |cffff4d4d-4 GP|r", side("b"))
+assert(R.lines[1].item.id == 5 and R.lines[1].icon.visible and not R.lines[2].item and not R.lines[2].icon.visible and side("text"):find("Onyxia.*Kill.*10 %% decay"), side("text"))
+R.buttons.loot.scripts.OnClick(); assert(side("b") == "Me Self~Alt Self" and not R.lines[3].visible and R.lines[2].text.text == "Old")
 -- settings
 SoT.commands.settings()
 assert(S.checks[2].checked and S.checks[3].checked and S.checks[4].checked)

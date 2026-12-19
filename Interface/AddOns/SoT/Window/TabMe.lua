@@ -1,5 +1,5 @@
--- My character: EP / GP and recent loot (the website's), how far its BiS
--- list (the guild's, or one the player made) is slot by slot, and when the addon last saved the character.
+-- My character: how far its BiS list (the guild's, or one the player made) is,
+-- slot by slot, and the other gear for it in the bags and the bank. EPGP, loot and saving it for the website: the Guild tab.
 
 local _, SoT = ...
 local Window, Bis = SoT.window, SoT.bis
@@ -7,28 +7,13 @@ local Window, Bis = SoT.window, SoT.bis
 local Me = { title = "My character" }
 Window.tabs.me = Me
 
-local LEFT, RIGHT = 520, 540 -- the left column's width; where the right one starts
+local WIDTH = Window.WIDTH - 2 * Window.PAD
+local NAME, FROM, ENCHANT, GEAR = 240, 274, 580, 796 -- the name's width; where the other columns start
+local GEAR_SIZE, GEARS = 20, 11 -- the icons at the end, and how many
 local ROW = 22
 local PICK = 200 -- the list dropdown
 local SLOTS_Y = -68 -- where the items start
-local SLOTS, LOOT = 17, 10 -- the longest list has 17 items
-
--- As in SoT_EPGP's standings (TabEPGP.lua).
-local EP_COLOR, GP_COLOR, PR_COLOR, NEGATIVE = "|cff4de64d", "|cffff8c33", "|cffffd100", "|cffff4d4d"
-
-local function amount(format, value, color)
-	if not value then
-		return "|cff888888-|r"
-	end
-	return (value < 0 and NEGATIVE or color) .. string.format(format, value) .. "|r"
-end
-
-local function heading(panel, label, x, y)
-	local fs = Window.Text(panel, "GameFontNormal")
-	fs:SetPoint("TOPLEFT", x, y)
-	fs:SetText(label)
-	return fs
-end
+local SLOTS = 17 -- the longest list has that many
 
 local function enchantTooltip(mark)
 	local item = mark.row.item
@@ -49,39 +34,53 @@ local function enchantTooltip(mark)
 	GameTooltip:Show()
 end
 
--- Between the item and where it drops: is the slot enchanted.
-local function addEnchantMark(row, x)
+-- The list's enchant, and whether the slot has it.
+local function addEnchantMark(row)
 	local mark = CreateFrame("Frame", nil, row)
-	mark:SetSize(ROW, ROW)
-	mark:SetPoint("LEFT", x, 0)
+	mark:SetSize(GEAR - ENCHANT - 8, ROW)
+	mark:SetPoint("LEFT", ENCHANT, 0)
 	mark:EnableMouse(true)
 	mark.row = row
-	mark.text = Window.Text(mark)
-	mark.text:SetPoint("CENTER")
+	mark.text = Window.Text(mark, "GameFontDisableSmall", GEAR - ENCHANT - 8)
+	mark.text:SetPoint("LEFT")
 	mark:SetScript("OnEnter", enchantTooltip)
 	mark:SetScript("OnLeave", function()
 		GameTooltip:Hide()
 	end)
+	mark:SetScript("OnMouseUp", function(_, button) -- it lies over the row
+		row:Click(button)
+	end)
 	row.enchant = mark
 	row.side:SetFontObject("GameFontHighlightSmall") -- white, as in the BiS lists
 	row.side:ClearAllPoints()
-	row.side:SetPoint("LEFT", x + ROW + 6, 0)
-	row.side:SetWidth(LEFT - 10 - x - ROW - 8)
+	row.side:SetPoint("LEFT", FROM, 0)
+	row.side:SetWidth(ENCHANT - FROM - 10)
 end
 
-local function rows(panel, count, x, y, width, nameWidth)
-	local out = {}
-	for i = 1, count do
-		local row = Window.ItemRow(panel, width, ROW, 0)
-		row:SetPoint("TOPLEFT", x, y - (i - 1) * ROW)
-		row.name = Window.Text(row, "GameFontHighlight", nameWidth)
-		row.name:SetPoint("LEFT", ROW + 2, 0)
-		row.side = Window.Text(row, "GameFontDisableSmall", width - nameWidth - ROW - 10)
-		row.side:SetPoint("LEFT", ROW + nameWidth + 8, 0)
-		row:Hide()
-		out[i] = row
+-- The other gear for the slot, as icons at the row's end; never the item itself.
+local function fillGear(row, gear, itemID)
+	local shown, more = 0, 0
+	for _, item in ipairs(gear or {}) do
+		if item.id ~= itemID and shown < GEARS then
+			shown = shown + 1
+			local icon = row.gear[shown]
+			if not icon then
+				icon = Window.ItemRow(row, GEAR_SIZE, ROW, 1)
+				icon:SetPoint("LEFT", GEAR + (shown - 1) * GEAR_SIZE, 0)
+				icon.noDetails, icon.onPick = true, function() end -- the player has it
+				row.gear[shown] = icon
+			end
+			Window.FillItem(icon, item)
+			Window.MarkHave(icon, item.id, item.where)
+		elseif item.id ~= itemID then
+			more = more + 1
+		end
 	end
-	return out
+	for i = shown + 1, #row.gear do
+		row.gear[i].item = nil
+		row.gear[i]:Hide()
+	end
+	row.moreGear:SetText(more > 0 and "+" .. more or "")
 end
 
 -- The dropdown's lists: the guild's and the own ones.
@@ -101,63 +100,33 @@ function Me:Create(panel)
 	self.name:SetPoint("TOPLEFT", 0, -2)
 	-- Which list: the guild's, or one of the own ones.
 	self.pick = Window.Dropdown(panel, PICK, listMenu)
-	self.pick:SetPoint("TOPRIGHT", panel, "TOPLEFT", LEFT - 10, 2)
+	self.pick:SetPoint("TOPRIGHT", 0, 2)
 
-	self.bisTitle = heading(panel, "", 0, -30)
+	self.bisTitle = Window.Heading(panel, "", 0, -30)
 	local bar = CreateFrame("StatusBar", nil, panel)
 	bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
 	bar:SetStatusBarColor(0.41, 0.8, 0.94)
-	bar:SetSize(LEFT - 10, 10)
+	bar:SetSize(WIDTH, 10)
 	bar:SetPoint("TOPLEFT", 0, -50)
 	local back = bar:CreateTexture(nil, "BACKGROUND")
 	back:SetAllPoints()
 	back:SetColorTexture(1, 1, 1, 0.08)
 	self.bar = bar
-	self.slots = rows(panel, SLOTS, 0, SLOTS_Y, LEFT - 10, 240)
+	self.slots = Window.ItemRows(panel, SLOTS, 0, SLOTS_Y, WIDTH, ROW, NAME)
 	for _, row in ipairs(self.slots) do
-		addEnchantMark(row, ROW + 244)
+		addEnchantMark(row)
+		row.gear = {}
+		row.moreGear = Window.Text(row, "GameFontDisableSmall")
+		row.moreGear:SetPoint("LEFT", GEAR + GEARS * GEAR_SIZE + 2, 0)
 	end
 	self.whole = Window.Button(panel, 110, "Whole list", function()
 		Window.tabs.bis:OpenOwn(Me.ownId)
 	end)
-	self.bisText = Window.Text(panel, "GameFontDisable", LEFT - 10)
+	self.bisText = Window.Text(panel, "GameFontDisable", WIDTH)
 	self.bisText:SetPoint("TOPLEFT", 0, -70)
 	self.bisText:SetWordWrap(true)
 	self.more = Window.Text(panel, "GameFontDisableSmall")
-	self.more:SetPoint("TOPRIGHT", panel, "TOPLEFT", LEFT - 10, -32)
-
-	heading(panel, "EPGP", RIGHT, -2)
-	self.standing = {}
-	for i, label in ipairs({ "EP", "GP", "PR" }) do
-		local x = RIGHT + (i - 1) * 90
-		local head = Window.Text(panel, "GameFontDisableSmall")
-		head:SetPoint("TOPLEFT", x, -24)
-		head:SetText(label)
-		local value = Window.Text(panel, "GameFontHighlight")
-		value:SetPoint("TOPLEFT", x, -44)
-		self.standing[i] = { head = head, value = value }
-	end
-	local rule = panel:CreateTexture(nil, "ARTWORK")
-	rule:SetPoint("TOPLEFT", RIGHT, -39)
-	rule:SetSize(270, 1)
-	rule:SetColorTexture(1, 0.82, 0, 0.2)
-	self.standingRule = rule
-	self.standingText = Window.Text(panel, "GameFontDisable", 510)
-	self.standingText:SetPoint("TOPLEFT", RIGHT, -24)
-
-	heading(panel, "My recent loot", RIGHT, -78)
-	self.loot = rows(panel, LOOT, RIGHT, -100, 510, 260)
-	self.lootText = Window.Text(panel, "GameFontDisable")
-	self.lootText:SetPoint("TOPLEFT", RIGHT, -102)
-
-	heading(panel, "Your character on the website", RIGHT, -336)
-	self.saved = Window.Text(panel, "GameFontHighlightSmall", 510)
-	self.saved:SetPoint("TOPLEFT", RIGHT, -356)
-	self.saved:SetWordWrap(true)
-	Window.Button(panel, 110, "Save now", function()
-		SlashCmdList.SOTCHARSYNC("export")
-		Window:Refresh()
-	end):SetPoint("TOPLEFT", RIGHT, -412)
+	self.more:SetPoint("TOPRIGHT", 0, -34)
 end
 
 function Me:RefreshBis()
@@ -202,7 +171,7 @@ function Me:RefreshBis()
 			or "No BiS lists from the website yet.")
 		return
 	end
-	local have = 0
+	local have, gear = 0, SoT.own:Gear()
 	for i, item in ipairs(list.items) do
 		local status = item.status or Bis:Mine(item.id)
 		if status == "has" then
@@ -211,9 +180,10 @@ function Me:RefreshBis()
 		local row = self.slots[i]
 		if row then
 			Window.FillItem(row, item)
+			fillGear(row, gear[(item.key or ""):match("^%a*")], item.id)
 			local mark = Window.EnchantMark(item)
-			row.enchant.text:SetText(mark)
-			row.enchant:SetShown(mark ~= "")
+			row.enchant.text:SetText(mark .. (mark ~= "" and " " or "") .. (item.enchant or ""))
+			row.enchant:SetShown((item.enchant or "") ~= "")
 			row.side:SetText(status == "has" and Window.HasText(item.id) or status == "token" and "|cffff9919token won|r"
 				or Window.From(item))
 		end
@@ -233,38 +203,5 @@ function Me:Refresh()
 	local _, class = UnitClass("player")
 	self.name:SetText(Bis.ClassColor(not SoT.raid.IsSecret(class) and class or nil) .. name .. "|r")
 
-	local epgp = Window.Web("myEpgp")
-	local s = epgp and epgp[name]
-	s = type(s) == "table" and s or nil
-	local amounts = s and { amount("%d", s.ep or 0, EP_COLOR), amount("%d", s.gp or 0, GP_COLOR), amount("%.2f", s.pr, PR_COLOR) }
-	for column, cell in ipairs(self.standing) do
-		cell.head:SetShown(s ~= nil)
-		cell.value:SetShown(s ~= nil)
-		cell.value:SetText(amounts and amounts[column] or "")
-	end
-	self.standingRule:SetShown(s ~= nil)
-	self.standingText:SetText(s and "" or epgp and "Link this character to your account on the website." or "Not from the website yet.")
-
 	self:RefreshBis()
-
-	local loot = Window.Web("myLoot")
-	self.lootText:SetText(loot and "No loot yet." or "Not from the website yet.")
-	loot = loot or {}
-	for i, row in ipairs(self.loot) do
-		local item = loot[i]
-		if item then
-			Window.FillItem(row, item)
-			row.side:SetText((item.at and date("%d.%m.%Y", item.at) or "") .. (item.character ~= name and item.character
-				and ("  " .. item.character) or ""))
-		else
-			row.item = nil
-			row:Hide()
-		end
-	end
-	self.lootText:SetShown(#loot == 0)
-
-	local saved = SoTDB.chars and SoTDB.chars.characters and SoTDB.chars.characters[name]
-	self.saved:SetText(saved and ("Saved " .. Window.Ago(saved.updatedAt)
-		.. ". The game writes it out at logout or /reload, then SoT Companion uploads it.")
-		or "Not saved yet. Only characters in the guild are.")
 end
