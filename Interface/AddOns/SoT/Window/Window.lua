@@ -155,11 +155,57 @@ local function showTooltip(row)
 	if #alts > MAX_ALTS then
 		GameTooltip:AddLine("+" .. (#alts - MAX_ALTS) .. " more", 0.53, 0.53, 0.53)
 	end
+	if #SoT.own:Places(nil, item.id) > 0 then
+		GameTooltip:AddLine("Right-click: add it to your list", 0.53, 0.53, 0.53)
+	end
 	GameTooltip:Show()
 end
 
+-- Right-click on an item: which own list it goes on, and what it replaces there.
+local function showMenu(owner, item)
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then
+		return
+	end
+	local Own = SoT.own
+	GameTooltip:Hide()
+	local function add(uid, key)
+		local added, list = Own:Add(uid, item.id, key)
+		if added then
+			SoT.Print(Window.ItemName(item) .. " is on " .. Own:Get(list).name .. " now.")
+		else
+			SoT.Print(list) -- why not
+		end
+		Window:Refresh()
+	end
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:CreateTitle(Window.ItemName(item))
+		local lists = Own:Lists()
+		if #Own:Places(nil, item.id) == 0 then
+			root:CreateButton("Can't be worn in a BiS slot", function() end):SetEnabled(false)
+			return
+		end
+		for _, list in ipairs(lists) do
+			local label = "Add to " .. list.name
+			local places, there = Own:Places(list.uid, item.id)
+			if there then
+				root:CreateButton("Already on " .. list.name, function() end):SetEnabled(false)
+			end
+			for _, place in ipairs(places) do
+				root:CreateButton(label .. (place.replaces and " |cff888888instead of|r " .. Window.ItemName(place.replaces) or ""), function()
+					add(list.uid, place.key)
+				end)
+			end
+		end
+		if #lists < Own.MAX then
+			root:CreateButton("Add to a new list", function()
+				add(nil)
+			end)
+		end
+	end)
+end
+
 -- A row that is an item: row.item = { id, name, ... }. Hover: its tooltip,
--- shift-click: its link. `iconX`: where the icon goes; row.name is the
+-- shift-click: its link, right-click: onto an own list. `iconX`: where the icon goes; row.name is the
 -- caller's font string.
 function Window.ItemRow(parent, width, height, iconX)
 	local row = CreateFrame("Button", nil, parent)
@@ -172,8 +218,13 @@ function Window.ItemRow(parent, width, height, iconX)
 	row:SetScript("OnLeave", function()
 		GameTooltip:Hide()
 	end)
-	row:SetScript("OnClick", function(self)
-		if self.item and self.item.id and IsModifiedClick("CHATLINK") then
+	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	row:SetScript("OnClick", function(self, button)
+		if button == "RightButton" then
+			if self.item and self.item.id then
+				showMenu(self, self.item)
+			end
+		elseif self.item and self.item.id and IsModifiedClick("CHATLINK") then
 			insertLink(self.item.id)
 		elseif self.onPick then
 			self.onPick(self)

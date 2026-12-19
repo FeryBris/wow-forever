@@ -403,6 +403,30 @@ function Own.Unknown(id)
 	return "No item has ID " .. id .. ". Use the tooltip's \"ID\", not its \"Icon ID\"."
 end
 
+-- Where the item would go on an own list: { { key, replaces = the item there
+-- now, if any } }, of two slots the empty one, both when neither is. Empty:
+-- it can't be worn. The second value: it is on the list already.
+function Own:Places(uid, id)
+	local itemID, _, _, equipLoc = C_Item.GetItemInfoInstant(id)
+	local now, out = {}, {}
+	for _, row in ipairs(self:Slots(uid)) do
+		now[row.key] = row.id and row or nil
+	end
+	local fits = itemID and FITS[equipLoc] or {}
+	for _, key in ipairs(fits) do
+		if now[key] and now[key].id == itemID then
+			return out, true
+		end
+	end
+	for _, key in ipairs(fits) do
+		if not now[key] and not (equipLoc == "INVTYPE_2HWEAPON" and key == "offHand") then
+			return { { key = key } }, false
+		end
+		out[#out + 1] = { key = key, replaces = now[key] }
+	end
+	return out, false
+end
+
 -- Puts the item in its slot: `picked` when it fits there, else its usual one
 -- (of two, the empty one). No such list (the player has none): into a new one.
 -- Returns the slot's key and the list's uid, or nil and why not.

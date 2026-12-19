@@ -260,7 +260,7 @@ assert(T.rows[1].name.text == "|cffa335eeClient Ring|r" and T.rows[1].source.tex
 assert(T.rows[1].status.text:find("In bank") and T.rows[2].status.text:find("Need"))   -- 5 is in the bags
 assert(T.rows[2].source.text == "Vendor" and asked[1] == 6)
 T.rows[2].scripts.OnEnter(T.rows[2])
-assert(table.concat(GameTooltip.lines, "|") == "From: Vendor|Token: Tok|Enchant: Ench")
+assert(table.concat(GameTooltip.lines, "|") == "From: Vendor|Token: Tok|Enchant: Ench|Right-click: add it to your list")
 T.rows[1].scripts.OnClick(T.rows[1]); assert(linked == "|Hitem:5|h")
 SoT.commands.bis("hun")
 assert(T.list.class == "Hunter" and not T.rows[2].visible and T.rows[1].status.text == "")
@@ -297,7 +297,7 @@ T.sourceButtons[2].scripts.OnClick()
 assert(T.list == SoT_WebData.wowheadLists[2] and not T.header.text:find("your list"))
 assert(T.rows[1].enchant.text == "" and T.rows[1].moreAlts.text == "+4" and #T.rows[1].alts == 20 and T.rows[1].alts[20].item.id == 120 and not T.rows[2].visible)
 GameTooltip.lines = {}; T.rows[1].scripts.OnEnter(T.rows[1])
-assert(#GameTooltip.lines == 27 and GameTooltip.lines[4]:find("Alt 1|r.*Good.*Boss") and GameTooltip.lines[27]:find("Alt 24"), table.concat(GameTooltip.lines, "~"))
+assert(#GameTooltip.lines == 28 and GameTooltip.lines[4]:find("Alt 1|r.*Good.*Boss") and GameTooltip.lines[27]:find("Alt 24"), table.concat(GameTooltip.lines, "~"))
 GameTooltip.lines = {}; T.rows[1].alts[2].scripts.OnEnter(T.rows[1].alts[2])
 assert(table.concat(GameTooltip.lines, "~") == "From: Boss~Wowhead: Good")
 for i = 1, 3 do many[#many] = nil end; W:Refresh()
@@ -353,6 +353,27 @@ local fury = open()
 local slots, filled = Own:Slots(fury); assert(filled == 2 and slots[1].id == 6 and slots[11].id == 5 and not slots[12].id)
 assert(tip(6)[1] == "On your lists My list, Fury: you need it", tip(6)[1])
 T:SetSource("wowheadLists"); T.list.items[1].key = "ring"; T:Refresh(); T.copy.scripts.OnClick(); assert(T.header.text:find("^Fury %(Wowhead%)") and #Own:Lists() == 3)
+-- right-click: a line a list, what it replaces, a new one
+local menu
+MenuUtil = { CreateContextMenu = function(_, fill)
+  menu = {}
+  local root = { CreateTitle = function(_, t) menu.title = t end, CreateButton = function(_, t, f)
+    local b = { text = t, click = f, on = true, SetEnabled = function(self, v) self.on = v end }; menu[#menu + 1] = b; return b end }
+  fill(nil, root) end }
+local function right(id) local r = T.rows[1]; r.item = { id = id, name = "Thing" }; r.scripts.OnClick(r, "RightButton") local t = {} for i, b in ipairs(menu) do t[i] = (b.on and "" or "-") .. b.text end return table.concat(t, "~") end
+local count = #Own:Lists(); assert(count == 3)
+local texts = right(6); assert(menu.title:find("Thing") and texts == "-Already on My list~-Already on Fury~Add to Fury (Wowhead)~Add to a new list", texts)
+menu[3].click(); assert(select(2, Own:Slots(Own:Lists()[3].uid)) == 2 and said[#said]:find("is on Fury %(Wowhead%) now"))
+menu[4].click(); assert(#Own:Lists() == 4 and Own:Lists()[4].name == "My list 2" and Own:Slots(Own:Lists()[4].uid)[1].id == 6)
+Own:Delete(Own:Lists()[4].uid)
+assert(right(999) == "-Can't be worn in a BiS slot")
+LOCS[20] = "INVTYPE_HEAD"; texts = right(20); assert(texts:find("^Add to My list |cff888888instead of|r .*Helm"), texts)
+LOCS[21], LOCS[22] = "INVTYPE_FINGER", "INVTYPE_FINGER"
+right(21); assert(#menu == 5, #menu)                 -- My list has two rings on: either can go
+local third = Own:Create("Rings", { ring1 = { id = 5, name = "R" } }); right(21)
+menu[5].click(); local s3 = Own:Slots(third); assert(s3[11].id == 5 and s3[12].id == 21)  -- the empty one
+right(22); assert(#menu == 7); menu[6].click(); assert(Own:Slots(third)[12].id == 22)
+Own:Delete(third); SoTDB.ownLists["Me Self"][third] = nil; T:Refresh()
 -- rename: Enter saves, Esc doesn't; a name has no "|"
 T:PickOwn(fury); T.rename.scripts.OnClick(); assert(T.nameBox.visible and not T.header.visible and T.nameBox.text == "Fury")
 T.nameBox.text = "x"; T.nameBox.scripts.OnEscapePressed(); assert(T.header.visible and T.header.text:find("^Fury"))
