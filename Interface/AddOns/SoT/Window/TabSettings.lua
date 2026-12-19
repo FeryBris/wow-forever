@@ -1,5 +1,5 @@
--- Settings a member may want, as checkboxes; what they do: Help.lua. The raid recording's are in
--- the council window (SoT_EPGP\TabSettings.lua).
+-- Settings a member may want: checkboxes, what each does below it. The raid
+-- recording's are in the council window (SoT_EPGP\TabSettings.lua).
 
 local _, SoT = ...
 local Window = SoT.window
@@ -7,9 +7,15 @@ local Window = SoT.window
 local Settings = { title = "Settings" }
 Window.tabs.settings = Settings
 
+local ROW = 52
+
 local OPTIONS = {
 	{
 		label = "Minimap icon",
+		hint = function()
+			return "A click opens this window" .. (SoT.OpenWindow and "" or ", a right-click the settings")
+				.. ". Drag it around the minimap. If you hid it, /sot minimap brings it back."
+		end,
 		get = function()
 			return SoT.minimap:Shown()
 		end,
@@ -19,6 +25,9 @@ local OPTIONS = {
 	},
 	{
 		label = "BiS lists on item tooltips",
+		hint = function()
+			return "Every item's tooltip says whether it's on your BiS list, and for which specs it's BiS."
+		end,
 		get = function()
 			return SoT.bis:Enabled()
 		end,
@@ -36,13 +45,16 @@ function Settings:Create(panel)
 	for i, option in ipairs(OPTIONS) do
 		local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
 		check:SetSize(26, 26)
-		check:SetPoint("TOPLEFT", 0, -(i - 1) * 32)
+		check:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
 		check:SetScript("OnClick", function(self)
 			option.set(self:GetChecked() and true or false)
 		end)
 		local label = Window.Text(panel, "GameFontNormal")
-		label:SetPoint("TOPLEFT", 32, -(i - 1) * 32 - 5)
+		label:SetPoint("TOPLEFT", 32, -(i - 1) * ROW - 6)
 		label:SetText(option.label)
+		local hint = Window.Text(panel, "GameFontHighlightSmall")
+		hint:SetPoint("TOPLEFT", 32, -(i - 1) * ROW - 25)
+		hint:SetText(option.hint())
 		self.checks[i] = check
 	end
 	local version = Window.Text(panel, "GameFontDisableSmall")

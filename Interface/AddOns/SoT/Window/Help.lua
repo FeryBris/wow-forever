@@ -1,5 +1,6 @@
 -- The Help tab: sections on the left, the open one's text on the right. Every
--- explanation and command is here, not on the tabs (owner, 2026-12-19).
+-- explanation and command is here, not on the tabs; only a setting's is under
+-- the setting (owner, 2026-12-19).
 -- Each window's help is only about that window (owner, 2026-12-19): the council's
 -- is SoT_EPGP\TabHelp.lua, on the same page. In Czech: HelpCs.lua, with the same
 -- sections and lines.
@@ -232,12 +233,6 @@ local function sections()
 			"To add an item, type its name or ID in the box, shift-click it, or drag it there. Names find items that are on the other lists. Click a slot first to choose which one it goes to.",
 			"Rename: type the name, Enter saves it, Esc leaves it as it was. Delete asks for a second click.",
 			"Your lists are saved for the website too, where the council sees them.",
-		} },
-		{ title = "Settings", lines = {
-			{ head = "Minimap icon" },
-			"A click opens this window" .. (SoT.OpenWindow and "" or ", a right-click the settings") .. ". Drag it around the minimap. If you hid it, /sot minimap brings it back.",
-			{ head = "BiS lists on item tooltips" },
-			"Every item's tooltip says whether it's on your BiS list, and for which specs it's BiS.",
 		} },
 		{ title = "Commands", lines = commands },
 	}

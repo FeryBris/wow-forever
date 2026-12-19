@@ -3,7 +3,7 @@
 ## Notes: SoT for the guild master: exports the guild (roster, ranks, event log) and the gear of members near you for SoT Companion. /sot export, /sot inspect
 ## Author: FeryWork
 ## IconTexture: Interface\AddOns\SoT\Media\Logo
-## Version: 1.2.0
+## Version: 1.2.1
 ## Dependencies: SoT
 ## OptionalDeps: SoTGuildSync
 ## SavedVariables: SoT_GuildDB

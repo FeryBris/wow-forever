@@ -18,7 +18,7 @@ _G.SoT = SoT
 
 -- Hardcoded, not read from the TOC: the client caches TOC metadata until a
 -- full restart, so after /reload it would report a stale version.
-SoT.VERSION = "1.25.0"
+SoT.VERSION = "1.25.1"
 
 -- The parts see the shared helpers (EncodeJSON...) through their namespace.
 local shared = { __index = SoT }

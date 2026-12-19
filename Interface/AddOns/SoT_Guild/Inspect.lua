@@ -326,6 +326,7 @@ end)
 SoT.councilOptions = SoT.councilOptions or {}
 table.insert(SoT.councilOptions, {
 	label = "Read the gear of guild members near you",
+	hint = "So the website knows the gear of members without SoT. Never runs in combat, and a member's own data always wins.",
 	get = Enabled,
 	set = function(on)
 		SoTDB.chars = SoTDB.chars or {}

@@ -8,7 +8,7 @@ ns.EncodeJSON = SoT.EncodeJSON
 
 -- Hardcoded, not read from the TOC: the client caches TOC metadata until a
 -- full restart, so after /reload it would report a stale version.
-ns.VERSION = "1.2.0"
+ns.VERSION = "1.2.1"
 
 local PREFIX = "|cff69ccf0SoT Guild|r: "
 

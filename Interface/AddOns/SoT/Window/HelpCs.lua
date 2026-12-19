@@ -67,12 +67,6 @@ function Window.HelpCs()
 			"Rename: napiš název, Enter ho uloží, Esc nechá původní. Delete chce druhé kliknutí.",
 			"Tvoje listy se ukládají i pro web, kde je vidí rada.",
 		} },
-		{ title = "Settings", lines = {
-			{ head = "Minimap icon" },
-			"Kliknutí otevře tohle okno" .. (SoT.OpenWindow and "" or ", pravé tlačítko nastavení") .. ". Ikonu můžeš kolem minimapy přetáhnout. Když ji schováš, vrátí ji /sot minimap.",
-			{ head = "BiS lists on item tooltips" },
-			"Tooltip každého itemu řekne, jestli je na tvém BiS listu a pro které specy je BiS.",
-		} },
 		{ title = "Příkazy", lines = commands },
 	}
 end

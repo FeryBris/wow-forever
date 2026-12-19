@@ -50,12 +50,6 @@ function ns.HelpCs()
 			"Každá změna EP a GP, nejnovější nahoře: kdo, kolik, proč a od koho.",
 			"Nic se tu nikdy nemaže. Undo selected zapíše nový řádek, který ten původní vrátí zpátky.",
 		} },
-		{ title = "Settings", lines = {
-			{ head = "Raid recording" },
-			"Nejnižší kvalita lootu, která se nahrává, a které raid skupiny jsou lavička. Jen pro tebe, ostatním officerům se to neposílá.",
-			{ head = "EPGP settings" },
-			"Základní GP, minimální EP, decay, EP za bosse, podíl lavičky, ceny jednotlivých itemů a kam se změny oznamují. Měnit je můžou jen officeři; hodnoty se pošlou všem officerům, oznamování má každý vlastní.",
-		} },
 		{ title = "Příkazy", lines = {
 			{ head = "Okna" },
 			{ "/sot", "Tohle okno, na záložce, kterou jsi měl naposledy." },
@@ -102,9 +96,6 @@ function ns.HelpCs()
 		}) do
 			table.insert(commands, #commands - 1, line)
 		end
-		local settings = all[#all - 1].lines
-		settings[#settings + 1] = { head = "Guild" }
-		settings[#settings + 1] = "Čtení gearu členů guildy poblízku: web tak zná i gear těch, kdo SoT nemají. Nikdy neběží v combatu a vlastní data člena mají vždy přednost."
 	end
 	return all
 end

@@ -1,6 +1,6 @@
 -- Help tab: what the council's tabs do, and every command. The page itself is
 -- SoT's (Window\Help.lua); a section: { title, lines }. In Czech:
--- TabHelpCs.lua, change both.
+-- TabHelpCs.lua, change both. A setting's explanation is under the setting.
 
 local _, ns = ...
 local SoT = _G.SoT
@@ -55,12 +55,6 @@ local function sections()
 			"Every change of EP and GP, newest first: who, how much, why and by whom.",
 			"Nothing is ever deleted here. Undo selected writes a new row that takes the old one back.",
 		} },
-		{ title = "Settings", lines = {
-			{ head = "Raid recording" },
-			"The lowest quality of loot that is recorded, and which raid groups are the bench. Only for you, not sent to other officers.",
-			{ head = "EPGP settings" },
-			"Base GP, minimum EP, decay, EP per boss, the bench's share, prices of single items, and where changes are announced. Only officers can change them; the values go to every officer, the announcements are your own.",
-		} },
 		{ title = "Commands", lines = {
 			{ head = "Windows" },
 			{ "/sot", "This window, on the tab you had last." },
@@ -107,9 +101,6 @@ local function sections()
 		}) do
 			table.insert(commands, #commands - 1, line)
 		end
-		local settings = all[#all - 1].lines
-		settings[#settings + 1] = { head = "Guild" }
-		settings[#settings + 1] = "Reading the gear of guild members near you lets the website know the gear of members without SoT. It never runs in combat, and a member's own data always wins."
 	end
 	return all
 end
