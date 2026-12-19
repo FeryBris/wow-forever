@@ -9,7 +9,7 @@ Window.tabs.me = Me
 
 local LEFT, RIGHT = 520, 540 -- the left column's width; where the right one starts
 local ROW = 22
-local PICK = 200 -- the list button
+local PICK = 200 -- the list dropdown
 local SLOTS_Y = -68 -- where the items start
 local SLOTS, LOOT = 17, 10 -- the longest list has 17 items
 
@@ -83,13 +83,23 @@ local function rows(panel, count, x, y, width, nameWidth)
 	return out
 end
 
+-- The dropdown's lists: the guild's and the own ones.
+local function listMenu(root)
+	for _, kind in ipairs(Me.lists or {}) do
+		root:CreateRadio(kind.label, function()
+			return kind.key == Me.openKey
+		end, function()
+			SoTDB.meList = kind.key
+			Window:Refresh()
+		end)
+	end
+end
+
 function Me:Create(panel)
 	self.name = Window.Text(panel, "GameFontNormalLarge")
 	self.name:SetPoint("TOPLEFT", 0, -2)
 	-- Which list: the guild's, or one of the own ones.
-	self.pick = Window.Button(panel, PICK, nil, function(button)
-		Me:ListMenu(button)
-	end)
+	self.pick = Window.Dropdown(panel, PICK, listMenu)
 	self.pick:SetPoint("TOPRIGHT", panel, "TOPLEFT", LEFT - 10, 2)
 
 	self.bisTitle = heading(panel, "", 0, -30)
@@ -149,23 +159,6 @@ function Me:Create(panel)
 	end):SetPoint("TOPLEFT", RIGHT, -412)
 end
 
--- The list button's menu: the guild's list and the own ones.
-function Me:ListMenu(button)
-	if not (MenuUtil and MenuUtil.CreateContextMenu) then
-		return
-	end
-	MenuUtil.CreateContextMenu(button, function(_, root)
-		for _, kind in ipairs(Me.lists) do
-			root:CreateRadio(kind.label, function()
-				return kind.key == Me.openKey
-			end, function()
-				SoTDB.meList = kind.key
-				Window:Refresh()
-			end)
-		end
-	end)
-end
-
 function Me:RefreshBis()
 	-- The guild's list and the own ones that have an item, a tab each;
 	-- SoTDB.meList: the last one picked ("main" or an own list's uid). An own
@@ -192,7 +185,7 @@ function Me:RefreshBis()
 	self.ownId = list and list.uid
 	self.lists, self.openKey = lists, open and open.key
 	self.pick:SetShown(#lists > 1)
-	self.pick:SetText(open and SoT.own.Short(open.label, 20) .. Window.ARROW or "")
+	self.pick:OverrideText(open and open.label or "")
 	self.whole:ClearAllPoints()
 	self.whole:SetPoint("TOPLEFT", 0, SLOTS_Y - math.min(list and #list.items or 1, SLOTS) * ROW - 8)
 	for _, row in ipairs(self.slots) do

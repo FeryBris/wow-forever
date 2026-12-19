@@ -302,20 +302,14 @@ function Tab:SetPhase(phase)
 	self:Refresh()
 end
 
--- The phase button's list.
-function Tab:PhaseMenu(button)
-	if not (MenuUtil and MenuUtil.CreateContextMenu) then
-		return
+local function phaseMenu(root)
+	for _, phase in ipairs(phasesOf(Tab.list)) do
+		root:CreateRadio(phaseLabel(phase), function()
+			return Tab.list ~= nil and (Tab.list.phase or 0) == phase
+		end, function()
+			Tab:SetPhase(phase)
+		end)
 	end
-	MenuUtil.CreateContextMenu(button, function(_, root)
-		for _, phase in ipairs(phasesOf(Tab.list)) do
-			root:CreateRadio(phaseLabel(phase), function()
-				return (Tab.list.phase or 0) == phase
-			end, function()
-				Tab:SetPhase(phase)
-			end)
-		end
-	end)
 end
 
 function Tab:Select(list)
@@ -508,7 +502,7 @@ function Tab:Refresh()
 	local list = self.list
 	self.copy:SetShown(list ~= nil and Bis.ClassFile(list.class) == Bis.PlayerClass())
 	self.phase:SetShown(list ~= nil and GUIDES[self.source] ~= nil)
-	self.phase:SetText(list and phaseLabel(list.phase or 0) .. Window.ARROW or "")
+	self.phase:OverrideText(list and phaseLabel(list.phase or 0) or "")
 	local mine = list and isMine(list)
 	-- Every guild list of the class (a second spec's) says what the character has.
 	local own = list and self.source == "bisLists" and Bis.ClassFile(list.class) == Bis.PlayerClass()
@@ -734,10 +728,8 @@ function Tab:Create(panel)
 		Tab:PickOwn(uid)
 	end)
 	self.copy:SetPoint("TOPRIGHT", 0, 3)
-	self.phase = Window.Button(panel, 110, nil, function(button)
-		Tab:PhaseMenu(button)
-	end)
-	self.phase:SetPoint("TOPRIGHT", -114, 3)
+	self.phase = Window.Dropdown(panel, 120, phaseMenu)
+	self.phase:SetPoint("TOPRIGHT", -118, 4)
 	self:CreateOwnTools(panel)
 	self:CreateEntry(panel)
 	self.empty = Window.Text(panel)

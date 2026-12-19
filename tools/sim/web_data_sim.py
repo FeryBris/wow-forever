@@ -175,6 +175,9 @@ L.execute(r'''
 shown = {}
 local M = {}
 function M:SetText(t) self.text = t end
+function M:OverrideText(t) self.text = t end
+-- a dropdown: fills at once, then at every Open(), which returns its radios
+function M:SetupMenu(f) self.Open = function(d) local out = {} f(d, { SetMinimumWidth = function() end, CreateRadio = function(_, t, on, pick) out[#out + 1] = { t = t, on = on(), pick = pick } end }) return out end self:Open() end
 function M:SetChecked(v) self.checked = v end
 function M:GetText() return self.text end
 function M:HasFocus() return true end
@@ -330,13 +333,12 @@ assert(table.concat(GameTooltip.lines, "~") == "From: Boss~Rank: Good~Click: how
 for i = 1, 3 do many[#many] = nil end; W:Refresh()
 assert(T.rows[1].alts[21].visible and T.rows[1].moreAlts.text == "")
 -- the phase: a menu of what the spec has, kept for the next source
-local radios; MenuUtil = { CreateContextMenu = function(_, fill) radios = {}; fill(nil, { CreateRadio = function(_, t, on, pick) radios[#radios + 1] = { t = t, on = on(), pick = pick } end }) end }
-assert(T.phase.visible and T.phase.text:find("^Phase 1 ")); T.phase.scripts.OnClick(T.phase)
+assert(T.phase.visible and T.phase.text == "Phase 1"); local radios = T.phase:Open()
 assert(#radios == 2 and radios[1].t == "Phase 1" and radios[1].on and radios[2].t == "Pre-raid" and not radios[2].on)
 radios[2].pick(); assert(T.list == SoT_WebData.guideLists[3] and T.phase.text:find("^Pre%-raid") and T.rows[1].item.name == "Axe" and #T.listButtons == 2)
 assert(SoTDB.bisPhase == 0); radios[1].pick(); assert(SoTDB.bisPhase == nil and T.list == SoT_WebData.guideLists[2])
 SoTDB.bisPhase = 1; T.sourceButtons[4].scripts.OnClick(); assert(T.list == SoT_WebData.guideLists[4] and T.phase.text:find("^Pre%-raid"))  -- no Phase 1 there
-T.sourceButtons[3].scripts.OnClick(); assert(T.empty.visible and T.empty.text:find("ForeverBiS.net") and not T.phase.visible); SoTDB.bisPhase = nil; MenuUtil = nil
+T.sourceButtons[3].scripts.OnClick(); assert(T.empty.visible and T.empty.text:find("ForeverBiS.net") and not T.phase.visible); SoTDB.bisPhase = nil
 T:OpenOwn(); assert(not T.rows[1].alts[1].visible); assert(T.source == "bisLists" and T.list.spec == "Fury" and T.header.text:find("your list"))
 -- Mine: empty, filled by name, ID, link and drag; the newer edit wins
 local Own = SoT.own
@@ -377,10 +379,9 @@ SoT_WebData.myOwnLists = { ["Me Self"] = { { uid = open(), name = "My list", mad
 T:Refresh(); assert(T.rows[16].item.id == 8 and T.rows[16].status.text:find("Token") and T.rows[1].item.id == 6)
 Own:Set(open(), "offHand"); assert(not Own:Slots(open())[16].id)                                                        -- after the website's, its clock ahead
 -- My character goes by it, with the way back to the guild's
-SoT.commands.me(); assert(Me.ownId == open() and Me.bisTitle.text == "BiS - My list: 2 of 3" and Me.pick.visible and Me.pick.text:find("^My list "), Me.bisTitle.text)
-local picks; local function openMenu() picks = {}; local keep = MenuUtil; MenuUtil = { CreateContextMenu = function(_, fill) fill(nil, { CreateRadio = function(_, t, on, pick) picks[#picks + 1] = { t = t, on = on(), pick = pick } end }) end }; Me.pick.scripts.OnClick(Me.pick); MenuUtil = keep end
-openMenu(); assert(#picks == 2 and picks[1].t == "Guild" and not picks[1].on and picks[2].t == "My list" and picks[2].on)
-picks[1].pick(); assert(not Me.ownId and Me.bisTitle.text:find("Fury") and Me.pick.text:find("^Guild "))
+SoT.commands.me(); assert(Me.ownId == open() and Me.bisTitle.text == "BiS - My list: 2 of 3" and Me.pick.visible and Me.pick.text == "My list", Me.bisTitle.text)
+local picks = Me.pick:Open(); assert(#picks == 2 and picks[1].t == "Guild" and not picks[1].on and picks[2].t == "My list" and picks[2].on)
+picks[1].pick(); assert(not Me.ownId and Me.bisTitle.text:find("Fury") and Me.pick.text == "Guild")
 picks[2].pick(); assert(Me.ownId); Me.whole.scripts.OnClick(); assert(W.current == "bis" and T.source == "mine"); W:Show("me")
 assert(W.buttons.me.active and not W.buttons.bis.active)
 -- copying makes another list

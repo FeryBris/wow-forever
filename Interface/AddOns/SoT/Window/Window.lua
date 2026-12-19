@@ -17,8 +17,6 @@ SoT.window = Window
 
 Window.WIDTH = 1080
 Window.HEIGHT = 600
--- After the label of a button that opens a list to pick from.
-Window.ARROW = " |TInterface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up:16:16:0:0:32:32:6:26:6:26|t"
 Window.PAD = 14
 local TAB_ORDER = { "me", "bis", "raids", "settings" }
 
@@ -75,6 +73,18 @@ function Window.Button(parent, width, label, onClick)
 		b:SetScript("OnClick", onClick)
 	end
 	return b
+end
+
+-- The game's own dropdown. fill(root) says what's in it, at every opening (and
+-- once here); d:OverrideText(text): what it shows closed.
+function Window.Dropdown(parent, width, fill)
+	local d = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+	d:SetWidth(width)
+	d:SetupMenu(function(_, root)
+		root:SetMinimumWidth(width)
+		fill(root)
+	end)
+	return d
 end
 
 -- A flat tab: the label, a gold line under the open one. b:SetActive(open).
