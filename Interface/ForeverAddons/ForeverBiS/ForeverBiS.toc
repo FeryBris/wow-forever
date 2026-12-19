@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Forever BiS
+## Notes: Phase 1 BiS info v tooltipe itemov + okno s BiS listami (/bis)
+## Author: loot council
+## Version: 1.2.1
+## SavedVariables: ForeverBiSDB
+## IconTexture: Interface\Icons\INV_Misc_Book_11
+## AddonCompartmentFunc: ForeverBiS_OnCompartmentClick
+Data.lua
+Core.lua
+Minimap.lua
