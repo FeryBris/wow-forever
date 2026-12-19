@@ -1,5 +1,6 @@
--- The SoT window: tabs Raids | Loot | EPGP | Attendance | Logs (TabRaids.lua,
--- TabLoot.lua, TabEPGP.lua, TabAttendance.lua, TabLogs.lua). /sot, /sotepgp, /sotraid show, SoTEPGP_Open(tab).
+-- The SoT window: tabs Raids | Loot | EPGP | Attendance | Logs | Settings (TabRaids.lua,
+-- TabLoot.lua, TabEPGP.lua, TabAttendance.lua, TabLogs.lua,
+-- TabSettings.lua). /sot, /sotepgp, /sotraid show, SoTEPGP_Open(tab).
 -- The raids come from SoT (Raid\, a dependency), so every tab is always there.
 --
 -- AceGUI-3.0 (Frame, TabGroup) and lib-st come with RCLootCouncil. Each tab
@@ -17,8 +18,8 @@ ns.Window = Window
 Window.WIDTH = 1100
 Window.HEIGHT = 600
 
-local TAB_ORDER = { "raids", "loot", "epgp", "attendance", "logs" }
-local TAB_TITLES = { raids = "Raids", loot = "Loot", epgp = "EPGP", attendance = "Attendance", logs = "Logs" }
+local TAB_ORDER = { "raids", "loot", "epgp", "attendance", "logs", "settings" }
+local TAB_TITLES = { raids = "Raids", loot = "Loot", epgp = "EPGP", attendance = "Attendance", logs = "Logs", settings = "Settings" }
 -- ns.Tabs[key] = { Holder = fn() -> frame, Refresh = fn(), Status = fn() -> text }
 ns.Tabs = ns.Tabs or {}
 

@@ -1,5 +1,5 @@
--- SoTRaid's settings in the game's options (AddOns > SoT Raid) and
--- /sotraid config. Personal settings, unlike SoTEPGP's officer ones: they
+-- SoTRaid's settings in the game's options (AddOns > SoT); the
+-- council window's Settings tab (TabSettings.lua) reads them here too. Personal settings, unlike SoTEPGP's officer ones: they
 -- stay in this account's SoTDB.raid.settings and aren't sent to anyone.
 -- AceConfig-3.0 comes with RCLootCouncil (an optional dependency, loaded
 -- first); without it the settings are only the /sotraid commands.
@@ -101,17 +101,6 @@ function Options:Init()
 		frame:UnregisterEvent("PLAYER_LOGIN")
 		pcall(dialog.AddToBlizOptions, dialog, "SoT", "SoT")
 	end)
-	self.ready = true
-end
-
--- False if AceConfig (embedded in SoT\Libs) didn't load: the caller says so.
-function Options:Open()
-	local _, dialog = libs()
-	if not self.ready or not dialog then
-		return false
-	end
-	dialog:Open("SoT")
-	return true
 end
 
 Options:Init()

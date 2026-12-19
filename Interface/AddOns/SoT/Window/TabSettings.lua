@@ -1,5 +1,5 @@
--- Settings a member may want, as checkboxes. With SoT_EPGP also a button to the
--- raid recording's own (lowest quality, bench groups; its Raid\Options.lua).
+-- Settings a member may want, as checkboxes. The raid recording's are in
+-- the council window (SoT_EPGP\TabSettings.lua).
 
 local _, SoT = ...
 local Window = SoT.window
@@ -49,11 +49,6 @@ function Settings:Create(panel)
 		hint:SetPoint("TOPLEFT", 32, -(i - 1) * 48 - 22)
 		hint:SetText(option.hint)
 		self.checks[i] = check
-	end
-	if SoT.commands.config then -- the council's, from SoT_EPGP
-		Window.Button(panel, 200, "Raid recording settings", function()
-			SoT.commands.config()
-		end):SetPoint("TOPLEFT", 0, -#OPTIONS * 48 - 8)
 	end
 	local version = Window.Text(panel, "GameFontDisableSmall")
 	version:SetPoint("BOTTOMLEFT", 0, 4)

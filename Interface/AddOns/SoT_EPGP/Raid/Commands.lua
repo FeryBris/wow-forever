@@ -21,7 +21,7 @@ local function help()
 	print("  /sotraid list - recorded raids waiting for SoT Companion")
 	print("  /sotraid invite [all|list] - invite the website's signups for the raid on now or next (all: tentative too)")
 	print("  /sotraid quality 2-5 - lowest item quality recorded (now " .. tostring(SoTDB.raid.settings.minQuality) .. ")")
-	print("  /sotraid config (or /sot config) - settings (also in the game's options, AddOns > SoT)")
+	print("  /sotraid config - settings (the same as /sot config, the council window's Settings tab)")
 	print("  /sotraid debug on|off - log raw event data to SavedVariables")
 end
 
@@ -154,9 +154,7 @@ SlashCmdList.SOTRAID = function(input)
 			ns.Print("quality is 2 (uncommon) to 5 (legendary).")
 		end
 	elseif command == "config" or command == "options" then
-		if not ns.Options:Open() then
-			ns.Print("settings didn't load (AceConfig); use the /sotraid commands.")
-		end
+		SoTEPGP_Open("settings")
 	elseif command == "debug" then
 		SoTDB.raid.settings.debug = rest == "on"
 		ns.Print("debug log %s.", SoTDB.raid.settings.debug and "on" or "off")
@@ -170,5 +168,5 @@ SoT.commands.raid = function(rest)
 end
 
 SoT.commands.config = function()
-	SlashCmdList.SOTRAID("config")
+	SoTEPGP_Open("settings")
 end

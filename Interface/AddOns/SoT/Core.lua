@@ -18,7 +18,7 @@ _G.SoT = SoT
 
 -- Hardcoded, not read from the TOC: the client caches TOC metadata until a
 -- full restart, so after /reload it would report a stale version.
-SoT.VERSION = "1.23.0"
+SoT.VERSION = "1.23.1"
 
 -- The parts see the shared helpers (EncodeJSON...) through their namespace.
 local shared = { __index = SoT }
@@ -81,7 +81,7 @@ SoT.commands = {}
 local function help()
 	print("version " .. SoT.VERSION)
 	if SoT.OpenWindow then
-		print("  /sot - the council's window; /sot raids | loot | epgp | attendance | logs - that tab")
+		print("  /sot - the council's window; /sot raids | loot | epgp | attendance | logs | config - that tab")
 		print("  /sot me - your own window: your character, BiS lists, the guild (EPGP, loot, raids), settings")
 	else
 		print("  /sot - the SoT window: your character, BiS lists, the guild (EPGP, loot, raids), settings")
@@ -89,7 +89,7 @@ local function help()
 	print("  /sot signups | settings - that tab")
 	print("  /sot minimap - the minimap icon on or off")
 	if SoT.commands.raid then
-		print("  /sot raid ... - raid recording (same as /sotraid); /sot config - its settings")
+		print("  /sot raid ... - raid recording (same as /sotraid)")
 	end
 	print("  /sot chars ... - character sync (same as /sotchar)")
 	print("  /sot bis - the guild's BiS lists (also /sotbis, /bis); /sot bis on | off - on item tooltips")
