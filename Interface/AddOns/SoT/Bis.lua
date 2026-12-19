@@ -100,11 +100,32 @@ local INVENTORY = {
 }
 local ENCHANT_LINE = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.ItemEnchantmentPermanent or 15
 
--- The enchant on what is worn in the list's slot: nil - can't tell, "empty" -
+-- itemID -> { bag, slot, link } of what is in the bags; read once a frame.
+local inBags, readAt
+local function bagItems()
+	if inBags and readAt == GetTime() then
+		return inBags
+	end
+	inBags, readAt = {}, GetTime()
+	for bag = 0, NUM_BAG_SLOTS or 4 do
+		for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+			local link = C_Container.GetContainerItemLink(bag, slot)
+			local id = not SoT.raid.IsSecret(link) and link and tonumber(link:match("item:(%d+)"))
+			if id and not inBags[id] then
+				inBags[id] = { bag = bag, slot = slot, link = link }
+			end
+		end
+	end
+	return inBags
+end
+
+-- The enchant of the list's item where the character has it - worn or in the
+-- bags (another spec's gear) - else of what is worn in its slot: nil - can't tell, "empty" -
 -- nothing worn, "none" - not enchanted, "enchanted" and its text if the
 -- tooltip has it ("+8 Agility"). Whether it's the list's own enchant can't be
--- told: the list has names, the game effects.
-function Bis:WornEnchant(slotName)
+-- told: the list has names, the game effects. "bank": it's there, and its link
+-- can't be read from here. The third value: it was found in the bags.
+function Bis:WornEnchant(slotName, itemID)
 	local slot = INVENTORY[slotName]
 	if not slot then
 		return nil
@@ -112,20 +133,35 @@ function Bis:WornEnchant(slotName)
 	local link = GetInventoryItemLink("player", slot)
 	if SoT.raid.IsSecret(link) then
 		return nil
-	elseif not link then
+	end
+	local bagged
+	if itemID and not (link and tonumber(link:match("item:(%d+)")) == itemID) then
+		bagged = bagItems()[itemID]
+		if bagged then
+			link = bagged.link
+		elseif Bis.Owned(itemID) then
+			return "bank"
+		end
+	end
+	if not link then
 		return "empty"
 	end
 	local enchant = tonumber((link:match("item:%d+:(%d*)")))
 	if not enchant or enchant == 0 then
-		return "none"
+		return "none", nil, bagged ~= nil
 	end
-	local ok, data = pcall(C_TooltipInfo.GetInventoryItem, "player", slot)
+	local ok, data
+	if bagged then
+		ok, data = pcall(C_TooltipInfo.GetBagItem, bagged.bag, bagged.slot)
+	else
+		ok, data = pcall(C_TooltipInfo.GetInventoryItem, "player", slot)
+	end
 	for _, line in ipairs(ok and type(data) == "table" and data.lines or {}) do
 		if line.type == ENCHANT_LINE and not SoT.raid.IsSecret(line.leftText) then
-			return "enchanted", line.leftText
+			return "enchanted", line.leftText, bagged ~= nil
 		end
 	end
-	return "enchanted"
+	return "enchanted", nil, bagged ~= nil
 end
 
 function Bis:Enabled()
@@ -143,6 +179,21 @@ local function owned(itemID)
 end
 
 Bis.Owned = owned
+
+-- Where the item is now: "equipped" | "bags" | "bank"; nil: not on this
+-- character (the website can still know it won or wore it).
+function Bis.Where(itemID)
+	for slot = 1, 18 do
+		local link = GetInventoryItemLink("player", slot)
+		if not SoT.raid.IsSecret(link) and link and tonumber(link:match("item:(%d+)")) == itemID then
+			return "equipped"
+		end
+	end
+	if bagItems()[itemID] then
+		return "bags"
+	end
+	return owned(itemID) and "bank" or nil
+end
 
 -- The list the website has this character on; nil: none.
 local function myList()
@@ -180,6 +231,12 @@ function Bis:Mine(itemID)
 		status = "has"
 	end
 	return status, list.spec
+end
+
+-- The same for any list: of one this character isn't on, by what it has now
+-- (worn, bags, bank).
+function Bis:Status(itemID)
+	return self:Mine(itemID) or owned(itemID) and "has" or "missing"
 end
 
 -- { text, r, g, b } for each line; empty when no list has the item.

@@ -23,14 +23,14 @@ local function enchantTooltip(mark)
 	if not item or not item.enchant then
 		return
 	end
-	local state, text = Bis:WornEnchant(item.slot)
+	local state, text, bagged = Bis:WornEnchant(item.slot, item.id)
 	GameTooltip:SetOwner(mark, "ANCHOR_RIGHT")
 	GameTooltip:SetText("Enchant: " .. item.slot)
 	GameTooltip:AddLine("On the list: " .. item.enchant, 0.41, 0.8, 0.94, true)
 	if state == "enchanted" then
-		GameTooltip:AddLine("You have: " .. (text or "an enchant"), 0.12, 1, 0.12, true)
+		GameTooltip:AddLine((bagged and "In your bags: " or "You have: ") .. (text or "an enchant"), 0.12, 1, 0.12, true)
 	else
-		GameTooltip:AddLine(state == "empty" and "Nothing worn in this slot" or "What you wear isn't enchanted", 1, 0.3, 0.3, true)
+		GameTooltip:AddLine(state == "empty" and "Nothing worn in this slot" or bagged and "The one in your bags isn't enchanted" or "What you wear isn't enchanted", 1, 0.3, 0.3, true)
 	end
 	GameTooltip:Show()
 end
@@ -147,7 +147,7 @@ function Me:RefreshBis()
 			local mark = Window.EnchantMark(item)
 			row.enchant.text:SetText(mark)
 			row.enchant:SetShown(mark ~= "")
-			row.side:SetText(status == "has" and Window.CHECK or status == "token" and "|cffff9919token won|r"
+			row.side:SetText(status == "has" and Window.HasText(item.id) or status == "token" and "|cffff9919token won|r"
 				or Window.From(item))
 		end
 	end

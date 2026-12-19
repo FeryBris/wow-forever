@@ -24,11 +24,19 @@ local TAB_ORDER = { "me", "bis", "raids", "settings" }
 Window.CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:16:16|t"
 Window.CROSS = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:16:16|t"
 
--- The list has an enchant for the item: whether what is worn in its slot is
--- enchanted. "" when the list has none or it can't be told.
+local WHERE = { equipped = "Equipped", bags = "In bags", bank = "In bank" }
+
+-- The check, and where the item is.
+function Window.HasText(itemID)
+	return Window.CHECK .. " |cff1eff1e" .. (WHERE[SoT.bis.Where(itemID)] or "Not on you") .. "|r"
+end
+
+-- The list has an enchant for the item: whether the character's copy of it is
+-- enchanted (worn or in the bags), without one what is worn in its slot. ""
+-- when the list has no enchant or it can't be told (in the bank).
 function Window.EnchantMark(item)
-	local state = item.enchant and item.enchant ~= "" and SoT.bis:WornEnchant(item.slot)
-	return state and (state == "enchanted" and Window.CHECK or Window.CROSS) or ""
+	local state = item.enchant and item.enchant ~= "" and SoT.bis:WornEnchant(item.slot, item.id)
+	return state and state ~= "bank" and (state == "enchanted" and Window.CHECK or Window.CROSS) or ""
 end
 
 -- Shared widgets -------------------------------------------------------------

@@ -40,8 +40,8 @@ local COLUMNS = {
 	slot = { 0, 86 },
 	name = { 116, 232 },
 	source = { 356, 250 },
-	enchant = { 614, 176 },
-	status = { 798, 74 },
+	enchant = { 614, 150 },
+	status = { 770, 100 },
 }
 
 local function lists()
@@ -156,10 +156,13 @@ function Tab:Row(i)
 end
 
 local STATUS = {
-	has = Window.CHECK,
 	token = "|cffff9919Token won|r",
 	missing = "|cffffd100Need|r",
 }
+
+local function statusText(status, itemID)
+	return status == "has" and Window.HasText(itemID) or STATUS[status] or ""
+end
 
 function Tab:FillRow(row, item, mine)
 	Window.FillItem(row, item)
@@ -167,7 +170,7 @@ function Tab:FillRow(row, item, mine)
 	row.source:SetText(Window.From(item))
 	local mark = mine and Window.EnchantMark(item) or ""
 	row.enchant:SetText(mark .. (mark ~= "" and " " or "") .. (item.enchant or ""))
-	row.status:SetText(mine and STATUS[Bis:Mine(item.id)] or "")
+	row.status:SetText(mine and statusText(Bis:Status(item.id), item.id) or "")
 	if self.source == "wowheadLists" then
 		row.enchant:SetText(item.rank or "")
 		row.status:SetText(type(item.alts) == "table" and "|cff888888+" .. #item.alts .. " more|r" or "")
@@ -232,7 +235,7 @@ function Tab:RefreshMine()
 		row.key = item.key
 		if item.id then
 			self:FillRow(row, item, true)
-			row.status:SetText(item.status == "token" and "|cffff9919Token|r" or STATUS[item.status])
+			row.status:SetText(item.status == "token" and "|cffff9919Token|r" or statusText(item.status, item.id))
 			have = have + (item.status == "has" and 1 or 0)
 		else
 			row.item = nil
@@ -278,13 +281,19 @@ function Tab:Refresh()
 	self.copy:SetShown(list ~= nil and Bis.ClassFile(list.class) == Bis.PlayerClass())
 	self.copy:SetText(self.copyAsked == list and list and "Replace mine?" or "Copy to Mine")
 	local mine = list and isMine(list)
+	-- Every guild list of the class (a second spec's) says what the character has.
+	local own = list and self.source == "bisLists" and Bis.ClassFile(list.class) == Bis.PlayerClass()
+	local have = 0
+	for _, item in ipairs(own and list.items or {}) do
+		have = have + (Bis:Status(item.id) == "has" and 1 or 0)
+	end
 	self.empty:SetShown(not list)
 	for _, b in ipairs(self.sourceButtons) do
 		b:SetAlpha(b.source == self.source and 1 or 0.6)
 	end
 	self.header:SetText(list and string.format("%s%s%s%s - %s|r%s", Bis.ClassIcon(list.class, 20),
 		Bis.SpecIcon(list.class, list.spec, 20), Bis.ClassColor(list.class), list.class, list.spec,
-		mine and "  |cff888888your list|r" or "") or "")
+		own and string.format("  |cff888888%d of %d%s|r", have, #list.items, mine and ", your list" or "") or "") or "")
 
 	for _, b in pairs(self.classButtons) do
 		b:Hide()
@@ -309,10 +318,10 @@ function Tab:Refresh()
 		b:Show()
 	end
 
-	local own = list and listsOf(list.class) or {}
-	for i = 1, math.max(LIST_BUTTONS, #own) do
+	local specs = list and listsOf(list.class) or {}
+	for i = 1, math.max(LIST_BUTTONS, #specs) do
 		local b = self.listButtons[i]
-		if own[i] and not b then
+		if specs[i] and not b then
 			b = Window.Button(self.panel, LIST_WIDTH)
 			b:SetPoint("TOPLEFT", (i - 1) * (LIST_WIDTH + 2), -26)
 			b:SetScript("OnClick", function(self)
@@ -321,11 +330,11 @@ function Tab:Refresh()
 			self.listButtons[i] = b
 		end
 		if b then
-			b.list = own[i]
-			b:SetShown(own[i] ~= nil)
-			if own[i] then
-				b:SetText(Bis.SpecIcon(own[i].class, own[i].spec, 14) .. own[i].spec)
-				b:SetAlpha(own[i] == list and 1 or 0.6)
+			b.list = specs[i]
+			b:SetShown(specs[i] ~= nil)
+			if specs[i] then
+				b:SetText(Bis.SpecIcon(specs[i].class, specs[i].spec, 14) .. specs[i].spec)
+				b:SetAlpha(specs[i] == list and 1 or 0.6)
 			end
 		end
 	end
@@ -333,7 +342,7 @@ function Tab:Refresh()
 	local items = list and list.items or {}
 	for i, item in ipairs(items) do
 		local row = self:Row(i)
-		self:FillRow(row, item, mine)
+		self:FillRow(row, item, own)
 		row.remove:Hide()
 		row.picked:Hide()
 	end

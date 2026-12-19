@@ -266,6 +266,62 @@ function Own:Search(text, max, picked)
 	return out
 end
 
+-- For the website: which items of the class's lists (T1 tokens too) and of the
+-- own list the character has - worn, in the bags or in the bank. Only those:
+-- nothing else of the bags leaves the game. nil: no lists to go by.
+function Own:Has(name)
+	local class, ids = Bis.PlayerClass(), {}
+	for id, item in pairs(known()) do
+		ids[id] = item.own or nil
+	end
+	local bis = type(SoT_WebData) == "table" and type(SoT_WebData.bis) == "table" and SoT_WebData.bis or {}
+	for id, entries in pairs(bis) do
+		for _, entry in ipairs(type(entries) == "table" and entries or {}) do
+			if type(id) == "number" and Bis.ClassFile(entry.class) == class then
+				ids[id] = true
+			end
+		end
+	end
+	for _, slot in ipairs(self.SLOTS) do
+		local entry = slotOf(name, slot.key)
+		if entry and entry.id > 0 then
+			ids[entry.id] = true
+		end
+	end
+	if not next(ids) then
+		return nil
+	end
+	local out = {}
+	for id in pairs(ids) do
+		if Bis.Owned(id) then
+			out[#out + 1] = id
+		end
+	end
+	table.sort(out)
+	return out
+end
+
+-- Bags and bank change without a save of the character: kept up to date here.
+local waiting = false
+local watcher = CreateFrame("Frame")
+watcher:SetScript("OnEvent", function()
+	if waiting then
+		return
+	end
+	waiting = true
+	C_Timer.After(5, function()
+		waiting = false
+		local name = me()
+		local saved = name and SoTDB.chars and SoTDB.chars.characters and SoTDB.chars.characters[name]
+		if saved then
+			saved.hasBis = Own:Has(name) or saved.hasBis
+		end
+	end)
+end)
+for _, event in ipairs({ "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED" }) do
+	pcall(watcher.RegisterEvent, watcher, event)
+end
+
 -- The status of an item that is on the own list; nil: it isn't.
 function Own:Mine(itemID)
 	local name = me()

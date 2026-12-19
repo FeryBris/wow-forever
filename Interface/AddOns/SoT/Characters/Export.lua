@@ -637,7 +637,10 @@ local function Save(trigger)
 	end
 	character.trigger = trigger
 	character.quests = ns.QuestsForExport and ns.QuestsForExport(character.name) or nil
-	character.ownBis = SoT.own and SoT.own:Export(character.name) or nil -- SoT 1.8.0
+	if SoT.own then
+		character.ownBis = SoT.own:Export(character.name) -- SoT 1.8.0
+		character.hasBis = SoT.own:Has(character.name) -- 1.9.0
+	end
 	lastSaveAt = GetTime()
 	unsaved = nil
 	SoTDB.chars.characters = SoTDB.chars.characters or {}

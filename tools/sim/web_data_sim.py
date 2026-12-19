@@ -205,8 +205,11 @@ function ClearCursor() cursor = nil end
 LOCS = { [5] = "INVTYPE_FINGER", [6] = "INVTYPE_HEAD", [7] = "INVTYPE_2HWEAPON", [8] = "INVTYPE_WEAPON", [9] = "INVTYPE_BAG" }
 C_Item.GetItemInfoInstant = function(id) if LOCS[id] then return id, "", "", LOCS[id] end end
 C_Texture = { GetAtlasInfo = function(a) return a ~= "classicon-hunter" and {} or nil end }
+C_Container = { GetContainerNumSlots = function(b) return b == 0 and 2 or 0 end, GetContainerItemLink = function(_, s) return bagLinks and bagLinks[s] end }
+frame = 0; function GetTime() frame = frame + 1 return frame end
 worn = { [1] = "|Hitem:9:2543:0|h" }; function GetInventoryItemLink(_, s) return worn[s] end
-C_TooltipInfo = { GetInventoryItem = function() return { lines = { { type = 0, leftText = "Old Helm" }, { type = 15, leftText = "+8 Agility" } } } end }
+C_TooltipInfo = { GetInventoryItem = function() return { lines = { { type = 0, leftText = "Old Helm" }, { type = 15, leftText = "+8 Agility" } } } end,
+  GetBagItem = function() return { lines = { { type = 15, leftText = "+30 Spell" } } } end }
 ChatFrameUtil = { InsertLink = function(l) linked = l end }
 ''')
 for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua', 'SoT/Own.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings', 'Minimap')]:
@@ -254,7 +257,7 @@ SlashCmdList.SOTBIS("")
 assert(W.footer.text:find("2 h ago"), W.footer.text)
 assert(T.list.spec == "Fury" and T.header.text:find("your list") and not T.empty.visible)
 assert(T.rows[1].name.text == "|cffa335eeClient Ring|r" and T.rows[1].source.text == "Boss - Raid")
-assert(T.rows[1].status.text == W.CHECK and T.rows[2].status.text:find("Need"))   -- 5 is in the bags
+assert(T.rows[1].status.text:find("In bank") and T.rows[2].status.text:find("Need"))   -- 5 is in the bags
 assert(T.rows[2].source.text == "Vendor" and asked[1] == 6)
 T.rows[2].scripts.OnEnter(T.rows[2])
 assert(table.concat(GameTooltip.lines, "|") == "From: Vendor|Token: Tok|Enchant: Ench")
@@ -271,7 +274,7 @@ SoTDB.chars = { characters = { ["Me Self"] = { updatedAt = clock - 90 } } }
 SoT.commands.me()
 assert(Me.name.text == "|cffc69b6dMe Self|r" and Me.standing.text:find("640") and Me.standing.text:find("2.29"), Me.standing.text)
 assert(Me.bisTitle.text:find("InnerRage.*|t BiS %- Fury: 1 of 2$") and Me.bar.value == 1, Me.bisTitle.text)
-assert(Me.slots[1].side.text == W.CHECK and Me.slots[2].name.text:find("Helm") and Me.slots[2].side.text == "Vendor" and not Me.slots[3].visible)
+assert(Me.slots[1].side.text:find("In bank") and Me.slots[2].name.text:find("Helm") and Me.slots[2].side.text == "Vendor" and not Me.slots[3].visible)
 assert(Me.loot[2].side.text == "  Alt Self" and not Me.loot[3].visible and not Me.lootText.visible)
 assert(Me.saved.text:find("^Saved 1 min ago"), Me.saved.text)
 -- enchants: the helm's slot has one, then not, then nothing worn
@@ -338,6 +341,21 @@ T:SetSource("bisLists"); assert(T.list.spec == "Fury"); T:SetSource("mine"); SoT
 SoT_WebData.bisLists[1].items[1].key = nil; assert(Own:Copy(SoT_WebData.bisLists[1]) == false)
 SoTDB.ownBis, SoT_WebData.myOwnBis, SoTDB.chars = nil, nil, { characters = {} }
 T:Select(SoT_WebData.bisLists[2])
+-- the item itself before what is worn: in the bags (another spec's), in the bank
+local B = SoT.bis
+worn[1] = "|Hitem:9:2543:0|h"; bags[6] = 1
+local st, tx, bg = B:WornEnchant("Head", 6); assert(st == "bank" and W.EnchantMark({ id = 6, slot = "Head", enchant = "E" }) == "")
+bagLinks = { nil, "|Hitem:6:77|h" }; st, tx, bg = B:WornEnchant("Head", 6); assert(st == "enchanted" and tx == "+30 Spell" and bg)
+bagLinks = { nil, "|Hitem:6::|h" }; assert(B:WornEnchant("Head", 6) == "none")
+worn[1] = "|Hitem:6:2543:0|h"; st, tx, bg = B:WornEnchant("Head", 6); assert(tx == "+8 Agility" and not bg)
+assert(B.Where(6) == "equipped" and W.HasText(6):find("Equipped")); worn[1] = nil; assert(B.Where(6) == "bags"); bagLinks = nil; assert(B.Where(6) == "bank" and B.Where(999) == nil and W.HasText(999):find("Not on you"))
+-- another spec's list: what the character has of it
+T:Select(SoT_WebData.bisLists[1]); assert(T.list.spec == "Arms" and T.header.text:find("1 of 1|r") and T.rows[1].status.text:find("In bank"), T.header.text)
+T:Select(SoT_WebData.bisLists[2]); assert(T.header.text:find("2 of 2, your list"))
+-- for the website: only list items, tokens too
+bags[7], bags[99] = 1, 1; SoT_WebData.bis[7] = { { class = "Warrior", spec = "Fury", piece = "P" } }; SoT_WebData.bis[99] = { { class = "Hunter" } }
+assert(table.concat(Own:Has("Me Self"), ",") == "5,6,7")
+bags[7], bags[99], bags[6], bagLinks, SoT_WebData.bis[7], SoT_WebData.bis[99] = nil, nil, nil, nil, nil, nil
 -- icons: every list of the website has a spec icon
 assert(T.classButtons[2].text:find("^|A:classicon%-warrior:14:14|a ") and not T.classButtons[1].text:find("|A"))
 assert(T.listButtons[2].text:find("InnerRage") and T.header.text:find("InnerRage"))
