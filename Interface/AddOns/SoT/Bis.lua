@@ -7,7 +7,7 @@
 --                  | "missing" } } - the player's own characters
 --
 -- First this character's own line, then the lists by class, its own class
--- first. /sot bis on | off. Hooked as SoT_EPGP's Wants: TooltipDataProcessor
+-- first. /sot bis on | off. The window is BisWindow.lua. Hooked as SoT_EPGP's Wants: TooltipDataProcessor
 -- Item post call, data.id.
 
 local _, SoT = ...
@@ -37,6 +37,17 @@ local function classColor(file)
 	return c and string.format("|cff%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255) or "|cffffffff"
 end
 
+function Bis.PlayerClass()
+	local _, file = UnitClass("player")
+	return not SoT.raid.IsSecret(file) and file or nil
+end
+
+Bis.ClassFile = classFile
+
+function Bis.ClassColor(name)
+	return classColor(classFile(name))
+end
+
 function Bis:Enabled()
 	return not (SoTDB and SoTDB.bisTooltip == false)
 end
@@ -51,13 +62,24 @@ local function owned(itemID)
 	return ok and not SoT.raid.IsSecret(n) and type(n) == "number" and n > 0
 end
 
--- "has" | "token" | "missing" and the list's name; nil when the item isn't
--- on this character's list.
-function Bis:Mine(itemID)
+-- The list the website has this character on; nil: none.
+local function myList()
 	local mine = webTable("myBis")
 	local name = mine and SoT.raid.UnitFullName("player")
 	local list = name and mine[name]
-	local status = type(list) == "table" and type(list.items) == "table" and list.items[itemID]
+	return type(list) == "table" and list or nil
+end
+
+function Bis:MySpec()
+	local list = myList()
+	return list and list.spec
+end
+
+-- "has" | "token" | "missing" and the list's name; nil when the item isn't
+-- on this character's list.
+function Bis:Mine(itemID)
+	local list = myList()
+	local status = list and type(list.items) == "table" and list.items[itemID]
 	if not STATUS[status] then
 		return nil
 	end
@@ -101,10 +123,7 @@ function Bis:Lines(itemID)
 			end
 		end
 	end
-	local _, myClass = UnitClass("player")
-	if SoT.raid.IsSecret(myClass) then
-		myClass = nil
-	end
+	local myClass = Bis.PlayerClass()
 	table.sort(order, function(a, b)
 		local mineA, mineB = a.file == myClass, b.file == myClass
 		if mineA ~= mineB then
@@ -138,13 +157,7 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and
 	end)
 end
 
-SoT.commands.bis = function(rest)
-	rest = (rest or ""):lower()
-	if rest == "on" or rest == "off" then
-		SoTDB.bisTooltip = rest == "on"
-	end
-	SoT.Print("BiS lists on item tooltips: " .. (Bis:Enabled() and "on" or "off") .. " (/sot bis on | off)")
-	if not webTable("bis") then
-		SoT.Print("No lists yet: open SoT Companion, then /reload.")
-	end
+function Bis:SetEnabled(on)
+	SoTDB.bisTooltip = on
+	SoT.Print("BiS lists on item tooltips: " .. (on and "on" or "off"))
 end

@@ -164,7 +164,31 @@ C_Item = { GetItemCount = function(id) return bags[id] or 0 end }
 function UnitClass() return "Warrior", "WARRIOR" end
 ''')
 load = L.eval('function(src, name) local f = assert(loadstring(src, name)); f("SoT", SoT) end')
-for f in ['SoT/Raid/Util.lua', 'SoT/Bis.lua']:
+L.execute(r'''
+-- Widgets: any method works; SetText, Show and scripts are kept.
+shown = {}
+local M = {}
+function M:SetText(t) self.text = t end
+function M:SetHeight(h) self.height = h end
+function M:Show() self.visible = true end
+function M:Hide() self.visible = false end
+function M:SetShown(v) self.visible = v and true or false end
+function M:IsShown() return self.visible end
+function M:SetScript(e, f) self.scripts[e] = f end
+function M:CreateFontString() return widget() end
+function M:CreateTexture() return widget() end
+function widget() return setmetatable({ scripts = {}, visible = true }, { __index = function(_, k) return M[k] or (k:match("^[A-Z]") and k ~= "TitleText" and k ~= "TitleContainer" and function() end) or nil end }) end
+function CreateFrame() return widget() end
+UIParent = widget(); UISpecialFrames = {}
+GameTooltip = widget(); function GameTooltip:AddLine(t) self.lines = self.lines or {} table.insert(self.lines, t) end
+C_Item.GetItemInfo = function(id) if id == 5 then return "Client Ring", "|Hitem:5|h", 4 end end
+C_Item.GetItemIconByID = function() end
+asked = {}; C_Item.RequestLoadItemDataByID = function(id) asked[#asked+1] = id end
+ITEM_QUALITY_COLORS = { [4] = { hex = "|cffa335ee" } }
+function IsModifiedClick() return true end
+ChatFrameUtil = { InsertLink = function(l) linked = l end }
+''')
+for f in ['SoT/Raid/Util.lua', 'SoT/Bis.lua', 'SoT/BisWindow.lua']:
     load(open(A + f).read(), f)
 L.execute(r'''
 local function tip(id) local t = {} tooltipHook({ AddLine = function(_, x) t[#t+1] = x end }, { id = id }) return t end
@@ -185,5 +209,29 @@ assert(tip(5)[1] == "SoT BiS")
 SoT.commands.bis("off"); assert(#tip(5) == 0)
 SoT.commands.bis("on"); assert(#tip(5) == 3)
 assert(#tip(7) == 0)
+-- the window
+local W = SoT.bisWindow
+SlashCmdList.SOTBIS("")                               -- no lists yet: the empty text
+assert(W.frame:IsShown() and W.frame.empty.visible)
+SlashCmdList.SOTBIS(""); assert(not W.frame:IsShown())
+SoT_WebData.myBis = { ["Me Self"] = { spec = "Fury", items = { [5] = "missing", [6] = "missing" } } }
+SoT_WebData.bisLists = {
+  { class = "Warrior", spec = "Arms", items = { { id = 5, slot = "Ring", name = "Ring" } } },
+  { class = "Warrior", spec = "Fury", items = { { id = 5, slot = "Ring", name = "Ring", source = "Boss", zone = "Raid" }, { id = 6, slot = "Head", name = "Helm", source = "Vendor", zone = "Vendor", token = "Tok", enchant = "Ench" } } },
+  { class = "Hunter", spec = "Melee", items = { { id = 6, slot = "Head", name = "Helm" } } } }
+SlashCmdList.SOTBIS("")
+assert(W.list.spec == "Fury" and W.frame.header.text:find("your list"))
+assert(not W.frame.empty.visible)
+assert(W.rows[1].name.text == "|cffa335eeClient Ring|r" and W.rows[1].source.text == "Boss - Raid")
+assert(W.rows[1].status.text:find("Have") and W.rows[2].status.text:find("Need"))   -- 5 is in the bags
+assert(W.rows[2].source.text == "Vendor" and asked[1] == 6)
+W.rows[2].scripts.OnEnter(W.rows[2])
+assert(table.concat(GameTooltip.lines, "|") == "From: Vendor|Token: Tok|Enchant: Ench")
+W.rows[1].scripts.OnClick(W.rows[1]); assert(linked == "|Hitem:5|h")
+SoT.commands.bis("hun")
+assert(W.list.class == "Hunter" and not W.rows[2].visible and W.rows[1].status.text == "")
+W.classButtons[2].scripts.OnClick(W.classButtons[2]); assert(W.list.spec == "Arms")
+W.listButtons[2].scripts.OnClick(W.listButtons[2]); assert(W.list.spec == "Fury")
+W.frame.scripts.OnEvent(); runTimers()
 ''')
-print('bis tooltip ok')
+print('bis tooltip and window ok')
