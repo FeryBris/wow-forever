@@ -63,6 +63,7 @@ local function addEnchantMark(row, x)
 		GameTooltip:Hide()
 	end)
 	row.enchant = mark
+	row.side:SetFontObject("GameFontHighlightSmall") -- white, as in the BiS lists
 	row.side:ClearAllPoints()
 	row.side:SetPoint("LEFT", x + ROW + 6, 0)
 	row.side:SetWidth(LEFT - 10 - x - ROW - 8)
