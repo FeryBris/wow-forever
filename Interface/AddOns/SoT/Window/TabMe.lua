@@ -188,8 +188,10 @@ function Me:RefreshBis()
 	self.pick:OverrideText(open and open.label or "")
 	self.whole:ClearAllPoints()
 	self.whole:SetPoint("TOPLEFT", 0, SLOTS_Y - math.min(list and #list.items or 1, SLOTS) * ROW - 8)
-	for _, row in ipairs(self.slots) do
-		row:Hide()
+	-- Only the rows left over: hiding one under the mouse loses the click.
+	for i = (list and #list.items or 0) + 1, #self.slots do
+		self.slots[i].item = nil
+		self.slots[i]:Hide()
 	end
 	self.more:SetText("")
 	if not list then

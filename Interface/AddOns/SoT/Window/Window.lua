@@ -448,12 +448,17 @@ function Window:Create()
 			return
 		end
 		pending = true
-		C_Timer.After(0.2, function()
+		local function refresh()
+			if frame:IsShown() and IsMouseButtonDown() then
+				C_Timer.After(0.2, refresh) -- not in the middle of a click
+				return
+			end
 			pending = false
 			if frame:IsShown() then
 				Window:Refresh()
 			end
-		end)
+		end
+		C_Timer.After(0.2, refresh)
 	end)
 	for _, event in ipairs({ "ITEM_DATA_LOAD_RESULT", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
 		"UNIT_INVENTORY_CHANGED", "GUILD_ROSTER_UPDATE", "GROUP_ROSTER_UPDATE" }) do

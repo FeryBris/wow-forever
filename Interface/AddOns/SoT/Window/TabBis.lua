@@ -520,10 +520,10 @@ function Tab:Refresh()
 		Bis.SpecIcon(list.class, list.spec, 20), Bis.ClassColor(list.class), list.class, list.spec,
 		own and string.format("  |cff888888%d of %d%s|r", have, #list.items, mine and ", your list" or "") or "") or "")
 
-	for _, b in pairs(self.classButtons) do
-		b:Hide()
-	end
 	local classes = classesOf()
+	for i = #classes + 1, #self.classButtons do -- the others stay: a hidden one loses its click
+		self.classButtons[i]:Hide()
+	end
 	local width = math.floor(WIDTH / math.max(#classes, 1))
 	for i, class in ipairs(classes) do
 		local b = self.classButtons[i]

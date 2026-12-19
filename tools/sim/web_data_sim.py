@@ -202,6 +202,7 @@ C_Item.GetItemInfo = function(id) if id == 5 then return "Client Ring", "|Hitem:
 function GameTooltip:SetOwner(o) self.owner = o end function GameTooltip:GetOwner() return self.owner end
 ShoppingTooltip1, ShoppingTooltip2 = widget(), widget(); function GameTooltip_ShowCompareItem() ShoppingTooltip1:Show() end
 function IsShiftKeyDown() return shiftDown end
+function IsMouseButtonDown() return mouseDown end
 C_Item.GetItemIconByID = function() end
 asked = {}; C_Item.RequestLoadItemDataByID = function(id) asked[#asked+1] = id end
 ITEM_QUALITY_COLORS = { [4] = { hex = "|cffa335ee" } }
@@ -395,6 +396,13 @@ T:Refresh(); assert(T.rows[16].item.id == 8 and T.rows[16].status.text:find("Tok
 Own:Set(open(), "offHand"); assert(not Own:Slots(open())[16].id)                                                        -- after the website's, its clock ahead
 -- My character goes by it, with the way back to the guild's
 SoT.commands.me(); assert(Me.ownId == open() and Me.bisTitle.text == "BiS - My list: 2 of 3" and Me.pick.visible and Me.pick.text == "My list", Me.bisTitle.text)
+-- a refresh doesn't hide what is under the mouse, and waits for a click to end
+for _, f in ipairs({ Me.slots[1], T.classButtons[1] }) do f.Hide = function() error("hidden by a refresh") end end
+W:Refresh(); T.source, T.list = "bisLists", nil; W:Show("bis"); W:Refresh(); Me.slots[1].Hide, T.classButtons[1].Hide = nil, nil
+timers = {}; mouseDown = true;
+W.frame.scripts.OnEvent(W.frame); local ran, real = 0, W.Refresh; W.Refresh = function() ran = ran + 1 end
+timers[1][2](); assert(ran == 0 and #timers == 2); mouseDown = false; timers[2][2](); assert(ran == 1 and #timers == 2); W.Refresh = real
+SoT.commands.me()
 local picks = Me.pick:Open(); assert(#picks == 2 and picks[1].t == "Guild" and not picks[1].on and picks[2].t == "My list" and picks[2].on)
 picks[1].pick(); assert(not Me.ownId and Me.bisTitle.text:find("Fury") and Me.pick.text == "Guild")
 picks[2].pick(); assert(Me.ownId); Me.whole.scripts.OnClick(); assert(W.current == "bis" and T.source == "mine"); W:Show("me")
