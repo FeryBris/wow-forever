@@ -76,6 +76,15 @@ function Window.From(item)
 	return from
 end
 
+-- In the quality's colour once the client knows the item.
+function Window.ItemName(item)
+	local name, _, quality = C_Item.GetItemInfo(item.id)
+	local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+	return (color and color.hex or "|cffffffff") .. (name or item.name or "?") .. "|r"
+end
+
+local MAX_ALTS = 10
+
 local function showTooltip(row)
 	local item = row.item
 	if not item or not item.id then
@@ -92,6 +101,20 @@ local function showTooltip(row)
 	extra("Token: ", item.token)
 	extra("Enchant: ", item.enchant)
 	extra("", item.note)
+	extra("Wowhead: ", item.rank)
+	local alts = type(item.alts) == "table" and item.alts or {}
+	if #alts > 0 then
+		GameTooltip:AddLine("Next on the list:", 1, 0.82, 0)
+	end
+	for i = 1, math.min(#alts, MAX_ALTS) do
+		local alt = alts[i]
+		local from = Window.From(alt)
+		GameTooltip:AddLine(Window.ItemName(alt) .. (alt.rank and " |cffffffff" .. alt.rank .. "|r" or "")
+			.. (from ~= "" and " |cff888888- " .. from .. "|r" or ""), 1, 1, 1, true)
+	end
+	if #alts > MAX_ALTS then
+		GameTooltip:AddLine("+" .. (#alts - MAX_ALTS) .. " more", 0.53, 0.53, 0.53)
+	end
 	GameTooltip:Show()
 end
 

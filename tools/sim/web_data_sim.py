@@ -199,7 +199,7 @@ ChatFrameUtil = { InsertLink = function(l) linked = l end }
 ''')
 for f in ['SoT/Raid/Util.lua', 'SoT/Raid/Invite.lua', 'SoT/Bis.lua'] + ['SoT/Window/%s.lua' % w for w in ('Window', 'TabMe', 'TabBis', 'TabRaids', 'TabSettings', 'Minimap')]:
     load(open(A + f).read(), f)
-L.execute("""LISTS = { Warrior = { "Fury", "Fury 2H", "Arms", "Protection" }, Hunter = { "Weave", "Turret", "Melee" }, Mage = { "Arcane", "Fire", "Frost" },
+L.execute("""LISTS = { Warrior = { "Fury", "Fury 2H", "Arms", "Protection" }, Hunter = { "Weave", "Turret", "Melee", "Survival Weaving", "Survival Melee", "Beast Mastery", "Marksmanship" }, Mage = { "Arcane", "Fire", "Frost" },
   Rogue = { "Mutilate", "Backstab", "Sinister Strike", "Hemorrhage" }, Shaman = { "Elemental", "Enhancement", "Restoration" },
   Paladin = { "Retribution", "Protection", "Holy" }, Warlock = { "Affliction", "Demo Shadow", "Demo Fire", "Destruction" },
   Druid = { "Balance", "Feral DPS", "Feral Tank", "Restoration" }, Priest = { "Discipline", "Holy", "Shadow" } }""")
@@ -269,6 +269,21 @@ assert(hover() == "On the list: Ench|You have: +8 Agility", hover())
 worn[1] = "|Hitem:9::0|h"; W:Refresh()
 assert(Me.slots[2].enchant.text.text == W.CROSS and hover():find("isn't enchanted"))
 worn[1] = nil; assert(hover():find("Nothing worn"))
+-- Guild | Wowhead
+SoT_WebData.bisLists[1].tree = "Arms"; SoT_WebData.bisLists[2].tree = "Fury"
+SoT.commands.bis("warr"); T:Select(SoT_WebData.bisLists[2])
+T.sourceButtons[2].scripts.OnClick(); assert(T.empty.visible and T.header.text == "" and not T.rows[1].visible)
+T.sourceButtons[1].scripts.OnClick(); assert(T.list.spec == "Fury")
+local many = {} for i = 1, 12 do many[i] = { id = 100 + i, name = "Alt " .. i, rank = "Good", source = "Boss" } end
+SoT_WebData.wowheadLists = { { class = "Warrior", spec = "Arms", tree = "Arms", items = {} },
+  { class = "Warrior", spec = "Fury", tree = "Fury", items = { { id = 5, slot = "Ring", name = "Ring", rank = "BiS", source = "Boss", alts = many } } } }
+T.list = { class = "Warrior", spec = "Fury 2H", tree = "Fury" }
+T.sourceButtons[2].scripts.OnClick()
+assert(T.list == SoT_WebData.wowheadLists[2] and not T.header.text:find("your list"))
+assert(T.rows[1].enchant.text == "BiS" and T.rows[1].status.text:find("%+12 more") and not T.rows[2].visible)
+GameTooltip.lines = {}; T.rows[1].scripts.OnEnter(T.rows[1])
+assert(#GameTooltip.lines == 14 and GameTooltip.lines[4]:find("Alt 1|r.*Good.*Boss") and GameTooltip.lines[14] == "+2 more", table.concat(GameTooltip.lines, "~"))
+T:OpenOwn(); assert(T.source == "bisLists" and T.list.spec == "Fury" and T.header.text:find("your list"))
 -- icons: every list of the website has a spec icon
 assert(T.classButtons[2].text:find("^|A:classicon%-warrior:14:14|a ") and not T.classButtons[1].text:find("|A"))
 assert(T.listButtons[2].text:find("InnerRage") and T.header.text:find("InnerRage"))

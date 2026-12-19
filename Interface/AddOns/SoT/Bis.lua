@@ -58,6 +58,7 @@ local SPEC_ICONS = {
 	PALADIN = { Holy = "Spell_Holy_HolyBolt", Protection = "Spell_Holy_DevotionAura", Retribution = "Spell_Holy_AuraOfLight" },
 	HUNTER = { ["Beast Mastery"] = "Ability_Hunter_BeastTaming", Marksmanship = "Ability_Marksmanship",
 		Turret = "Ability_Marksmanship", Survival = "Ability_Hunter_SwiftStrike", Weave = "Ability_Hunter_SwiftStrike",
+		["Survival Weaving"] = "Ability_Hunter_SwiftStrike", ["Survival Melee"] = "Ability_Hunter_SwiftStrike",
 		Melee = "Ability_Hunter_SwiftStrike" },
 	ROGUE = { Assassination = "Ability_Rogue_Eviscerate", Mutilate = "Ability_Rogue_ShadowStrikes", Combat = "Ability_BackStab",
 		Backstab = "Ability_BackStab", ["Sinister Strike"] = "Spell_Shadow_RitualOfSacrifice", Subtlety = "Ability_Stealth",

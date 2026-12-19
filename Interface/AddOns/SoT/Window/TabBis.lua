@@ -6,6 +6,11 @@
 -- in the sheet's order. Opens on this character's own list (myBis), else its
 -- class's first.
 --
+-- Guild | Wowhead: SoT_WebData.wowheadLists has the Wowhead guides' lists, to
+-- look at only: { id, slot, name, source, rank, alts = { { id, name, source,
+-- rank } } } - the slot's top pick, hover for the next ones. Tooltips, My
+-- character and the council's Wants stay with the guild's lists.
+--
 -- A row: slot, item (hover: its tooltip, shift-click: link), where it comes
 -- from, enchant (own list: is the slot enchanted), and on the character's own list whether it has the item.
 
@@ -18,7 +23,11 @@ local Tab = { title = "BiS lists" }
 Window.tabs.bis = Tab
 
 local WIDTH = Window.WIDTH - 2 * Window.PAD
-local ROW_HEIGHT, TOP = 24, 82
+local ROW_HEIGHT, TOP = 23, 82 -- 18 rows at most (Wowhead's)
+local LIST_WIDTH = 136
+-- Whose lists: SoT_WebData's key and the button's label.
+local SOURCES = { { key = "bisLists", label = "Guild" }, { key = "wowheadLists", label = "Wowhead" } }
+Tab.source = "bisLists"
 local LIST_BUTTONS = 6
 -- x and width of the columns
 local COLUMNS = {
@@ -31,7 +40,7 @@ local COLUMNS = {
 
 local function lists()
 	local data = SoT_WebData
-	local t = type(data) == "table" and data.bisLists
+	local t = type(data) == "table" and data[Tab.source]
 	return type(t) == "table" and t or {}
 end
 
@@ -59,7 +68,7 @@ end
 
 -- Whether it's the list the website has this character on.
 local function isMine(list)
-	return Bis.ClassFile(list.class) == Bis.PlayerClass() and list.spec == Bis:MySpec()
+	return Tab.source == "bisLists" and Bis.ClassFile(list.class) == Bis.PlayerClass() and list.spec == Bis:MySpec()
 end
 
 function Tab:Default()
@@ -110,6 +119,10 @@ function Tab:FillRow(row, item, mine)
 	local mark = mine and Window.EnchantMark(item) or ""
 	row.enchant:SetText(mark .. (mark ~= "" and " " or "") .. (item.enchant or ""))
 	row.status:SetText(mine and STATUS[Bis:Mine(item.id)] or "")
+	if self.source == "wowheadLists" then
+		row.enchant:SetText(item.rank or "")
+		row.status:SetText(type(item.alts) == "table" and "|cff888888+" .. #item.alts .. " more|r" or "")
+	end
 end
 
 function Tab:Select(list)
@@ -117,11 +130,38 @@ function Tab:Select(list)
 	self:Refresh()
 end
 
+-- The other source's list for the same spec, else the same talent tree, else
+-- the class's first.
+function Tab:SetSource(source)
+	local was = self.list
+	self.source, self.list = source, nil
+	local tree, first
+	for _, list in ipairs(was and listsOf(was.class) or {}) do
+		if list.spec == was.spec then
+			self.list = list
+			break
+		end
+		tree = tree or (list.tree and list.tree == was.tree and list)
+		first = first or list
+	end
+	self.list = self.list or tree or first
+	self:Refresh()
+end
+
+-- The guild's list this character is on.
+function Tab:OpenOwn()
+	self.source, self.list = "bisLists", nil
+	Window:Select("bis")
+end
+
 function Tab:Refresh()
 	self.list = self.list or self:Default()
 	local list = self.list
 	local mine = list and isMine(list)
 	self.empty:SetShown(not list)
+	for _, b in ipairs(self.sourceButtons) do
+		b:SetAlpha(b.source == self.source and 1 or 0.6)
+	end
 	self.header:SetText(list and string.format("%s%s%s%s - %s|r%s", Bis.ClassIcon(list.class, 20),
 		Bis.SpecIcon(list.class, list.spec, 20), Bis.ClassColor(list.class), list.class, list.spec,
 		mine and "  |cff888888your list|r" or "") or "")
@@ -153,8 +193,8 @@ function Tab:Refresh()
 	for i = 1, math.max(LIST_BUTTONS, #own) do
 		local b = self.listButtons[i]
 		if own[i] and not b then
-			b = Window.Button(self.panel, 124)
-			b:SetPoint("TOPLEFT", (i - 1) * 126, -26)
+			b = Window.Button(self.panel, LIST_WIDTH)
+			b:SetPoint("TOPLEFT", (i - 1) * (LIST_WIDTH + 2), -26)
 			b:SetScript("OnClick", function(self)
 				Tab:Select(self.list)
 			end)
@@ -184,6 +224,15 @@ function Tab:Create(panel)
 	self.rows, self.classButtons, self.listButtons = {}, {}, {}
 	self.header = Window.Text(panel, "GameFontNormalLarge")
 	self.header:SetPoint("TOPLEFT", 0, -56)
+	self.sourceButtons = {}
+	for i, source in ipairs(SOURCES) do
+		local b = Window.Button(panel, 90, source.label, function()
+			Tab:SetSource(source.key)
+		end)
+		b:SetPoint("TOPRIGHT", (i - #SOURCES) * 92, -52)
+		b.source = source.key
+		self.sourceButtons[i] = b
+	end
 	self.empty = Window.Text(panel)
 	self.empty:SetPoint("TOPLEFT", 0, -TOP)
 	self.empty:SetText("No lists yet: open SoT Companion, then /reload.")
