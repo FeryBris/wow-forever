@@ -9,17 +9,18 @@ Window.tabs.me = Me
 
 local LEFT, RIGHT = 520, 540 -- the left column's width; where the right one starts
 local ROW = 22
-local WHOLE = 110 -- the Whole list button
+local PICK = 200 -- the list button
+local SLOTS_Y = -68 -- where the items start
 local SLOTS, LOOT = 17, 10 -- the longest list has 17 items
 
 -- As in SoT_EPGP's standings (TabEPGP.lua).
 local EP_COLOR, GP_COLOR, PR_COLOR, NEGATIVE = "|cff4de64d", "|cffff8c33", "|cffffd100", "|cffff4d4d"
 
-local function amount(label, format, value, color)
+local function amount(format, value, color)
 	if not value then
-		return label .. " |cff888888-|r"
+		return "|cff888888-|r"
 	end
-	return label .. " " .. (value < 0 and NEGATIVE or color) .. string.format(format, value) .. "|r"
+	return (value < 0 and NEGATIVE or color) .. string.format(format, value) .. "|r"
 end
 
 local function heading(panel, label, x, y)
@@ -83,19 +84,13 @@ local function rows(panel, count, x, y, width, nameWidth)
 end
 
 function Me:Create(panel)
-	-- Which list: the guild's, or one of the own ones.
-	self.listTabs, self.tabsPanel = {}, panel
-	Window.SubRule(panel)
-	Window.Button(panel, WHOLE, "Whole list", function()
-		Window.tabs.bis:OpenOwn(Me.ownId)
-	end):SetPoint("TOPRIGHT", 0, 3)
-	local body = CreateFrame("Frame", nil, panel)
-	body:SetPoint("TOPLEFT", 0, -30)
-	body:SetPoint("BOTTOMRIGHT")
-	panel = body
-
 	self.name = Window.Text(panel, "GameFontNormalLarge")
-	self.name:SetPoint("TOPLEFT", 0, 0)
+	self.name:SetPoint("TOPLEFT", 0, -2)
+	-- Which list: the guild's, or one of the own ones.
+	self.pick = Window.Button(panel, PICK, nil, function(button)
+		Me:ListMenu(button)
+	end)
+	self.pick:SetPoint("TOPRIGHT", panel, "TOPLEFT", LEFT - 10, 2)
 
 	self.bisTitle = heading(panel, "", 0, -30)
 	local bar = CreateFrame("StatusBar", nil, panel)
@@ -107,10 +102,13 @@ function Me:Create(panel)
 	back:SetAllPoints()
 	back:SetColorTexture(1, 1, 1, 0.08)
 	self.bar = bar
-	self.slots = rows(panel, SLOTS, 0, -68, LEFT - 10, 240)
+	self.slots = rows(panel, SLOTS, 0, SLOTS_Y, LEFT - 10, 240)
 	for _, row in ipairs(self.slots) do
 		addEnchantMark(row, ROW + 244)
 	end
+	self.whole = Window.Button(panel, 110, "Whole list", function()
+		Window.tabs.bis:OpenOwn(Me.ownId)
+	end)
 	self.bisText = Window.Text(panel, "GameFontDisable", LEFT - 10)
 	self.bisText:SetPoint("TOPLEFT", 0, -70)
 	self.bisText:SetWordWrap(true)
@@ -118,13 +116,28 @@ function Me:Create(panel)
 	self.more:SetPoint("TOPRIGHT", panel, "TOPLEFT", LEFT - 10, -32)
 
 	heading(panel, "EP / GP", RIGHT, -2)
-	self.standing = Window.Text(panel, "GameFontHighlight")
-	self.standing:SetPoint("TOPLEFT", RIGHT, -24)
+	self.standing = {}
+	for i, label in ipairs({ "EP", "GP", "PR" }) do
+		local x = RIGHT + (i - 1) * 90
+		local head = Window.Text(panel, "GameFontDisableSmall")
+		head:SetPoint("TOPLEFT", x, -24)
+		head:SetText(label)
+		local value = Window.Text(panel, "GameFontHighlight")
+		value:SetPoint("TOPLEFT", x, -44)
+		self.standing[i] = { head = head, value = value }
+	end
+	local rule = panel:CreateTexture(nil, "ARTWORK")
+	rule:SetPoint("TOPLEFT", RIGHT, -39)
+	rule:SetSize(270, 1)
+	rule:SetColorTexture(1, 0.82, 0, 0.2)
+	self.standingRule = rule
+	self.standingText = Window.Text(panel, "GameFontDisable", 510)
+	self.standingText:SetPoint("TOPLEFT", RIGHT, -24)
 
-	heading(panel, "My recent loot", RIGHT, -58)
-	self.loot = rows(panel, LOOT, RIGHT, -80, 510, 260)
+	heading(panel, "My recent loot", RIGHT, -78)
+	self.loot = rows(panel, LOOT, RIGHT, -100, 510, 260)
 	self.lootText = Window.Text(panel, "GameFontDisable")
-	self.lootText:SetPoint("TOPLEFT", RIGHT, -82)
+	self.lootText:SetPoint("TOPLEFT", RIGHT, -102)
 
 	heading(panel, "Your character on the website", RIGHT, -336)
 	self.saved = Window.Text(panel, "GameFontHighlightSmall", 510)
@@ -136,30 +149,21 @@ function Me:Create(panel)
 	end):SetPoint("TOPLEFT", RIGHT, -412)
 end
 
-function Me:RefreshTabs(lists, open)
-	local room = Window.WIDTH - 2 * Window.PAD - WHOLE - 10
-	local width = math.min(130, math.floor(room / math.max(#lists, 1)))
-	for i = 1, math.max(#lists, #self.listTabs) do
-		local b = self.listTabs[i]
-		if not b then
-			b = Window.SubTab(self.tabsPanel, width, "")
-			b:SetScript("OnClick", function(self)
-				SoTDB.meList = self.key
+-- The list button's menu: the guild's list and the own ones.
+function Me:ListMenu(button)
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then
+		return
+	end
+	MenuUtil.CreateContextMenu(button, function(_, root)
+		for _, kind in ipairs(Me.lists) do
+			root:CreateRadio(kind.label, function()
+				return kind.key == Me.openKey
+			end, function()
+				SoTDB.meList = kind.key
 				Window:Refresh()
 			end)
-			self.listTabs[i] = b
 		end
-		local kind = lists[i]
-		b:SetShown(kind ~= nil)
-		if kind then
-			b.key = kind.key
-			b:SetWidth(width - 2)
-			b:ClearAllPoints()
-			b:SetPoint("TOPLEFT", (i - 1) * width, 0)
-			b.label:SetText(SoT.own.Short(kind.label, math.floor(width / 8)))
-			b:SetActive(kind == open)
-		end
-	end
+	end)
 end
 
 function Me:RefreshBis()
@@ -186,7 +190,11 @@ function Me:RefreshBis()
 	local open = lists[at]
 	local list = open and open.list
 	self.ownId = list and list.uid
-	self:RefreshTabs(lists, open)
+	self.lists, self.openKey = lists, open and open.key
+	self.pick:SetShown(#lists > 1)
+	self.pick:SetText(open and SoT.own.Short(open.label, 20) .. Window.ARROW or "")
+	self.whole:ClearAllPoints()
+	self.whole:SetPoint("TOPLEFT", 0, SLOTS_Y - math.min(list and #list.items or 1, SLOTS) * ROW - 8)
 	for _, row in ipairs(self.slots) do
 		row:Hide()
 	end
@@ -231,10 +239,15 @@ function Me:Refresh()
 
 	local epgp = Window.Web("myEpgp")
 	local s = epgp and epgp[name]
-	self.standing:SetText(type(s) == "table" and table.concat({ amount("EP", "%d", s.ep or 0, EP_COLOR),
-		amount("GP", "%d", s.gp or 0, GP_COLOR), amount("PR", "%.2f", s.pr, PR_COLOR) }, "   ")
-		or epgp and "|cff888888Link this character to your account on the website.|r"
-		or "|cff888888Not from the website yet.|r")
+	s = type(s) == "table" and s or nil
+	local amounts = s and { amount("%d", s.ep or 0, EP_COLOR), amount("%d", s.gp or 0, GP_COLOR), amount("%.2f", s.pr, PR_COLOR) }
+	for column, cell in ipairs(self.standing) do
+		cell.head:SetShown(s ~= nil)
+		cell.value:SetShown(s ~= nil)
+		cell.value:SetText(amounts and amounts[column] or "")
+	end
+	self.standingRule:SetShown(s ~= nil)
+	self.standingText:SetText(s and "" or epgp and "Link this character to your account on the website." or "Not from the website yet.")
 
 	self:RefreshBis()
 

@@ -17,6 +17,8 @@ SoT.window = Window
 
 Window.WIDTH = 1080
 Window.HEIGHT = 600
+-- After the label of a button that opens a list to pick from.
+Window.ARROW = " |TInterface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up:16:16:0:0:32:32:6:26:6:26|t"
 Window.PAD = 14
 local TAB_ORDER = { "me", "bis", "raids", "settings" }
 

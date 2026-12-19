@@ -44,7 +44,6 @@ for _, source in ipairs(SOURCES) do
 	GUIDES[source.key] = source.guide and source.label or nil
 end
 local RESULTS = 8
-local ARROW = " |TInterface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up:16:16:0:0:32:32:6:26:6:26|t"
 Tab.source = "bisLists"
 local LIST_BUTTONS = 6
 -- x and width of the columns
@@ -509,7 +508,7 @@ function Tab:Refresh()
 	local list = self.list
 	self.copy:SetShown(list ~= nil and Bis.ClassFile(list.class) == Bis.PlayerClass())
 	self.phase:SetShown(list ~= nil and GUIDES[self.source] ~= nil)
-	self.phase:SetText(list and phaseLabel(list.phase or 0) .. ARROW or "")
+	self.phase:SetText(list and phaseLabel(list.phase or 0) .. Window.ARROW or "")
 	local mine = list and isMine(list)
 	-- Every guild list of the class (a second spec's) says what the character has.
 	local own = list and self.source == "bisLists" and Bis.ClassFile(list.class) == Bis.PlayerClass()

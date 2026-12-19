@@ -242,7 +242,7 @@ assert(#tip(7) == 0)
 local W = SoT.window
 for _, key in ipairs({ "me", "bis", "raids", "settings" }) do W:Show(key) assert(W.panels[key].visible) end
 assert(W.footer.text:find("Nothing from the website"))
-assert(W.tabs.me.standing.text:find("Not from the website yet") and W.tabs.raids.coming[1][2].text == "Not from the website yet.")
+assert(W.tabs.me.standingText.text:find("Not from the website yet") and W.tabs.raids.coming[1][2].text == "Not from the website yet.")
 local T, Me, R, S = W.tabs.bis, W.tabs.me, W.tabs.raids, W.tabs.settings
 SlashCmdList.SOTBIS("")
 assert(W.current == "bis" and W.frame:IsShown() and T.empty.visible and not W.panels.me.visible)
@@ -292,7 +292,7 @@ SoT_WebData.myEpgp = { ["Me Self"] = { ep = 640, gp = 180, pr = 2.29 } }
 SoT_WebData.myLoot = { { character = "Me Self", id = 5, name = "Ring", at = clock }, { character = "Alt Self", name = "Old" } }
 SoTDB.chars = { characters = { ["Me Self"] = { updatedAt = clock - 90 } } }
 SoT.commands.me()
-assert(Me.name.text == "|cffc69b6dMe Self|r" and Me.standing.text:find("EP |cff4de64d640|r") and Me.standing.text:find("PR |cffffd1002.29|r"), Me.standing.text)
+assert(Me.name.text == "|cffc69b6dMe Self|r" and Me.standing[1].value.text == "|cff4de64d640|r" and Me.standing[3].value.text == "|cffffd1002.29|r" and Me.standingText.text == "", Me.standing[3].value.text)
 assert(Me.bisTitle.text:find("InnerRage.*|t BiS %- Fury: 1 of 2$") and Me.bar.value == 1, Me.bisTitle.text)
 assert(Me.slots[1].side.text:find("In bank") and Me.slots[2].name.text:find("Helm") and Me.slots[2].side.text == "Vendor" and not Me.slots[3].visible)
 assert(Me.loot[2].side.text == "  Alt Self" and not Me.loot[3].visible and not Me.lootText.visible)
@@ -377,9 +377,11 @@ SoT_WebData.myOwnLists = { ["Me Self"] = { { uid = open(), name = "My list", mad
 T:Refresh(); assert(T.rows[16].item.id == 8 and T.rows[16].status.text:find("Token") and T.rows[1].item.id == 6)
 Own:Set(open(), "offHand"); assert(not Own:Slots(open())[16].id)                                                        -- after the website's, its clock ahead
 -- My character goes by it, with the way back to the guild's
-SoT.commands.me(); assert(Me.ownId == open() and Me.bisTitle.text == "BiS - My list: 2 of 3" and Me.listTabs[2].active and Me.listTabs[1].label.text == "Guild" and Me.listTabs[2].label.text == "My list", Me.bisTitle.text)
-Me.listTabs[1].scripts.OnClick(Me.listTabs[1]); assert(not Me.ownId and Me.bisTitle.text:find("Fury") and Me.listTabs[1].active and not Me.listTabs[2].active)
-Me.listTabs[2].scripts.OnClick(Me.listTabs[2]); assert(Me.ownId)
+SoT.commands.me(); assert(Me.ownId == open() and Me.bisTitle.text == "BiS - My list: 2 of 3" and Me.pick.visible and Me.pick.text:find("^My list "), Me.bisTitle.text)
+local picks; local function openMenu() picks = {}; local keep = MenuUtil; MenuUtil = { CreateContextMenu = function(_, fill) fill(nil, { CreateRadio = function(_, t, on, pick) picks[#picks + 1] = { t = t, on = on(), pick = pick } end }) end }; Me.pick.scripts.OnClick(Me.pick); MenuUtil = keep end
+openMenu(); assert(#picks == 2 and picks[1].t == "Guild" and not picks[1].on and picks[2].t == "My list" and picks[2].on)
+picks[1].pick(); assert(not Me.ownId and Me.bisTitle.text:find("Fury") and Me.pick.text:find("^Guild "))
+picks[2].pick(); assert(Me.ownId); Me.whole.scripts.OnClick(); assert(W.current == "bis" and T.source == "mine"); W:Show("me")
 assert(W.buttons.me.active and not W.buttons.bis.active)
 -- copying makes another list
 T:OpenOwn(); assert(T.source == "bisLists" and T.copy.visible and not T.rows[1].remove.visible and not T.delete.visible and not T.ownButtons[1].visible)
@@ -458,7 +460,7 @@ T:Select(SoT_WebData.bisLists[2]); assert(T.header.text:find("2 of 2, your list"
 bags[7], bags[99] = 1, 1; SoT_WebData.bis[7] = { { class = "Warrior", spec = "Fury", piece = "P" } }; SoT_WebData.bis[99] = { { class = "Hunter" } }
 assert(table.concat(Own:Has("Me Self"), ",") == "5,6,7")
 bags[7], bags[99], bags[6], bagLinks, SoT_WebData.bis[7], SoT_WebData.bis[99] = nil, nil, nil, nil, nil, nil
-W:Show("me"); assert(Me.listTabs[1].visible and not Me.listTabs[2].visible)
+W:Show("me"); assert(not Me.pick.visible)
 W:Show("bis"); T:Select(SoT_WebData.bisLists[2])
 -- icons: every list of the website has a spec icon
 assert(T.classButtons[2].text:find("^|A:classicon%-warrior:14:14|a ") and not T.classButtons[1].text:find("|A"))
