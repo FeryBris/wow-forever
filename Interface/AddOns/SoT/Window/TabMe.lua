@@ -125,7 +125,7 @@ function Me:Create(panel)
 	self.more = Window.Text(panel, "GameFontDisableSmall")
 	self.more:SetPoint("TOPRIGHT", panel, "TOPLEFT", LEFT - 10, -32)
 
-	heading(panel, "EP / GP", RIGHT, -2)
+	heading(panel, "EPGP", RIGHT, -2)
 	self.standing = {}
 	for i, label in ipairs({ "EP", "GP", "PR" }) do
 		local x = RIGHT + (i - 1) * 90
