@@ -11,6 +11,7 @@ for english, czech in pairs({
 	["Attendance"] = "Účast",
 	["Logs"] = "Logy",
 	["Settings"] = "Nastavení",
+	["Close"] = "Zavřít",
 	["Help"] = "Nápověda",
 	["Nothing to pick yet"] = "Zatím není z čeho vybírat",
 	["No loot for this raid in the Dungeon Journal addon"] = "Addon Dungeon Journal nemá pro tenhle raid žádný loot",

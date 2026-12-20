@@ -82,11 +82,25 @@ function Window:Refresh()
 	self:Fonts()
 end
 
+-- AceGUI's Close button in Czech; the frame is shared by every addon: `undo`
+-- (SoT.FontsBack) gives the text back.
+function ns.CloseText(frame, undo)
+	for _, child in ipairs(_G.SoT.language == "cs" and { frame:GetChildren() } or {}) do
+		if child:IsObjectType("Button") and child:GetText() == CLOSE then
+			child:SetText(L("Close"))
+			undo[#undo + 1] = function()
+				child:SetText(CLOSE)
+			end
+		end
+	end
+end
+
 -- In Czech, our font on all of it (SoT\Locale.lua). AceGUI hands the frame and
 -- its tabs to other addons later: taken back when the window closes.
 local fontsBack = {}
 function Window:Fonts()
 	if self.frame then
+		ns.CloseText(self.frame.frame, fontsBack)
 		_G.SoT.Fonts(self.frame.frame, fontsBack)
 	end
 end

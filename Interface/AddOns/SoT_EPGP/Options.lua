@@ -394,6 +394,7 @@ local function czechFonts(root)
 			SoT.FontsBack(undo)
 		end)
 	end
+	ns.CloseText(root.frame, undo)
 	SoT.Fonts(root.frame, undo)
 	measure(root)
 	if root.DoLayout then
