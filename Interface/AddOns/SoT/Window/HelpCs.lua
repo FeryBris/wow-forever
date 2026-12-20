@@ -11,7 +11,7 @@ function Window.HelpCs()
 	local commands = {
 		{ "/sot" .. (SoT.OpenWindow and " me" or ""), "Tohle okno." },
 		{ "/sot guild", "Záložka Guilda." },
-		{ "/sot bis, or /bis", "BiS listy." },
+		{ "/sot bis, /bis", "BiS listy." },
 		{ "/sot bis war", "List jedné classy, podle začátku jejího anglického názvu." },
 		{ "/sot settings", "Nastavení." },
 		{ "/sot minimap", "Zapne nebo vypne ikonu u minimapy." },

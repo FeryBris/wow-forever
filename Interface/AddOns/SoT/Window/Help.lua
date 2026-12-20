@@ -14,6 +14,7 @@ local Window = SoT.window
 
 local NAV, GAP = 150, 20 -- the sections' width; from there to the text
 local BAR = 26 -- the scroll bar
+local TOP = 6 -- above the first line: the scroll frame cuts off what is over its edge
 local LEFT = 300 -- a command's width, its text after it
 
 local Page = {}
@@ -30,7 +31,18 @@ function Window.HelpPage(parent, texts)
 	page.content:SetSize(1, 1)
 	scroll:SetScrollChild(page.content)
 	page.scroll = scroll
+	scroll:HookScript("OnScrollRangeChanged", function()
+		page:ShowBar()
+	end)
 	return page
+end
+
+-- The template leaves the bar's buttons there when everything fits.
+function Page:ShowBar()
+	local bar, height = self.scroll.ScrollBar, self.scroll:GetHeight()
+	if bar and height and height > 0 then
+		bar:SetShown(self.content:GetHeight() > height + 1)
+	end
 end
 
 function Page:Button(i)
@@ -82,6 +94,8 @@ function Page:Line(i)
 		line = { left = Window.Text(self.content), right = Window.Text(self.content) }
 		line.left:SetWordWrap(true)
 		line.right:SetWordWrap(true)
+		line.left:SetSpacing(3)
+		line.right:SetSpacing(3)
 		self.lines[i] = line
 	end
 	return line
@@ -91,7 +105,7 @@ function Page:Fill()
 	for i, b in ipairs(self.buttons) do
 		b:SetActive(i == self.current)
 	end
-	local y = 0
+	local y = TOP
 	local lines = self.sections[self.current].lines
 	local left = math.min(LEFT, math.floor(self.width * 0.42))
 	for i, data in ipairs(lines) do
@@ -124,6 +138,7 @@ function Page:Fill()
 		self.lines[i].right:Hide()
 	end
 	self.content:SetSize(self.width, math.max(y, 1))
+	self:ShowBar()
 end
 
 -- The members' ---------------------------------------------------------------
@@ -134,7 +149,7 @@ local function sections()
 	local commands = {
 		{ "/sot" .. (SoT.OpenWindow and " me" or ""), "This window." },
 		{ "/sot guild", "The Guild tab." },
-		{ "/sot bis, or /bis", "The BiS lists." },
+		{ "/sot bis, /bis", "The BiS lists." },
 		{ "/sot bis war", "A class's list, by the start of its name." },
 		{ "/sot settings", "The settings." },
 		{ "/sot minimap", "The minimap icon on or off." },
