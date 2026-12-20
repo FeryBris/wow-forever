@@ -12,15 +12,16 @@
 -- as Sync.lua) and sent after it.
 
 local _, ns = ...
+local L = _G.SoT.L
 
 ns.ANNOUNCE_DEFAULTS = { loot = "RAID", action = "OFFICER", undo = "OFFICER", raid = "GUILD" }
 ns.ANNOUNCE_CHANNELS = {
-	OFFICER = "Officer chat",
-	GUILD = "Guild chat",
-	RAID = "Raid chat (party outside a raid)",
-	PARTY = "Party chat",
-	SELF = "Only me",
-	NONE = "Nowhere",
+	OFFICER = L("Officer chat"),
+	GUILD = L("Guild chat"),
+	RAID = L("Raid chat (party outside a raid)"),
+	PARTY = L("Party chat"),
+	SELF = L("Only me"),
+	NONE = L("Nowhere"),
 }
 
 local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage

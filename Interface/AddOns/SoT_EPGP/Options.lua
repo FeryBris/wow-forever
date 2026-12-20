@@ -3,6 +3,9 @@
 -- versioned (settings.t) and sent to the guild. officerRank: guild master only.
 
 local _, ns = ...
+local SoT = _G.SoT
+
+local L = SoT.L
 
 local Options = {}
 ns.Options = Options
@@ -55,21 +58,21 @@ end
 function Options:Table()
 	local responses = {
 		type = "group",
-		name = "GP per response",
+		name = L("GP per response"),
 		inline = true,
 		order = 20,
 		args = {
 			info = {
 				type = "description",
 				order = 0,
-				name = "How much of an item's GP each RCLootCouncil button pays, in %. Award reasons (Disenchant, Banking...) pay nothing.",
+				name = L("How much of an item's GP each RCLootCouncil button pays, in %. Award reasons (Disenchant, Banking...) pay nothing."),
 			},
 		},
 	}
 	for i = 1, RESPONSE_BUTTONS do
 		responses.args["r" .. i] = {
 			type = "range",
-			name = "Button " .. i,
+			name = L("Button ") .. i,
 			order = i,
 			min = 0,
 			max = 200,
@@ -86,27 +89,27 @@ function Options:Table()
 
 	local general = {
 		type = "group",
-		name = "General",
+		name = L("General"),
 		order = 1,
 		args = {
 			info = {
 				type = "description",
 				order = 0,
-				name = "Officers change these; the change goes to every officer. PR = EP / (GP + base GP).",
+				name = L("Officers change these; the change goes to every officer. PR = EP / (GP + base GP)."),
 			},
-			baseGP = number("baseGP", "Base GP", "Added to GP in PR, so a new player isn't on top.", 1, 0, 1000),
-			minEP = number("minEP", "Minimum EP", "Below this a player has no PR.", 2, 0, 1000),
-			decayPct = number("decayPct", "Decay %", "What /sot epgp decay takes from everyone's EP and GP.", 3, 0, 50),
-			bossEP = number("bossEP", "EP per boss", "Unless the boss has its own value (/sot epgp bossep).", 4, 0, 1000),
-			benchPct = number("benchPct", "Bench EP %", "Of the boss EP, for the bench (Raids tab).", 5, 0, 100, 5),
-			gpBase = number("gpBase", "GP base", "GP = base x 2^(item level / 26 + quality - 4) x slot.", 6, 0.5, 50, 0.01),
-			autoBossEP = toggle("autoBossEP", "EP for boss kills automatically", "Given by the master looter or raid leader, if an officer.", 10),
-			autoGP = toggle("autoGP", "GP when RCLootCouncil awards an item", "Charged by the master looter, if an officer.", 11),
+			baseGP = number("baseGP", L("Base GP"), L("Added to GP in PR, so a new player isn't on top."), 1, 0, 1000),
+			minEP = number("minEP", L("Minimum EP"), L("Below this a player has no PR."), 2, 0, 1000),
+			decayPct = number("decayPct", L("Decay %"), L("What /sot epgp decay takes from everyone's EP and GP."), 3, 0, 50),
+			bossEP = number("bossEP", L("EP per boss"), L("Unless the boss has its own value (/sot epgp bossep)."), 4, 0, 1000),
+			benchPct = number("benchPct", L("Bench EP %"), L("Of the boss EP, for the bench (Raids tab)."), 5, 0, 100, 5),
+			gpBase = number("gpBase", L("GP base"), L("GP = base x 2^(item level / 26 + quality - 4) x slot."), 6, 0.5, 50, 0.01),
+			autoBossEP = toggle("autoBossEP", L("EP for boss kills automatically"), L("Given by the master looter or raid leader, if an officer."), 10),
+			autoGP = toggle("autoGP", L("GP when RCLootCouncil awards an item"), L("Charged by the master looter, if an officer."), 11),
 			responses = responses,
 			officerRank = {
 				type = "select",
-				name = "Officers",
-				desc = "Guild ranks up to this one may award EP / GP and change settings. Guild master only.",
+				name = L("Officers"),
+				desc = L("Guild ranks up to this one may award EP / GP and change settings. Guild master only."),
 				order = 30,
 				values = function()
 					local values = {}
@@ -164,20 +167,20 @@ function Options:AnnounceGroup()
 	end
 	return {
 		type = "group",
-		name = "Announcements",
+		name = L("Announcements"),
 		order = 3,
 		args = {
 			info = {
 				type = "description",
 				order = 0,
-				name = "Where what you do is announced. Your own choice, not sent to other officers; it's always printed in your chat window too.",
+				name = L("Where what you do is announced. Your own choice, not sent to other officers; it's always printed in your chat window too."),
 			},
-			loot = channel("loot", "Loot awarded", "GP for an item RCLootCouncil awarded, or one awarded by hand.", 1),
-			action = channel("action", "Other actions",
-				"EP for boss kills, EP / GP given by hand, changes to awards, decay.", 2),
-			undo = channel("undo", "Undo and removals", "Undone rows and removed awards.", 3),
-			raid = channel("raid", "Raid events",
-				"SoTRaid: recording started, raid finished, boss killed. Announced by the raid leader (or whoever started / ended it by hand).", 4),
+			loot = channel("loot", L("Loot awarded"), L("GP for an item RCLootCouncil awarded, or one awarded by hand."), 1),
+			action = channel("action", L("Other actions"),
+				L("EP for boss kills, EP / GP given by hand, changes to awards, decay."), 2),
+			undo = channel("undo", L("Undo and removals"), L("Undone rows and removed awards."), 3),
+			raid = channel("raid", L("Raid events"),
+				L("SoTRaid: recording started, raid finished, boss killed. Announced by the raid leader (or whoever started / ended it by hand)."), 4),
 		},
 	}
 end
@@ -201,26 +204,26 @@ end
 
 local function formulaText(itemID)
 	if not C_Item.GetItemInfo(itemID) then
-		return "loading item..."
+		return L("loading item...")
 	end
 	local gp = ns.Pricing:FormulaGP(itemID)
-	return gp and ("formula " .. gp .. " GP") or "no formula price (no slot)"
+	return gp and L("formula ") .. gp .. " GP" or L("no formula price (no slot)")
 end
 
 function Options:PriceGroup()
 	local group = {
 		type = "group",
-		name = "Item prices",
+		name = L("Item prices"),
 		order = 2,
 		args = {
 			info = {
 				type = "description",
 				order = 0,
-				name = "Items with a price of their own instead of the formula (tokens, quest items, anything it gets wrong). 0 = free. Paste an item with shift-click, or type its ID.",
+				name = L("Items with a price of their own instead of the formula (tokens, quest items, anything it gets wrong). 0 = free. Paste an item with shift-click, or type its ID."),
 			},
 			newItem = {
 				type = "input",
-				name = "Item",
+				name = L("Item"),
 				order = 1,
 				width = 1.6,
 				get = function()
@@ -247,7 +250,7 @@ function Options:PriceGroup()
 			},
 			add = {
 				type = "execute",
-				name = "Add",
+				name = L("Add"),
 				order = 3,
 				width = 0.5,
 				disabled = function()
@@ -270,7 +273,7 @@ function Options:PriceGroup()
 			},
 			list = {
 				type = "header",
-				name = "Priced items",
+				name = L("Priced items"),
 				order = 10,
 			},
 		},
@@ -289,7 +292,7 @@ function Options:PriceGroup()
 	end)
 
 	if #ids == 0 then
-		group.args.none = { type = "description", order = 11, name = "No item has its own price yet." }
+		group.args.none = { type = "description", order = 11, name = L("No item has its own price yet.") }
 	end
 
 	for i, itemID in ipairs(ids) do
@@ -302,7 +305,7 @@ function Options:PriceGroup()
 			name = function()
 				local entry = ns.db.itemValues[key]
 				return itemLabel(itemID) .. "\n|cff888888" .. formulaText(itemID)
-					.. (entry and entry.by and (", set by " .. entry.by) or "") .. "|r"
+					.. (entry and entry.by and (L(", set by ") .. entry.by) or "") .. "|r"
 			end,
 		}
 		group.args["price" .. key] = {
@@ -323,11 +326,11 @@ function Options:PriceGroup()
 		}
 		group.args["remove" .. key] = {
 			type = "execute",
-			name = "Remove",
+			name = L("Remove"),
 			order = 10 + i * 3 + 2,
 			width = 0.5,
 			confirm = true,
-			confirmText = "Use the formula again for this item?",
+			confirmText = L("Use the formula again for this item?"),
 			func = function()
 				ns.Pricing:ClearItemGP(itemID)
 			end,
@@ -363,7 +366,81 @@ local function addToGameOptions(tries)
 	end
 end
 
+-- Czech letters (SoT.Fonts) in AceConfig's dialog, the council's window and the
+-- game's options alike. Its widgets are shared by every addon: they get their
+-- own fonts back before a redraw uses them again, and when the page closes.
+-- Not reached: an open dropdown's entries and the question before Remove -
+-- their Czech keeps to letters the game's font has.
+local APPS = { SoTEPGP = true, SoT = true } -- SoT: Raid\Options.lua
+local undo, hooked, depth = {}, {}, 0
+
+-- A text's height, measured again in our font.
+local function measure(widget)
+	if widget.type == "Label" and widget.label and widget.SetText then
+		widget:SetText(widget.label:GetText())
+	end
+	for _, child in ipairs(widget.children or {}) do
+		measure(child)
+	end
+end
+
+local function czechFonts(root)
+	if not (root and root.frame) then
+		return
+	end
+	if not hooked[root.frame] then
+		hooked[root.frame] = true
+		root.frame:HookScript("OnHide", function()
+			SoT.FontsBack(undo)
+		end)
+	end
+	SoT.Fonts(root.frame, undo)
+	measure(root)
+	if root.DoLayout then
+		root:DoLayout()
+	end
+end
+
+local function czechDialog()
+	local dialog = LibStub("AceConfigDialog-3.0")
+	if SoT.language ~= "cs" or not dialog.FeedGroup then
+		return
+	end
+	local feed = dialog.FeedGroup
+	dialog.FeedGroup = function(self, app, options, container, root, ...)
+		if not APPS[app] then
+			return feed(self, app, options, container, root, ...)
+		end
+		if depth == 0 then
+			SoT.FontsBack(undo)
+		end
+		depth = depth + 1
+		local ok, err = pcall(feed, self, app, options, container, root, ...)
+		depth = depth - 1
+		if not ok then
+			error(err, 0)
+		end
+		if depth == 0 then
+			czechFonts(root)
+		end
+	end
+	local tooltip, busy = dialog.tooltip, false
+	if tooltip then
+		hooksecurefunc(tooltip, "Show", function()
+			local owner = not busy and tooltip:GetOwner()
+			local widget = owner and owner.obj
+			if widget and widget.GetUserData and APPS[widget:GetUserData("appName") or ""] then
+				busy = true
+				SoT.TipFonts(tooltip)
+				tooltip:Show() -- its size again
+				busy = false
+			end
+		end)
+	end
+end
+
 function Options:Init()
+	czechDialog()
 	LibStub("AceConfig-3.0"):RegisterOptionsTable("SoTEPGP", function()
 		return Options:Table()
 	end)

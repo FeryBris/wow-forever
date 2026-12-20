@@ -436,6 +436,21 @@ do
   bagsNow = {}; SoTDB.bankGear = nil; W:Refresh(); assert(not head.gear[1].visible)
   C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, LOCS[30], LOCS[31], LOCS[32] = slots, info, nil, nil, nil
 end
+-- what is missing, by raid
+do
+  local lists, mine, whole = SoT_WebData.bisLists, SoT_WebData.myBis, SoTDB.meList
+  SoTDB.meList = "main"
+  SoT_WebData.myBis = { ["Me Self"] = { spec = "Fury", items = { [5] = "missing", [60] = "missing", [61] = "missing", [62] = "missing", [63] = "missing", [64] = "token" } } }
+  local items = { { id = 5, slot = "Ring", name = "Ring", zone = "Deep (10)" }, { id = 60, slot = "Head", name = "Quest", source = "Quest" }, { id = 61, slot = "Neck", name = "A", source = "Boss", zone = "Deep (10)" },
+    { id = 62, slot = "Back", name = "B", source = "Boss", zone = "Hill (20)" }, { id = 63, slot = "Legs", name = "C", source = "Chief - Hill" }, { id = 64, slot = "Feet", name = "D", zone = "Hill (20)" } }
+  SoT_WebData.bisLists = { { class = "Warrior", spec = "Fury", items = items } }
+  W:Refresh(); assert(Me.order.text == "By raid" and Me.slots[6].item and not Me.places[1])
+  Me.order.scripts.OnClick()
+  assert(Me.order.text == "By slot" and Me.places[1].text:find("^Hill %(20%).*2|r$") and Me.places[2].text:find("^Deep %(10%).*1|r$") and Me.places[3].text:find("^Elsewhere.*1|r$"), Me.places[1].text)
+  assert(Me.slots[1].item.id == 62 and Me.slots[2].item.id == 63 and Me.slots[3].item.id == 61 and Me.slots[4].item.id == 60 and not Me.slots[5].item)
+  Me.order.scripts.OnClick(); assert(not Me.places[1].visible and Me.slots[1].item.id == 5 and SoTDB.meByRaid == nil)
+  SoT_WebData.bisLists, SoT_WebData.myBis, SoTDB.meList = lists, mine, whole; W:Refresh()
+end
 local picks = Me.pick:Open(); assert(#picks == 2 and picks[1].t == "Guild" and not picks[1].on and picks[2].t == "My list" and picks[2].on)
 picks[1].pick(); assert(not Me.ownId and Me.bisTitle.text:find("Fury") and Me.pick.text == "Guild")
 picks[2].pick(); assert(Me.ownId); Me.whole.scripts.OnClick(); assert(W.current == "bis" and T.source == "mine"); W:Show("me")

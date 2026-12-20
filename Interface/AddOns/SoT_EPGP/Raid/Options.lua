@@ -5,6 +5,7 @@
 -- first); without it the settings are only in the council window.
 
 local SoT = _G.SoT
+local L = SoT.L
 local ns = SoT.raid
 if ns.Options then
 	return -- SoT before 1.22.0 brings its own
@@ -49,12 +50,12 @@ function Options:Table()
 			intro = {
 				type = "description",
 				order = 1,
-				name = "Records guild raids for the SoT website: who was there, every pull, loot.",
+				name = L("Records guild raids for the SoT website: who was there, every pull, loot."),
 			},
 			quality = {
 				type = "select",
 				order = 20,
-				name = "Lowest item quality recorded",
+				name = L("Lowest item quality recorded"),
 				values = QUALITY,
 				get = function()
 					return settings().minQuality or 4
@@ -66,8 +67,8 @@ function Options:Table()
 			bench = {
 				type = "multiselect",
 				order = 30,
-				name = "Raid groups that are the bench",
-				desc = "Everyone in these groups is on the bench by themselves.",
+				name = L("Raid groups that are the bench"),
+				desc = L("Everyone in these groups is on the bench by themselves."),
 				values = { "1", "2", "3", "4", "5", "6", "7", "8" },
 				get = function(_, group)
 					return benchGroup(group)

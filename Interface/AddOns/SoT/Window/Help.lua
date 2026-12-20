@@ -176,6 +176,7 @@ local function sections()
 		{ title = "My character", lines = {
 			"Your BiS list slot by slot: the item, where it comes from, its enchant, and your other gear for that slot at the end of the row.",
 			"The dropdown picks the list: the guild's for your class, or one you made.",
+			"By raid shows only what you still miss, under the raid it drops in. By slot goes back.",
 			{ head = "Icons" },
 			Window.CHECK .. "  You wear it. A " .. HAVE.equipped.hex .. "green|r border means worn, a " .. HAVE.bags.hex .. "blue|r one in your bags or bank.",
 			Window.CHECK .. "  In the enchant column: it's enchanted as the list says.",

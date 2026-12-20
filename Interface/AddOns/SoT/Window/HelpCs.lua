@@ -47,6 +47,7 @@ function Window.HelpCs()
 		{ title = "Moje postava", lines = {
 			"Tvůj BiS list slot po slotu: item, odkud je, jeho enchant a na konci řádku tvůj další gear do toho slotu.",
 			"List vybereš v rozbalovacím menu: guildovní pro tvou classu, nebo ten, který sis udělal.",
+			"Podle raidu ukáže jen to, co ti ještě chybí, pod raidem, kde to padá. Podle slotu se vrátíš zpět.",
 			{ head = "Ikony" },
 			Window.CHECK .. "  Máš ho na sobě. " .. HAVE.equipped.hex .. "Zelený|r okraj znamená na sobě, " .. HAVE.bags.hex .. "modrý|r v bagu nebo v bance.",
 			Window.CHECK .. "  Ve sloupci enchantu: má ten enchant, který je v listu.",
