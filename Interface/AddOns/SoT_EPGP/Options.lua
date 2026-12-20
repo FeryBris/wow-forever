@@ -456,5 +456,10 @@ function Options:Init()
 end
 
 function Options:Open()
-	LibStub("AceConfigDialog-3.0"):Open("SoTEPGP")
+	local dialog = LibStub("AceConfigDialog-3.0")
+	dialog:Open("SoTEPGP")
+	local window = dialog.OpenFrames["SoTEPGP"]
+	if window then
+		ns.Darken(window.frame)
+	end
 end
