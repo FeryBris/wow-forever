@@ -627,6 +627,12 @@ SoT.Fonts(frame, undo)
 assert(label.f == FILE and inner.f == FILE and inner.s == 16 and button.font ~= normal and button.font.f == FILE and normal.f == "Friz")
 local count = #undo; SoT.Fonts(frame, undo); assert(#undo == count)
 SoT.FontsBack(undo); assert(label.f == "Friz" and inner.f == "Friz" and button.font == normal and #undo == 0)
+-- a menu's entries: the game's menus raise an error on SetFont itself
+local row = setmetatable({ GetFontObject = function(t) return t.font end, SetFontObject = function(t, f) t.font = f end, GetTextColor = function() return 1, 0, 0, 1 end,
+  SetTextColor = function(t, r, g) t.red = r == 1 and g == 0 end, font = object("GameFontHighlight") }, { __index = function(_, k) error("disallowed: " .. k) end })
+local init; local entry = { AddInitializer = function(_, f) init = f end }
+SoT.MenuFonts({ EnumerateElementDescriptions = function() return ipairs({ entry }) end })
+init({ fontString = row }); assert(row.font.f == FILE and row.red); local font = row.font; init({ fontString = row }); assert(row.font == font); init({})
 ''')
 print('czech ok')
 print('bis tooltip and member window ok')

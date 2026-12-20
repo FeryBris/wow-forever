@@ -109,7 +109,8 @@ function SoT.Font(text)
 	end
 end
 
--- A menu's entries (its own and those that open from it).
+-- A menu's entries (its own and those that open from it). By a font object:
+-- the game's menus raise an error on SetFont, and give the font back themselves.
 function SoT.MenuFonts(root)
 	if SoT.language ~= "cs" or not root.EnumerateElementDescriptions then
 		return
@@ -117,8 +118,12 @@ function SoT.MenuFonts(root)
 	for _, entry in root:EnumerateElementDescriptions() do
 		if entry.AddInitializer then
 			entry:AddInitializer(function(button)
-				if button.fontString then
-					change(button.fontString)
+				local text = button.fontString
+				local object = text and text:GetFontObject()
+				if object and not ours[object] then
+					local r, g, b, a = text:GetTextColor()
+					text:SetFontObject(copyOf(object))
+					text:SetTextColor(r, g, b, a)
 				end
 			end)
 		end
