@@ -114,6 +114,19 @@ function Window:UpdateStatus()
 	self.frame:SetStatusText(tab.Status and tab:Status() or "")
 end
 
+-- AceGUI's window is see-through: our own dark behind it (owner, 2026-12-20).
+-- The frame goes to other addons later, so it's hidden when the window closes.
+local dark
+local function darken(frame)
+	dark = dark or frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+	dark:SetParent(frame)
+	dark:ClearAllPoints()
+	dark:SetPoint("TOPLEFT", 8, -8)
+	dark:SetPoint("BOTTOMRIGHT", -8, 8)
+	dark:SetColorTexture(0.04, 0.04, 0.04, 0.95)
+	dark:Show()
+end
+
 function Window:Show(key)
 	key = key or (ns.db.window and ns.db.window.tab) or "epgp"
 	if self.frame then
@@ -124,6 +137,7 @@ function Window:Show(key)
 	-- AceGUI's FULLSCREEN_DIALOG would cover menus and popups (End raid,
 	-- Undo...); AceGUI sets it again for the next window it hands out.
 	frame.frame:SetFrameStrata("HIGH")
+	darken(frame.frame)
 	frame:SetTitle("Stalkers of Time")
 	frame:SetLayout("Fill")
 	-- Size and position are kept (AceGUI saves them in the status table
@@ -137,6 +151,7 @@ function Window:Show(key)
 	end
 	frame:SetCallback("OnClose", function(widget)
 		_G.SoT.FontsBack(fontsBack)
+		dark:Hide()
 		detach(Window.current)
 		Window.frame, Window.tabs, Window.current = nil, nil, nil
 		AceGUI:Release(widget)
