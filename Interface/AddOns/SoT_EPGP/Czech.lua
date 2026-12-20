@@ -215,7 +215,6 @@ for english, czech in pairs({
 	["Read the gear of guild members near you"] = "Číst gear členů guildy poblízku",
 	["So the website knows the gear of members without SoT. Never runs in combat, and a member's own data always wins."] = "Web tak zná i gear těch, kdo SoT nemají. Nikdy neběží v combatu a vlastní data člena mají vždy přednost.",
 	["Language"] = "Jazyk",
-	["Of both SoT windows. Changes after a reload of the interface."] = "Pro obě okna SoT. Změní se po znovunačtení rozhraní.",
 
 	-- RCLootCouncil's voting frame, item tooltips
 	["Wants "] = "Chce ",

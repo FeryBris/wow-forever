@@ -175,7 +175,6 @@ for english, czech in pairs({
 	["Language"] = "Jazyk",
 	["Czech"] = "Čeština",
 	["Reload"] = "Načíst znovu",
-	["Of both SoT windows. Changes after a reload of the interface."] = "Pro obě okna SoT. Změní se po znovunačtení rozhraní.",
 	["Minimap icon"] = "Ikona u minimapy",
 	["A click opens this window"] = "Kliknutí otevře tohle okno",
 	[", a right-click the settings"] = ", pravé tlačítko nastavení",

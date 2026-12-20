@@ -16,12 +16,6 @@ local NAV, GAP = 150, 20 -- the sections' width; from there to the text
 local BAR = 26 -- the scroll bar
 local LEFT = 300 -- a command's width, its text after it
 
--- The font object, then the language's font: before the text is measured.
-local function setFont(fs, object)
-	fs:SetFontObject(object)
-	SoT.Font(fs)
-end
-
 local Page = {}
 Page.__index = Page
 
@@ -107,7 +101,7 @@ function Page:Fill()
 		if head and i > 1 then
 			y = y + 8
 		end
-		setFont(line.left, head and "GameFontNormalLarge" or "GameFontHighlight")
+		SoT.SetFont(line.left, head and "GameFontNormalLarge" or "GameFontHighlight")
 		line.left:SetWidth(command and left - 10 or self.width)
 		line.left:SetText(command and "|cffffd100" .. command .. "|r" or head or data)
 		line.left:ClearAllPoints()
@@ -116,7 +110,7 @@ function Page:Fill()
 		local height = line.left:GetStringHeight() or 12
 		line.right:SetShown(command and true or false)
 		if command then
-			setFont(line.right, "GameFontHighlight")
+			SoT.SetFont(line.right, "GameFontHighlight")
 			line.right:SetWidth(self.width - left)
 			line.right:SetText(data[2])
 			line.right:ClearAllPoints()

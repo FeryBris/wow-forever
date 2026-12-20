@@ -37,20 +37,17 @@ end
 
 local FILE = "Interface\\AddOns\\SoT\\Media\\Nunito.ttf"
 
--- The same size, outline and colour, in our font; back(): as it was.
-local function change(text, undo)
+-- The same size, outline and colour, in our font. SetFont stays on a text for
+-- good: a font object it gets later no longer changes its font or size. So only
+-- for our own texts that keep their font object.
+local function change(text)
 	local path, size, flags = text:GetFont()
 	if path and path ~= FILE and size and size > 0 then
 		text:SetFont(FILE, size, flags or "")
-		if undo then
-			undo[#undo + 1] = function()
-				text:SetFont(path, size, flags or "")
-			end
-		end
 	end
 end
 
--- Our copy of a game's font object, for what sets its own by the state (buttons).
+-- Our copy of a game's font object.
 local copies, ours = {}, {}
 local function copyOf(object)
 	local name = object:GetName() or tostring(object)
@@ -61,6 +58,58 @@ local function copyOf(object)
 		copies[name], ours[copy] = copy, true
 	end
 	return copies[name]
+end
+
+-- Another font object; the text's own colour and alignment stay.
+local function setObject(text, object)
+	local r, g, b, a = text:GetTextColor()
+	local h, v = text:GetJustifyH(), text:GetJustifyV()
+	text:SetFontObject(object)
+	local r2, g2, b2, a2 = text:GetTextColor()
+	if r ~= r2 or g ~= g2 or b ~= b2 or a ~= a2 then
+		text:SetTextColor(r, g, b, a)
+	end
+	if text:GetJustifyH() ~= h then
+		text:SetJustifyH(h)
+	end
+	if text:GetJustifyV() ~= v then
+		text:SetJustifyV(v)
+	end
+end
+
+-- For a text others use too: by a font object, which leaves nothing behind;
+-- one with a font of its own (SetFont) gets that one back.
+local function lend(text, undo)
+	local path, size, flags = text:GetFont()
+	if not path or path == FILE or not size or size <= 0 then
+		return
+	end
+	local object = text:GetFontObject()
+	local objectPath, objectSize
+	if object then
+		objectPath, objectSize = object:GetFont()
+	end
+	if objectPath == path and objectSize and math.abs(objectSize - size) < 0.1 then
+		setObject(text, copyOf(object))
+		undo[#undo + 1] = function()
+			if ours[text:GetFontObject()] then -- else someone gave it another by now
+				setObject(text, object)
+			end
+		end
+	else
+		text:SetFont(FILE, size, flags or "")
+		undo[#undo + 1] = function()
+			text:SetFont(path, size, flags or "")
+		end
+	end
+end
+
+local function apply(text, undo)
+	if undo then
+		lend(text, undo)
+	else
+		change(text)
+	end
 end
 
 -- Every text in a frame, after it was filled (new ones come with the rows).
@@ -83,11 +132,11 @@ function SoT.Fonts(frame, undo)
 			end
 		end
 	elseif frame:IsObjectType("EditBox") then
-		change(frame, undo)
+		apply(frame, undo)
 	end
 	for _, region in ipairs({ frame:GetRegions() }) do
 		if region:IsObjectType("FontString") then
-			change(region, undo)
+			apply(region, undo)
 		end
 	end
 	for _, child in ipairs({ frame:GetChildren() }) do
@@ -102,11 +151,10 @@ function SoT.FontsBack(undo)
 	end
 end
 
--- Right after SetFontObject, where the text is measured.
-function SoT.Font(text)
-	if SoT.language == "cs" then
-		change(text)
-	end
+-- Instead of SetFontObject, for a text of ours that gets another one later.
+-- `name`: the game's font object.
+function SoT.SetFont(text, name)
+	text:SetFontObject(SoT.language == "cs" and _G[name] and copyOf(_G[name]) or name)
 end
 
 -- A menu's entries (its own and those that open from it). By a font object:
@@ -121,9 +169,7 @@ function SoT.MenuFonts(root)
 				local text = button.fontString
 				local object = text and text:GetFontObject()
 				if object and not ours[object] then
-					local r, g, b, a = text:GetTextColor()
-					text:SetFontObject(copyOf(object))
-					text:SetTextColor(r, g, b, a)
+					setObject(text, copyOf(object))
 				end
 			end)
 		end
@@ -153,7 +199,7 @@ function SoT.TipFonts(tooltip, before)
 		for _, side in ipairs({ "TextLeft", "TextRight" }) do
 			local text = _G[name .. side .. i]
 			if text then
-				change(text, undo)
+				lend(text, undo)
 			end
 		end
 	end

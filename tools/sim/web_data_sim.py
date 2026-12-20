@@ -613,26 +613,39 @@ assert(W.buttons.raids.label.text == "Guilda" and W.tabs.help.page.sections[1].t
 for _, source in ipairs({ "wowhead", "mine", "bisLists" }) do W:Show("bis") W.tabs.bis:SetSource(source) end
 assert(SoT.Date("%a %H", 0):find("^Čt "))
 local FILE = "Interface\\AddOns\\SoT\\Media\\Nunito.ttf"
-local function text(size) return { f = "Friz", s = size, GetFont = function(t) return t.f, t.s, "" end, SetFont = function(t, f, s) t.f, t.s = f, s end,
-  IsObjectType = function(_, k) return k == "FontString" end } end
-local function object(name) local o = text(12) o.GetName = function() return name end o.CopyFontObject = function(t, from) t.s = from.s end return o end
+-- as the game: after SetFont, SetFontObject no longer changes the font
+local function object(name, size) return { f = "Friz", s = size or 12, GetName = function() return name end, GetFont = function(t) return t.f, t.s, "" end,
+  SetFont = function(t, f, s) t.f, t.s = f, s end, CopyFontObject = function(t, from) t.f, t.s = from.f, from.s end } end
 function CreateFont(name) return object(name) end
-local label, inner, normal = text(12), text(16), object("GameFontNormal")
+local normal, large = object("GameFontNormal"), object("GameFontNormalLarge", 16)
+GameFontNormal, GameFontNormalLarge = normal, large
+local function text(font) return { o = font, red = 1, j = "LEFT", GetFontObject = function(t) return t.o end, SetFontObject = function(t, o) t.o, t.red = type(o) == "string" and _G[o] or o, 0 end,
+  GetFont = function(t) if t.own then return t.own[1], t.own[2], "" end return t.o:GetFont() end, SetFont = function(t, f, s) t.own = { f, s } end,
+  GetTextColor = function(t) return t.red, 0, 0, 1 end, SetTextColor = function(t, r) t.red = r end, GetJustifyH = function(t) return t.j end, SetJustifyH = function(t, j) t.j = j end,
+  GetJustifyV = function() return "MIDDLE" end, SetJustifyV = function() end, IsObjectType = function(_, k) return k == "FontString" end } end
+local function font(t) local f, s = t:GetFont() return f == FILE, s end
+local label, inner = text(normal), text(large)
 local button = { font = normal, IsObjectType = function(_, k) return k == "Button" end, GetRegions = function() return label end, GetChildren = function() end }
 for _, state in ipairs({ "Normal", "Highlight", "Disabled" }) do
   button["Get" .. state .. "FontObject"] = function(b) return b.font end; button["Set" .. state .. "FontObject"] = function(b, f) b.font = f end end
 local frame = { IsObjectType = function() return false end, GetRegions = function() return inner end, GetChildren = function() return button end }
 local undo = {}
 SoT.Fonts(frame, undo)
-assert(label.f == FILE and inner.f == FILE and inner.s == 16 and button.font ~= normal and button.font.f == FILE and normal.f == "Friz")
+local isOurs, size = font(inner)
+assert(font(label) and isOurs and size == 16 and label.red == 1 and button.font ~= normal and button.font.f == FILE and normal.f == "Friz")
 local count = #undo; SoT.Fonts(frame, undo); assert(#undo == count)
-SoT.FontsBack(undo); assert(label.f == "Friz" and inner.f == "Friz" and button.font == normal and #undo == 0)
+SoT.FontsBack(undo); assert(label.o == normal and inner.o == large and not label.own and not inner.own and label.red == 1 and button.font == normal and #undo == 0)
+label.own = { "Friz", 20 }; SoT.Fonts(frame, undo); assert(font(label)); SoT.FontsBack(undo); assert(label.own[1] == "Friz" and label.own[2] == 20)   -- had its own
+-- a help line: a heading in one section, a text in the next
+local line = text(normal)
+SoT.SetFont(line, "GameFontNormalLarge"); isOurs, size = font(line); assert(isOurs and size == 16)
+SoT.Fonts({ IsObjectType = function() return false end, GetRegions = function() return line end, GetChildren = function() end })
+SoT.SetFont(line, "GameFontNormal"); isOurs, size = font(line); assert(isOurs and size == 12, size)
 -- a menu's entries: the game's menus raise an error on SetFont itself
-local row = setmetatable({ GetFontObject = function(t) return t.font end, SetFontObject = function(t, f) t.font = f end, GetTextColor = function() return 1, 0, 0, 1 end,
-  SetTextColor = function(t, r, g) t.red = r == 1 and g == 0 end, font = object("GameFontHighlight") }, { __index = function(_, k) error("disallowed: " .. k) end })
+local row = text(normal); row.SetFont = function() error("disallowed") end
 local init; local entry = { AddInitializer = function(_, f) init = f end }
 SoT.MenuFonts({ EnumerateElementDescriptions = function() return ipairs({ entry }) end })
-init({ fontString = row }); assert(row.font.f == FILE and row.red); local font = row.font; init({ fontString = row }); assert(row.font == font); init({})
+init({ fontString = row }); assert(font(row) and row.red == 1); local was = row.o; init({ fontString = row }); assert(row.o == was); init({})
 ''')
 print('czech ok')
 print('bis tooltip and member window ok')

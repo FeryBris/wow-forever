@@ -93,7 +93,6 @@ function Tab:Holder()
 	local y = -(#others > 0 and 336 + #others * 60 or 312)
 	text(holder, "GameFontNormalLarge", 4, y, L("Language"))
 	_G.SoT.window.Language(holder, 2, y - 24)
-	hint(holder, 4, y - 56, L("Of both SoT windows. Changes after a reload of the interface."))
 	return holder
 end
 
