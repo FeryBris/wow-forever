@@ -488,6 +488,10 @@ end
 -- An item handed out by hand (SoTEPGP's Loot tab): the raid's loot for the
 -- website, and an award like RCLootCouncil's.
 -- award = { id, link, winner, response, responseId, boss }
+-- The item's drop, when the recording saw it (looted by the master looter)
+-- and no award by hand has it yet: the award claims it (claimedBy). Else a
+-- copy of the item is added (awardId), so the website has the drop - a copy
+-- beside the real drop made the website keep that one as the looter's.
 function Tracker:AddAward(award)
 	local raid = self:Current()
 	if not raid then
@@ -498,6 +502,14 @@ function Tracker:AddAward(award)
 	award.winner = ns.CanonicalName(award.winner)
 	raid.awards = raid.awards or {}
 	raid.awards[#raid.awards + 1] = award
+	local itemId = ns.ItemIdFromLink(award.link)
+	for j = #raid.loot, 1, -1 do
+		local item = raid.loot[j]
+		if item.id == itemId and not item.awardId and not item.claimedBy then
+			item.claimedBy = award.id
+			return true
+		end
+	end
 	raid.loot[#raid.loot + 1] = {
 		awardId = award.id,
 		id = ns.ItemIdFromLink(award.link),
@@ -559,6 +571,12 @@ function SoTRaid_UpdateAward(id, changes)
 					table.remove(raid.awards, i)
 					if loot then
 						table.remove(raid.loot, loot)
+					end
+					-- A claimed drop stays: it did drop.
+					for _, item in ipairs(raid.loot) do
+						if item.claimedBy == id then
+							item.claimedBy = nil
+						end
 					end
 				else
 					if changes.winner then
