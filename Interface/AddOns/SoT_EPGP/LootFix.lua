@@ -230,6 +230,7 @@ end
 -- awards the new rules change: weapons (x1.25), BIS/Need and items on the
 -- winner's guild list. Awards given by hand keep their typed GP.
 local REPRICE = "2026-12-22"
+local repriceTries = 0
 
 function LootFix:Reprice()
 	if ns.db.repriced == REPRICE or not ns.IsGuildMaster() or not data() then
@@ -248,16 +249,17 @@ function LootFix:Reprice()
 			awards[hid] = true
 		end
 	end
-	local todo = {}
+	local todo, missing = {}, 0
 	for hid in pairs(awards) do
 		local rows = ns.LootEdit:ActiveRows(hid)
 		local last = rows[#rows]
-		if last and last.link then
-			local itemGP = ns.Pricing:ItemGP(last.link)
-			if not itemGP then
-				C_Item.GetItemInfo(last.link) -- ask the server; the next pass prices it
-				return
-			end
+		local itemGP = last and last.link and ns.Pricing:ItemGP(last.link)
+		-- Not cached yet: GetItemInfo asks the server, the next try prices
+		-- it. Cached without a price (a token: no slot): keeps its GP.
+		if last and last.link and not itemGP and not C_Item.GetItemInfo(last.link) then
+			missing = missing + 1
+		end
+		if itemGP then
 			local gp = 0
 			for _, row in ipairs(rows) do
 				gp = gp + row.gp
@@ -276,6 +278,13 @@ function LootFix:Reprice()
 				end
 			end
 		end
+	end
+	if missing > 0 and repriceTries < 30 then
+		repriceTries = repriceTries + 1
+		C_Timer.After(5, function()
+			LootFix:Reprice()
+		end)
+		return
 	end
 	table.sort(todo, function(a, b)
 		return a.hid < b.hid
