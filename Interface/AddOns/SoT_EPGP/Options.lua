@@ -103,7 +103,7 @@ function Options:Table()
 			bossEP = number("bossEP", L("EP per boss"), L("Unless the boss has its own value (/sot epgp bossep)."), 4, 0, 1000),
 			benchPct = number("benchPct", L("Bench EP %"), L("Of the boss EP, for the bench (Raids tab)."), 5, 0, 100, 5),
 			gpBase = number("gpBase", L("GP base"), L("GP = base x 2^(item level / 26 + quality - 4) x slot."), 6, 0.5, 50, 0.01),
-			autoBossEP = toggle("autoBossEP", L("EP for boss kills automatically"), L("Given by the master looter or raid leader, if an officer."), 10),
+			autoBossEP = toggle("autoBossEP", L("EP for boss kills automatically"), L("Given by the master looter or raid leader, if an officer, while RCLootCouncil handles the loot."), 10),
 			autoGP = toggle("autoGP", L("GP when RCLootCouncil awards an item"), L("Charged by the master looter, if an officer."), 11),
 			responses = responses,
 			officerRank = {

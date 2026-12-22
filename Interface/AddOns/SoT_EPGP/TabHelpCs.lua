@@ -11,7 +11,7 @@ function ns.HelpCs()
 			{ head = "Jak probíhá raid" },
 			"1. Raid leader nebo assistant může pozvat všechny přihlášené: /sot raid invite.",
 			"2. Nahrávání začne samo, jakmile jste v raid skupině uvnitř raidu. Když v raidu nikdo nenahrává, SoT upozorní raid leadera, assistanty a officery.",
-			"3. Zabitý boss dává EP a item přidělený v RCLootCouncil účtuje GP.",
+			"3. Zabitý boss dává EP a item přidělený v RCLootCouncil účtuje GP. Jen když master looter při vstupu do raidu potvrdí použití RCLootCouncil: bez něj je raid mimo EPGP.",
 			"4. Raid skončí sám po 30 minutách venku, nebo tlačítkem Ukončit raid. Po /reload nebo odhlášení ho SoT Companion nahraje na web.",
 			{ head = "Officeři" },
 			"Officeři jsou ranky, které guild master vybral v nastavení EPGP. Jen oni můžou měnit EP a GP. Změny si officeři mezi sebou posílají přímo ve hře.",

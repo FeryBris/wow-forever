@@ -4,7 +4,9 @@
 --     makes ours, so an award is charged once.
 --   * EP for a boss kill: ENCOUNTER_END (success), awarded by the master
 --     looter or raid leader who is an officer. Two officers awarding the
---     same kill write the same ids, so it counts once.
+--     same kill write the same ids, so it counts once. Only while
+--     RCLootCouncil handles the loot: a raid where the master looter said
+--     no to it is outside EPGP (owner, 2026-12-22).
 --   * EP / GP / PR columns in the voting frame (VotingFrame/ColumnAPI.lua).
 
 local _, ns = ...
@@ -81,9 +83,14 @@ function LootCouncil:Bench(inGroup)
 	return names
 end
 
+-- RCLootCouncil's handleLoot: the master looter said yes to using it in
+-- this raid (sent to the whole group, so the raid leader knows it too).
 function LootCouncil:MayAutoAward()
 	local addon = rc()
-	return ns.IsOfficer() and ((addon and addon.isMasterLooter) or UnitIsGroupLeader("player"))
+	if not (addon and addon.handleLoot) then
+		return false
+	end
+	return ns.IsOfficer() and (addon.isMasterLooter or UnitIsGroupLeader("player"))
 end
 
 -- EP for a kill to the raid, and benchPct % of it to the bench.

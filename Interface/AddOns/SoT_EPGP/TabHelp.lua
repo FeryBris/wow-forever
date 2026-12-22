@@ -16,7 +16,7 @@ local function sections()
 			{ head = "A raid night" },
 			"1. The raid's leader or an assistant can invite everyone who signed up: /sot raid invite.",
 			"2. The recording starts by itself once you're in a raid group inside a raid instance. If nobody in the raid records, SoT warns the leader, the assistants and the officers.",
-			"3. A boss kill gives EP, and an item awarded in RCLootCouncil charges GP.",
+			"3. A boss kill gives EP, and an item awarded in RCLootCouncil charges GP. Only when the master looter says yes to RCLootCouncil on entering the raid: without it the raid is outside EPGP.",
 			"4. The raid ends by itself after 30 minutes outside, or with End raid. After /reload or logout, SoT Companion uploads it.",
 			{ head = "Officers" },
 			"Officers are the guild ranks the guild master picked in the EPGP settings. Only they can change EP and GP. The changes travel between officers in the game.",

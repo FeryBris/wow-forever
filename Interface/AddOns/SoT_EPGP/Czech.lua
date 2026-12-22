@@ -302,7 +302,7 @@ for english, czech in pairs({
 	["GP base"] = "Základ ceny GP",
 	["GP = base x 2^(item level / 26 + quality - 4) x slot."] = "GP = základ x 2^(item level / 26 + kvalita - 4) x slot.",
 	["EP for boss kills automatically"] = "EP za zabité bosse automaticky",
-	["Given by the master looter or raid leader, if an officer."] = "Dává je master looter nebo raid leader, pokud je officer.",
+	["Given by the master looter or raid leader, if an officer, while RCLootCouncil handles the loot."] = "Dává je master looter nebo raid leader, pokud je officer, a jen když loot rozděluje RCLootCouncil.",
 	["GP when RCLootCouncil awards an item"] = "GP za item přidělený v RCLootCouncil",
 	["Charged by the master looter, if an officer."] = "Účtuje je master looter, pokud je officer.",
 	["Officers"] = "Officeři",
