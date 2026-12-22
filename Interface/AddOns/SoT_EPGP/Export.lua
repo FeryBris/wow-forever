@@ -6,7 +6,8 @@
 -- {
 --   format = 1, guild, exportedAt, exportedBy,
 --   settings = { baseGp, minEp, decayPercent, bossEp, benchPercent },
---   entries = [ { id, at, character, alt, ep, gp, kind, reason, boss, encounterId, difficulty, itemId, by } ],
+--   entries = [ { id, at, character, alt, ep, gp, kind, reason, boss, encounterId, difficulty, itemId, responseId, by } ],
+--     (responseId: a loot row's RCLootCouncil button = the website's response)
 --     (character = the main when an alt got it; alt = that alt, else absent)
 --   alts = [ { alt, main, by, at } ],
 --   bossValues = [ { boss, value, by, at } ],
@@ -35,6 +36,7 @@ function Export:Build()
 			encounterId = row.encounterID,
 			difficulty = row.difficulty,
 			itemId = row.itemID,
+			responseId = row.kind == "loot" and tonumber(row.responseID) or nil,
 			by = row.by,
 		}
 	end

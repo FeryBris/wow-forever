@@ -143,6 +143,7 @@ for english, czech in pairs({
 
 	-- Loot
 	["Response (click: next)"] = "Odpověď (klik: další)",
+	["RCLootCouncil's history: %d awards now have the guild's responses."] = "Historie RCLootCouncil: %d předmětů má teď odpovědi guildy.",
 	["Boss (empty: trash)"] = "Boss (nic: trash)",
 	["Award item"] = "Přidělit item",
 	["who won it? Type or pick the winner's name."] = "kdo ho dostal? Napiš nebo vyber jméno.",

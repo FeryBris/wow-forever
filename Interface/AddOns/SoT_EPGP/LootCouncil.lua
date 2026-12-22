@@ -177,6 +177,8 @@ function LootCouncil:OnHistory(history, winner, tries)
 		link = link,
 		boss = history.boss,
 		response = history.response,
+		-- LootFix tells old rows by a missing number.
+		responseID = not history.isAwardReason and tonumber(history.responseID) or nil,
 	})
 	if row then
 		ns.Announce("loot", "%s: %d GP for %s (%s, %d %%).", name, gp, link, tostring(history.response), pct)

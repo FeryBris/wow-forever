@@ -147,6 +147,7 @@ frame:SetScript("OnEvent", function(_, event, name)
 		ns.VotingPrice:Init()
 		ns.Wants:Init()
 		ns.Options:Init()
+		ns.LootFix:Init()
 	elseif event == "GUILD_ROSTER_UPDATE" then
 		ns.RefreshRosterNames()
 	elseif event == "PLAYER_LOGOUT" then
