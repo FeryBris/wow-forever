@@ -10,7 +10,8 @@
 --
 -- RCLootCouncil's own history window edits (RCHistory_NameEdit /
 -- RCHistory_ResponseEdit, lootHistory.lua CreateRightClickMenu) move the GP
--- the same way.
+-- the same way, and deleting an entry there gives its GP back (owner,
+-- 2026-12-22) - RCLootCouncil sends nothing for that, see LootEdit:Init.
 
 local _, ns = ...
 
@@ -282,6 +283,61 @@ local function rcEntry(row)
 	local lootDB = addon and addon.lootDB and addon.lootDB.factionrealm
 	local list = type(row) == "table" and lootDB and lootDB[row.name]
 	return list and list[row.num]
+end
+
+-- An award gone from RCLootCouncil's history: its GP back. Undo rows have
+-- fixed ids, so officers doing it at once write each one once.
+function LootEdit:Refund(hid)
+	if not hid or self:FindRC(hid) or not ns.IsOfficer() then
+		return
+	end
+	local rows = self:ActiveRows(hid)
+	if #rows == 0 then
+		return
+	end
+	local gp = 0
+	for _, row in ipairs(rows) do
+		gp = gp + row.gp
+		ns.Ledger:Undo(row.id)
+	end
+	local last = rows[#rows]
+	ns.Announce("undo", "removed %s (%s), %d GP given back.", tostring(last.link), last.char or last.name, gp)
+	self:Done()
+end
+
+-- RCLootCouncil sends no message when an entry is deleted: its history
+-- window's delete button (LootHistory.SetCellDelete, double click: tremove)
+-- is wrapped, and the delete the master looter sends to the council
+-- (OnHistoryDeleteReceived) is hooked. Not its bulk deletes (a player's or
+-- an instance's whole history, entries older than a date): those tidy up.
+function LootEdit:Init()
+	local addon = rc()
+	local history = addon and addon:GetModule("RCLootHistory", true)
+	if not history then
+		return
+	end
+	hooksecurefunc(history, "OnHistoryDeleteReceived", function(_, id)
+		LootEdit:Refund(id)
+	end)
+	local setCellDelete = history.SetCellDelete
+	if type(setCellDelete) ~= "function" then
+		return
+	end
+	-- BuildData puts the function into each row when the window fills.
+	history.SetCellDelete = function(rowFrame, frame, data, cols, row, realrow, ...)
+		setCellDelete(rowFrame, frame, data, cols, row, realrow, ...)
+		local click = frame and frame:GetScript("OnClick")
+		if not click then
+			return
+		end
+		frame:SetScript("OnClick", function(...)
+			local entry = type(data) == "table" and rcEntry(data[realrow])
+			click(...)
+			if entry and entry.id then
+				LootEdit:Refund(entry.id)
+			end
+		end)
+	end
 end
 
 events:RegisterMessage("RCHistory_NameEdit", function(_, row)
