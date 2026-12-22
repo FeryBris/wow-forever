@@ -39,6 +39,11 @@ function Pricing:FormulaGP(item)
 	return math.floor(ns.Settings().gpBase * 2 ^ (itemLevel / 26 + quality - 4) * slot + 0.5)
 end
 
+Pricing.WEAPONS = {
+	INVTYPE_2HWEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true,
+	INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true,
+}
+
 -- GP of an item link or ID, and how it was found ("price", "formula").
 -- An officer's price wins (a removed one is { removed = true }).
 function Pricing:ItemGP(item)
@@ -68,6 +73,23 @@ function Pricing:ResponsePct(responseID, isAwardReason)
 		return 100
 	end
 	return 0 -- PASS, AUTOPASS, BONUSROLL...: not a request for the item
+end
+
+-- BIS/Need's button.
+Pricing.BIS_RESPONSE = 1
+
+-- % an award pays: its response's, but an item on the winner's guild BiS
+-- list pays at least BIS/Need's, whichever button was clicked (owner,
+-- 2026-12-22). Award reasons and passes still pay nothing.
+function Pricing:AwardPct(responseID, isAwardReason, winner, itemID, class)
+	local pct = self:ResponsePct(responseID, isAwardReason)
+	if pct <= 0 or not winner or not itemID then
+		return pct
+	end
+	if ns.LootFix and ns.LootFix:OnGuildList(winner, class, itemID) then
+		return math.max(pct, self:ResponsePct(self.BIS_RESPONSE))
+	end
+	return pct
 end
 
 function Pricing:BossEP(name)

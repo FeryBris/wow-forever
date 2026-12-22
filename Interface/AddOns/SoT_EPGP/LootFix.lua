@@ -87,6 +87,20 @@ function LootFix:IsBis(d, people, name, class, itemID)
 	return false
 end
 
+-- Pricing: is the item on the winner's own guild list? Only a raider whose
+-- list is known, so a guess never charges more.
+local cache = { d = nil, people = nil }
+function LootFix:OnGuildList(name, class, itemID)
+	local d = data()
+	if not d or not name then
+		return false
+	end
+	if cache.d ~= d then
+		cache.d, cache.people = d, lists(d)
+	end
+	return cache.people[name] ~= nil and self:IsBis(d, cache.people, name, class, itemID)
+end
+
 function LootFix:Target(d, people, text, name, class, itemID)
 	if text == "Mainspec/Need" then
 		return self:IsBis(d, people, name, class, itemID) and GUILD[1] or GUILD[2]
@@ -212,6 +226,80 @@ function LootFix:Run()
 	end
 end
 
+-- One pass (guild master, 2026-12-22): BIS/Need to 150 %, then reprice the
+-- awards the new rules change: weapons (x1.25), BIS/Need and items on the
+-- winner's guild list. Awards given by hand keep their typed GP.
+local REPRICE = "2026-12-22"
+
+function LootFix:Reprice()
+	if ns.db.repriced == REPRICE or not ns.IsGuildMaster() or not data() then
+		return
+	end
+	local settings = ns.Settings()
+	if settings.responses["1"] ~= 150 then
+		settings.responses["1"] = 150
+		settings.t = GetServerTime()
+		ns.Sync:SendSettings()
+	end
+	local awards = {}
+	for id, row in pairs(ns.db.entries) do
+		local hid = row.kind == "loot" and id:match("^loot:([^:]+):")
+		if hid and not hid:match("^m") then
+			awards[hid] = true
+		end
+	end
+	local todo = {}
+	for hid in pairs(awards) do
+		local rows = ns.LootEdit:ActiveRows(hid)
+		local last = rows[#rows]
+		if last and last.link then
+			local itemGP = ns.Pricing:ItemGP(last.link)
+			if not itemGP then
+				C_Item.GetItemInfo(last.link) -- ask the server; the next pass prices it
+				return
+			end
+			local gp = 0
+			for _, row in ipairs(rows) do
+				gp = gp + row.gp
+			end
+			local winner = last.char or last.name
+			local entry = ns.LootEdit:FindRC(hid)
+			local class = (entry and entry.class) or classOf(winner)
+			local equipLoc = select(4, C_Item.GetItemInfoInstant(last.link))
+			local itemID = last.itemID or ns.ItemIdFromLink(last.link)
+			if ns.Pricing.WEAPONS[equipLoc or ""] or tonumber(last.responseID) == ns.Pricing.BIS_RESPONSE
+				or self:OnGuildList(winner, class, itemID) then
+				local pct = ns.Pricing:AwardPct(last.responseID, false, winner, itemID, class)
+				local newGP = math.floor(itemGP * pct / 100 + 0.5)
+				if gp > 0 and newGP ~= gp then
+					todo[#todo + 1] = { hid = hid, last = last, winner = winner, rc = entry ~= nil, gp = gp, newGP = newGP }
+				end
+			end
+		end
+	end
+	table.sort(todo, function(a, b)
+		return a.hid < b.hid
+	end)
+	local delta = 0
+	for _, t in ipairs(todo) do
+		ns.LootEdit:Recharge({
+			source = t.rc and "rc" or "manual",
+			hid = t.hid,
+			winner = t.winner,
+			link = t.last.link,
+			boss = t.last.boss,
+			response = t.last.response,
+			responseID = t.last.responseID,
+			gp = t.newGP,
+		})
+		delta = delta + t.newGP - t.gp
+	end
+	ns.db.repriced = REPRICE
+	ns.LootEdit:Done()
+	ns.Changed()
+	ns.Announce("action", "GP repriced (weapons x1.25, BiS 150%%): %d awards, %+d GP.", #todo, delta)
+end
+
 -- After login, and again once the other officers' rows had time to come.
 function LootFix:Init()
 	local frame = CreateFrame("Frame")
@@ -221,6 +309,7 @@ function LootFix:Init()
 		for _, delay in ipairs({ 20, 180 }) do
 			C_Timer.After(delay, function()
 				LootFix:Run()
+				LootFix:Reprice()
 			end)
 		end
 	end)

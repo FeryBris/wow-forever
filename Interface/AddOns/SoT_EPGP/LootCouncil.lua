@@ -171,12 +171,12 @@ function LootCouncil:OnHistory(history, winner, tries)
 		end
 		return
 	end
-	local pct = ns.Pricing:ResponsePct(history.responseID, history.isAwardReason)
+	local name = ns.CanonicalName(winner)
+	local pct = ns.Pricing:AwardPct(history.responseID, history.isAwardReason, name, ns.ItemIdFromLink(link), history.class)
 	local gp = math.floor(itemGP * pct / 100 + 0.5)
 	if gp <= 0 then
 		return
 	end
-	local name = ns.CanonicalName(winner)
 	local row = ns.Ledger:Adjust(name, 0, gp, history.response, {
 		id = "loot:" .. tostring(history.id or ns.Ledger:NewId("loot")) .. ":" .. name,
 		kind = "loot",

@@ -65,7 +65,7 @@ function Options:Table()
 			info = {
 				type = "description",
 				order = 0,
-				name = L("How much of an item's GP each RCLootCouncil button pays, in %. Award reasons (Disenchant, Banking...) pay nothing."),
+				name = L("How much of an item's GP each RCLootCouncil button pays, in %. An item on the winner's guild BiS list pays at least button 1's %, whichever button was clicked. Award reasons (Disenchant, Banking...) pay nothing."),
 			},
 		},
 	}

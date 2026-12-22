@@ -218,7 +218,9 @@ function Tab:CreateAwardForm(holder)
 		local link = itemLink(item:GetText())
 		local itemGP = link and ns.Pricing:ItemGP(link)
 		if itemGP then
-			gpBox:SetText(math.floor(itemGP * ns.Pricing:ResponsePct(current().id) / 100 + 0.5))
+			local name = ns.CanonicalName(winner:GetText():match("^%s*(.-)%s*$"))
+			local pct = ns.Pricing:AwardPct(current().id, false, name ~= "" and name or nil, ns.ItemIdFromLink(link))
+			gpBox:SetText(math.floor(itemGP * pct / 100 + 0.5))
 		else
 			gpBox:SetText("")
 		end

@@ -23,7 +23,9 @@ ns.DEFAULTS = {
 	autoGP = true,
 	-- GP % per RCLootCouncil response (button number); others 100 %, award
 	-- reasons (Disenchant, Banking...) 0 %.
-	responses = { ["1"] = 100, ["2"] = 100, ["3"] = 100, ["4"] = 50 },
+	-- BIS/Need 150 % (owner, 2026-12-22); an item on the winner's guild BiS
+	-- list pays it whatever the button (Pricing:AwardPct).
+	responses = { ["1"] = 150, ["2"] = 100, ["3"] = 100, ["4"] = 50 },
 }
 
 local function copy(value)

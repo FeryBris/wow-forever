@@ -285,7 +285,7 @@ for english, czech in pairs({
 	-- EPGP settings (Options.lua), the game's options (Raid\Options.lua). The
 	-- channels and the question before Remove: no č ď ě ň ř ť ů (Options.lua).
 	["GP per response"] = "GP podle odpovědi",
-	["How much of an item's GP each RCLootCouncil button pays, in %. Award reasons (Disenchant, Banking...) pay nothing."] = "Kolik z GP itemu zaplatí každé tlačítko v RCLootCouncil, v %. Důvody přidělení (Disenchant, Banking...) neplatí nic.",
+	["How much of an item's GP each RCLootCouncil button pays, in %. An item on the winner's guild BiS list pays at least button 1's %, whichever button was clicked. Award reasons (Disenchant, Banking...) pay nothing."] = "Kolik z GP itemu zaplatí každé tlačítko v RCLootCouncil, v %. Item na guildovním BiS listu výherce zaplatí aspoň % tlačítka 1, ať kliknul na kterékoli. Důvody přidělení (Disenchant, Banking...) neplatí nic.",
 	["Button "] = "Tlačítko ",
 	["General"] = "Obecné",
 	["Officers change these; the change goes to every officer. PR = EP / (GP + base GP)."] = "Mění je officeři a změna dojde všem officerům. PR = EP / (GP + základní GP).",

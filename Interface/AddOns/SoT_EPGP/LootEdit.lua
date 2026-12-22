@@ -220,7 +220,8 @@ local function responseGP(award, response)
 	if not itemGP then
 		return award.gp
 	end
-	return math.floor(itemGP * ns.Pricing:ResponsePct(response.id, response.isAwardReason) / 100 + 0.5)
+	local pct = ns.Pricing:AwardPct(response.id, response.isAwardReason, award.winner, ns.ItemIdFromLink(award.link))
+	return math.floor(itemGP * pct / 100 + 0.5)
 end
 
 function LootEdit:SetResponse(hid, response)
