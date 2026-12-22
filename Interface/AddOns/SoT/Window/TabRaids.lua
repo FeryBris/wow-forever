@@ -154,12 +154,12 @@ function Raids:RefreshStanding()
 		cell.value:SetText(amounts and amounts[column] or "")
 	end
 	self.standingRule:SetShown(s ~= nil)
-	self.standingText:SetText(s and "" or epgp and L("Link this character to your account on the website.") or L("Not from the website yet."))
+	self.standingText:SetText(s and "" or epgp and L("Link this character to your account on the website.") or L("Not here yet: SoT Companion brings it from the website."))
 end
 
 function Raids:RefreshLoot()
 	local loot = Window.Web("myLoot")
-	self.lootText:SetText(loot and L("No loot yet.") or L("Not from the website yet."))
+	self.lootText:SetText(loot and L("No loot yet.") or L("Not here yet: SoT Companion brings it from the website."))
 	loot = loot or {}
 	for i, row in ipairs(self.loot) do
 		local item = loot[i]
@@ -181,7 +181,7 @@ end
 
 function Raids:RefreshComing()
 	local raids = Window.Web("raids")
-	local empty = raids and L("No raid planned.") or L("Not from the website yet.")
+	local empty = raids and L("No raid planned.") or L("Not here yet: SoT Companion brings it from the website.")
 	raids = raids or {}
 	for i, line in ipairs(self.coming) do
 		local raid = raids[i]
@@ -261,7 +261,7 @@ function VIEWS.history()
 			text = not entry.id and (boss and not reason:find(boss, 1, true) and boss .. "  |cff888888" .. reason .. "|r" or reason) or nil,
 		}
 	end
-	return L("EPGP history") .. (of ~= player() and ": " .. of or ""), lines, history and L("Nothing yet.") or L("Not from the website yet.")
+	return L("EPGP history") .. (of ~= player() and ": " .. of or ""), lines, history and L("Nothing yet.") or L("Not here yet: SoT Companion brings it from the website.")
 end
 
 function VIEWS.loot()
@@ -271,7 +271,7 @@ function VIEWS.loot()
 		lines[#lines + 1] = { a = "|cff888888" .. day(item.at) .. "|r", b = item.character,
 			item = item.id and item or nil, text = not item.id and item.name or nil }
 	end
-	return L("All loot of your characters"), lines, loot and L("No loot yet.") or L("Not from the website yet.")
+	return L("All loot of your characters"), lines, loot and L("No loot yet.") or L("Not here yet: SoT Companion brings it from the website.")
 end
 
 -- The roles in two halves: tanks and healers, damage and who isn't coming.

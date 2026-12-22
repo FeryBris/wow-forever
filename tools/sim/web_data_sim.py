@@ -253,7 +253,7 @@ assert(#tip(7) == 0)
 local W = SoT.window
 for _, key in ipairs({ "me", "bis", "raids", "settings", "help" }) do W:Show(key) assert(W.panels[key].visible) end
 assert(W.footer.text:find("Nothing from the website"))
-assert(W.tabs.raids.standingText.text:find("Not from the website yet") and W.tabs.raids.coming[1][2].text == "Not from the website yet.")
+assert(W.tabs.raids.standingText.text:find("SoT Companion brings it") and W.tabs.raids.coming[1][2].text == "Not here yet: SoT Companion brings it from the website.")
 local T, Me, R, S = W.tabs.bis, W.tabs.me, W.tabs.raids, W.tabs.settings
 SlashCmdList.SOTBIS("")
 assert(W.current == "bis" and W.frame:IsShown() and T.empty.visible and not W.panels.me.visible)
@@ -555,7 +555,7 @@ local function side(key) local t = {} for i, l in ipairs(R.lines) do if l.visibl
 assert(side("left"):find("Tanks %(1%).*Blue Black.*~~.*Healers %(1%).*Red Off.*late.*offline"), side("left"))
 assert(side("right"):find("Damage %(1%).*here.*Not coming.*Nope One.*absence"), side("right"))
 -- the EPGP history: an alt's is its main's
-R.buttons.history.scripts.OnClick(); assert(R.viewText.text == "Not from the website yet." and side("a") == "" and not R.invite.visible)
+R.buttons.history.scripts.OnClick(); assert(R.viewText.text == "Not here yet: SoT Companion brings it from the website." and side("a") == "" and not R.invite.visible)
 SoT_WebData.myEpgp["Me Self"].of = "Main One"
 SoT_WebData.epgpHistory = { ["Main One"] = { { at = clock, gp = 40, id = 5, name = "Ring", reason = "Won" }, { at = clock, ep = 10, reason = "Kill", boss = "Onyxia" }, { at = clock, ep = -5, gp = -4, reason = "10 % decay" } } }
 W:Refresh(); assert(R.viewTitle.text == "EPGP history: Main One" and R.viewText.text == "" and side("b") == "|cffff8c33+40 GP|r~|cff4de64d+10 EP|r~|cffff4d4d-5 EP|r |cffff4d4d-4 GP|r", side("b"))

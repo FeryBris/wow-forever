@@ -269,7 +269,7 @@ function Me:RefreshBis()
 		self.bar:Hide()
 		self:HideRows(0, 0)
 		self.bisText:SetText(Window.Web("bisLists") and L("No list for this character yet. Pick one on the website's My page, or make your own: BiS lists, Mine.")
-			or L("No BiS lists from the website yet."))
+			or L("No BiS lists yet: SoT Companion brings them from the website. Open it, then /reload."))
 		return
 	end
 	local have, gear = 0, SoT.own:Gear()

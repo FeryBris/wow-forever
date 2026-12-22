@@ -530,8 +530,8 @@ end
 
 function Window:Refresh()
 	local updated = type(SoT_WebData) == "table" and SoT_WebData.updatedAt
-	self.footer:SetText(updated and L("From the website ") .. Window.Ago(updated)
-		or L("Nothing from the website yet: open SoT Companion, then /reload."))
+	self.footer:SetText(updated and L("From the website via SoT Companion: ") .. Window.Ago(updated)
+		or L("Nothing from the website yet: open SoT Companion (get it at sot.sk/companion), then /reload."))
 	self.tabs[self.current]:Refresh()
 	SoT.details:Refresh()
 	SoT.Fonts(self.frame)
