@@ -230,30 +230,6 @@ function Export:LootJson(raid)
 			}
 		end
 	end
-	-- Enchanting materials for the guild bank (Tracker's banking), as
-	-- RCLootCouncil's Banking: the website gives them to the guild bank.
-	for j, item in ipairs(raid.loot or {}) do
-		if item.banking and item.looter and not item.claimedBy and not item.awardId then
-			local name = item.looter
-			if not byPlayer[name] then
-				byPlayer[name] = { name = name, loot = {} }
-				order[#order + 1] = name
-			end
-			local loot = byPlayer[name].loot
-			loot[#loot + 1] = {
-				id = string.format("b%d-%d", item.t or 0, j),
-				itemId = item.id,
-				name = item.name,
-				response = "Banking",
-				responseId = REASON_INDEX.banking,
-				isAwardReason = true,
-				boss = item.source,
-				instance = raid.zone,
-				date = ns.RCDate(item.t),
-				time = ns.RCTime(item.t),
-			}
-		end
-	end
 	if #order == 0 then
 		return nil
 	end
