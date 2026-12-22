@@ -126,7 +126,7 @@ function Tab:HistoryTooltip(owner, name)
 	local main = ns.MainOf(name)
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
 	GameTooltip:AddLine(main ~= name and string.format(L("%s - alt of %s"), name, main) or name)
-	local rows = ns.Ledger:Recent(main, HISTORY + 1)
+	local rows = ns.Ledger:Recent(main, HISTORY + 1, true)
 	for i = 1, math.min(#rows, HISTORY) do
 		local row = rows[i]
 		local what = row.link or row.reason or row.boss or row.kind or ""

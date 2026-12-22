@@ -226,10 +226,13 @@ function Ledger:Undo(id)
 end
 
 -- Rows newest first, optionally of one player.
-function Ledger:Recent(name, limit)
+-- current: leave out undo rows and the rows they undid (what still counts).
+function Ledger:Recent(name, limit, current)
 	local list = {}
-	for _, row in pairs(ns.db.entries) do
-		if not name or row.name == name then
+	local entries = ns.db.entries
+	for id, row in pairs(entries) do
+		if (not name or row.name == name)
+			and not (current and (row.kind == "undo" or entries["undo:" .. id])) then
 			list[#list + 1] = row
 		end
 	end

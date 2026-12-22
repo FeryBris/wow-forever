@@ -27,7 +27,7 @@ local function show(name)
 	if #alts > 0 then
 		print(L("  alts: ") .. table.concat(alts, ", "))
 	end
-	for _, row in ipairs(ns.Ledger:Recent(name, 10)) do
+	for _, row in ipairs(ns.Ledger:Recent(name, 10, true)) do
 		print(string.format("  %s  %+d EP %+d GP  %s%s  |cff888888%s|r", date("%m-%d %H:%M", row.t), row.ep, row.gp,
 			row.link or row.reason or row.kind, row.char and (" (" .. row.char .. ")") or "", row.id))
 	end
