@@ -37,6 +37,34 @@ end
 
 local FILE = "Interface\\AddOns\\SoT\\Media\\Nunito.ttf"
 
+-- The game loads a font file the first time a text uses it, and a text set
+-- before that stays blank until it changes (the window's EP / GP / PR right
+-- after login, 2026-12-22; /reload showed them). So it is loaded now, during
+-- the loading screen, by a hidden text.
+if UIParent then
+	local preload = UIParent:CreateFontString(nil, "BACKGROUND")
+	preload:SetFont(FILE, 12, "")
+	preload:SetText("EP GP PR ěščřžýáíéůú")
+	preload:Hide()
+end
+
+-- Every text in a frame set again: one drawn blank while its font was still
+-- loading shows. Once, a moment after the window first opens.
+function SoT.Redraw(frame)
+	for _, region in ipairs({ frame:GetRegions() }) do
+		if region:IsObjectType("FontString") then
+			local text = region:GetText()
+			if text and text ~= "" then
+				region:SetText("")
+				region:SetText(text)
+			end
+		end
+	end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		SoT.Redraw(child)
+	end
+end
+
 -- The same size, outline and colour, in our font. SetFont stays on a text for
 -- good: a font object it gets later no longer changes its font or size. So only
 -- for our own texts that keep their font object.

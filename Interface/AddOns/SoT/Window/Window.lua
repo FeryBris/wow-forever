@@ -538,11 +538,17 @@ function Window:Refresh()
 end
 
 function Window:Show(key)
-	if not self.frame then
+	local first = not self.frame
+	if first then
 		self:Create()
 	end
 	self.frame:Show()
 	self:Select(key or self.current or TAB_ORDER[1])
+	if first then
+		C_Timer.After(0.5, function()
+			SoT.Redraw(self.frame)
+		end)
+	end
 end
 
 -- The same tab again closes it.
