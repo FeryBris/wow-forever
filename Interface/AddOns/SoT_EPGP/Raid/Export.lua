@@ -173,8 +173,13 @@ function Export:LootJson(raid)
 	local to = (raid.finish or raid.lastSeen or raid.start) + LOOT_AFTER
 	local byPlayer = {}
 	local order = {}
+	-- Below the recording's quality (epic) the website keeps no loot: greens
+	-- and blues RCLootCouncil auto-awards to the disenchanter stay out.
+	local minQuality = SoTDB.raid.settings.minQuality or 4
 	for _, row in ipairs(historyEntries()) do
-		if row.t >= from and row.t <= to and ns.ItemIdFromLink(row.entry.lootWon) then
+		local quality = ns.ItemQualityFromLink(row.entry.lootWon)
+		if row.t >= from and row.t <= to and ns.ItemIdFromLink(row.entry.lootWon)
+			and (not quality or quality >= minQuality) then
 			local name = ns.CanonicalName(row.name)
 			if not byPlayer[name] then
 				byPlayer[name] = { name = name, loot = {} }
@@ -222,6 +227,30 @@ function Export:LootJson(raid)
 				note = "by hand",
 				date = ns.RCDate(award.t),
 				time = ns.RCTime(award.t),
+			}
+		end
+	end
+	-- Enchanting materials for the guild bank (Tracker's banking), as
+	-- RCLootCouncil's Banking: the website gives them to the guild bank.
+	for j, item in ipairs(raid.loot or {}) do
+		if item.banking and item.looter and not item.claimedBy and not item.awardId then
+			local name = item.looter
+			if not byPlayer[name] then
+				byPlayer[name] = { name = name, loot = {} }
+				order[#order + 1] = name
+			end
+			local loot = byPlayer[name].loot
+			loot[#loot + 1] = {
+				id = string.format("b%d-%d", item.t or 0, j),
+				itemId = item.id,
+				name = item.name,
+				response = "Banking",
+				responseId = REASON_INDEX.banking,
+				isAwardReason = true,
+				boss = item.source,
+				instance = raid.zone,
+				date = ns.RCDate(item.t),
+				time = ns.RCTime(item.t),
 			}
 		end
 	end

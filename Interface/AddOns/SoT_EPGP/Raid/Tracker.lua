@@ -44,6 +44,29 @@ local GUILD_SHARE = 0.5 -- part of the raid group in the guild for a guild raid
 local BOSS_LOOT_WINDOW = 10 * 60 -- loot this soon after a kill came from that boss
 local TRASH = "Trash mob" -- HeadCount's source for loot without a boss
 
+-- Enchanting materials (disenchanted loot) go to the guild bank while
+-- RCLootCouncil handles the loot (owner, 2026-12-22): the loot gets
+-- banking = true and Export sends it as a Banking award. In a raid outside
+-- EPGP the looter keeps them. Trade goods (item class 7), and these two by
+-- id in case the client files them otherwise.
+local BANKING_ITEMS = { [20725] = true, [274030] = true } -- Nexus Crystal, Malleable Essence of Nature
+local TRADE_GOODS = 7 -- Enum.ItemClass.Tradegoods
+
+local function isBankingItem(itemID)
+	if BANKING_ITEMS[itemID] then
+		return true
+	end
+	local getInstant = C_Item and C_Item.GetItemInfoInstant
+	-- itemID, itemType, itemSubType, itemEquipLoc, icon, classID, subClassID
+	local classID = getInstant and select(6, getInstant(itemID))
+	return classID == TRADE_GOODS
+end
+
+local function rcHandlesLoot()
+	local rc = LibStub("AceAddon-3.0"):GetAddon("RCLootCouncil", true)
+	return rc and rc.handleLoot and true or false
+end
+
 local Tracker = {}
 ns.Tracker = Tracker
 
@@ -701,6 +724,7 @@ function Tracker:OnChatLoot(message)
 		source = source,
 		zone = raid.zone,
 		t = t,
+		banking = isBankingItem(itemID) and rcHandlesLoot() or nil,
 	}
 end
 
